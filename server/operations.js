@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { RuleError, total } from './domain.js';
+import { purchasing } from './purchases.js';
 import { planBatches, applyBatches, batchOperation } from './peripherals/batches.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
@@ -13,6 +14,8 @@ const find = (a, key, val) => {
 };
 export function upgrade(s) {
   s.ingredients ??= [];
+  s.suppliers ??= [];
+  s.purchases ??= [];
   s.undoItems ??= [];
   s.recipes ??= [];
   s.movements ??= [];
@@ -112,6 +115,8 @@ export function estimateCost(s, code) {
   );
 }
 export function operation(s, a, p, now) {
+  if (a.startsWith('supplier.') || a.startsWith('purchase.'))
+    return purchasing(s, a, p, now, (action, data) => operation(s, action, data, now));
   switch (a) {
     case 'ingredient.save': {
       check(

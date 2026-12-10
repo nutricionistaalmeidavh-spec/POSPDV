@@ -334,6 +334,38 @@ export const guides = [
     ],
   },
   {
+    id: 'compras',
+    title: 'Organize compras e fornecedores',
+    description: 'Cadastro, pedidos, recebimento e contas a pagar.',
+    admin: true,
+    steps: [
+      step(
+        'estoque.html',
+        'a[href="compras.html"]',
+        'Abra compras',
+        'Acesse Compras e fornecedores no estoque. Cadastre os ingredientes antes de montar pedidos.',
+      ),
+      step(
+        'compras.html',
+        '#new-supplier',
+        'Cadastre o fornecedor',
+        'Informe os dados e mantenha ativo apenas quem fornece ao estabelecimento.',
+      ),
+      step(
+        'compras.html',
+        '#new-purchase',
+        'Monte o pedido',
+        'Informe quantidades, custos, vencimento e lotes quando aplicável. Salve como rascunho.',
+      ),
+      step(
+        'compras.html',
+        '#purchases',
+        'Confira e receba',
+        'Confirme apenas após a chegada da mercadoria. O recebimento integral atualiza estoque e cria a conta a pagar.',
+      ),
+    ],
+  },
+  {
     id: 'delivery',
     title: 'Receba pedidos de delivery',
     description: 'Cliente, entrega, retirada e acompanhamento.',
