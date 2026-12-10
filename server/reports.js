@@ -61,7 +61,7 @@ function datasets(r) {
     {
       id: 'sales',
       name: 'Vendas',
-      headers: ['Comanda', 'Data', 'Canal', 'Cliente', 'Total', 'Desconto', 'CMV'],
+      headers: ['Comanda', 'Data', 'Canal', 'Cliente', 'Receita', 'Desconto', 'CMV', 'Serviço', 'Recebido'],
       data: r.sales.map((o) => [
         o.number,
         fmt(o.at),
@@ -70,8 +70,10 @@ function datasets(r) {
         o.total / 100,
         o.discount / 100,
         o.cost / 100,
+        (o.serviceFee || 0) / 100,
+        (o.collected ?? o.total) / 100,
       ]),
-      money: [5, 6, 7],
+      money: [5, 6, 7, 8, 9],
     },
     {
       id: 'products',
