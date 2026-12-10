@@ -37,7 +37,12 @@ async function refresh() {
     );
   }
   for (const p of [...(snapshot.purchases || [])].reverse()) {
-    const status = { draft: 'Rascunho', partial: 'Recebida parcialmente', received: 'Recebida', cancelled: 'Cancelada' }[p.status];
+    const status = {
+      draft: 'Rascunho',
+      partial: 'Recebida parcialmente',
+      received: 'Recebida',
+      cancelled: 'Cancelada',
+    }[p.status];
     const controls = [];
     if (p.status === 'draft') {
       controls.push(
@@ -75,7 +80,8 @@ function receive(p) {
   const inputs = [];
   for (const l of p.lines) {
     const received = (p.receipts || []).reduce(
-      (n, r) => n + (r.lines.find((x) => x.code === l.code)?.qty || 0), 0,
+      (n, r) => n + (r.lines.find((x) => x.code === l.code)?.qty || 0),
+      0,
     );
     const remaining = l.qty - received;
     if (!remaining) continue;
@@ -96,11 +102,15 @@ function receive(p) {
   const submit = document.createElement('button');
   submit.className = 'btn success';
   submit.textContent = 'Registrar recebimento';
-  form.append(submit, button('Cancelar', () => dialog.close()));
+  form.append(
+    submit,
+    button('Cancelar', () => dialog.close()),
+  );
   const receiptId = crypto.randomUUID();
   form.onsubmit = locked(async (event) => {
     event.preventDefault();
-    const lines = inputs.filter(({ input }) => Number(input.value) > 0)
+    const lines = inputs
+      .filter(({ input }) => Number(input.value) > 0)
       .map(({ code, input }) => ({ code, qty: milli(input.value) }));
     if (!lines.length) throw Error('Informe a quantidade recebida');
     await act('purchase.receive', { id: p.id, expectedUpdatedAt: p.updatedAt, receiptId, lines });
@@ -128,34 +138,63 @@ function returnPurchase(p) {
     inputs = [];
     const r = p.receipts.find((x) => x.id === receipt.value);
     for (const l of r.lines) {
-      const returned = (p.returns || []).filter((x) => x.receiptId === r.id).reduce(
-        (n, x) => n + (x.lines.find((v) => v.code === l.code)?.qty || 0), 0);
+      const returned = (p.returns || [])
+        .filter((x) => x.receiptId === r.id)
+        .reduce((n, x) => n + (x.lines.find((v) => v.code === l.code)?.qty || 0), 0);
       if (l.qty === returned) continue;
       const label = document.createElement('label');
       label.className = 'field';
       label.textContent = l.name + ' · máximo ' + (l.qty - returned) / 1000;
       const input = document.createElement('input');
-      input.type = 'number'; input.min = 0; input.max = (l.qty - returned) / 1000;
-      input.step = l.unit === 'un' ? 1 : 0.001; input.value = 0; input.required = true;
-      inputs.push({ code: l.code, input }); label.append(input); list.append(label);
+      input.type = 'number';
+      input.min = 0;
+      input.max = (l.qty - returned) / 1000;
+      input.step = l.unit === 'un' ? 1 : 0.001;
+      input.value = 0;
+      input.required = true;
+      inputs.push({ code: l.code, input });
+      label.append(input);
+      list.append(label);
     }
   }
   receipt.onchange = render;
   const reason = document.createElement('textarea');
-  reason.required = true; reason.maxLength = 500; reason.placeholder = 'Motivo da devolução';
-  const submit = document.createElement('button'); submit.textContent = 'Confirmar devolução'; submit.className = 'btn danger';
-  form.append(title, receipt, list, reason, submit, button('Cancelar', () => dialog.close()));
+  reason.required = true;
+  reason.maxLength = 500;
+  reason.placeholder = 'Motivo da devolução';
+  const submit = document.createElement('button');
+  submit.textContent = 'Confirmar devolução';
+  submit.className = 'btn danger';
+  form.append(
+    title,
+    receipt,
+    list,
+    reason,
+    submit,
+    button('Cancelar', () => dialog.close()),
+  );
   render();
   const returnId = crypto.randomUUID();
   form.onsubmit = locked(async (e) => {
     e.preventDefault();
-    const lines = inputs.filter((x) => Number(x.input.value) > 0).map((x) => ({ code: x.code, qty: milli(x.input.value) }));
+    const lines = inputs
+      .filter((x) => Number(x.input.value) > 0)
+      .map((x) => ({ code: x.code, qty: milli(x.input.value) }));
     if (!lines.length || !reason.value.trim()) throw Error('Informe quantidade e motivo');
     if (!confirm('Confirmar saída do estoque e ajuste financeiro?')) return;
-    await act('purchase.return', { id: p.id, receiptId: receipt.value, returnId, lines, reason: reason.value });
-    dialog.close(); await refresh(); feedback('Devolução registrada.');
+    await act('purchase.return', {
+      id: p.id,
+      receiptId: receipt.value,
+      returnId,
+      lines,
+      reason: reason.value,
+    });
+    dialog.close();
+    await refresh();
+    feedback('Devolução registrada.');
   });
-  dialog.append(form); document.body.append(dialog);
+  dialog.append(form);
+  document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.showModal();
 }

@@ -90,49 +90,93 @@ export function validateBackup(b) {
                 r.lines.every((l) => num(l.qty) && l.qty > 0 && num(l.total)) &&
                 r.lines.reduce((n, l) => n + l.total, 0) === r.total &&
                 (r.total === 0 ||
-                  s.accounts.some((a) => a.id === r.accountId && a.purchaseId === p.id && a.amount + (a.purchaseReturnOffset || 0) === r.total)),
+                  s.accounts.some(
+                    (a) =>
+                      a.id === r.accountId &&
+                      a.purchaseId === p.id &&
+                      a.amount + (a.purchaseReturnOffset || 0) === r.total,
+                  )),
             ) &&
             p.lines.every((l) => {
-              const qty = p.receipts.reduce((n, r) => n + (r.lines.find((x) => x.code === l.code)?.qty || 0), 0);
+              const qty = p.receipts.reduce(
+                (n, r) => n + (r.lines.find((x) => x.code === l.code)?.qty || 0),
+                0,
+              );
               return qty <= l.qty && (p.status !== 'received' || qty === l.qty);
             }))),
     ),
     'Compras inválidas',
   );
   for (const key of ['stockLocations', 'stockBins', 'stockTransfers', 'stockReservations']) {
-    if (s[key] !== undefined) assert(Array.isArray(s[key]) && unique(s[key], 'id'), 'Registro logístico inválido: ' + key);
+    if (s[key] !== undefined)
+      assert(Array.isArray(s[key]) && unique(s[key], 'id'), 'Registro logístico inválido: ' + key);
   }
   if (s.stockLocations) {
-    assert(s.stockLocations.some((x) => x.id === MAIN && x.active), 'Estoque principal ausente');
-    assert((s.stockBins || []).every((b) => num(b.qty) && b.locationId !== MAIN &&
-      s.stockLocations.some((l) => l.id === b.locationId) && s.ingredients.some((i) => i.code === b.code) &&
-      (b.batchId === null || s.batches.some((l) => l.id === b.batchId && l.code === b.code))), 'Saldo por local inválido');
-    assert((s.stockReservations || []).every((r) => num(r.qty) && r.qty > 0 && ['active', 'released'].includes(r.status) &&
-      s.stockLocations.some((l) => l.id === r.locationId) && s.ingredients.some((i) => i.code === r.code) &&
-      (r.batchId === null || s.batches.some((b) => b.id === r.batchId && b.code === r.code))), 'Reserva inválida');
+    assert(
+      s.stockLocations.some((x) => x.id === MAIN && x.active),
+      'Estoque principal ausente',
+    );
+    assert(
+      (s.stockBins || []).every(
+        (b) =>
+          num(b.qty) &&
+          b.locationId !== MAIN &&
+          s.stockLocations.some((l) => l.id === b.locationId) &&
+          s.ingredients.some((i) => i.code === b.code) &&
+          (b.batchId === null || s.batches.some((l) => l.id === b.batchId && l.code === b.code)),
+      ),
+      'Saldo por local inválido',
+    );
+    assert(
+      (s.stockReservations || []).every(
+        (r) =>
+          num(r.qty) &&
+          r.qty > 0 &&
+          ['active', 'released'].includes(r.status) &&
+          s.stockLocations.some((l) => l.id === r.locationId) &&
+          s.ingredients.some((i) => i.code === r.code) &&
+          (r.batchId === null || s.batches.some((b) => b.id === r.batchId && b.code === r.code)),
+      ),
+      'Reserva inválida',
+    );
     for (const i of s.ingredients) {
       for (const batchId of [null, ...s.batches.filter((b) => b.code === i.code).map((b) => b.id)]) {
         for (const l of s.stockLocations)
-          assert(stockAt(s, l.id, i.code, batchId) >= 0 && availableAt(s, l.id, i.code, batchId) >= 0,
-            'Reserva ou transferência acima do saldo');
+          assert(
+            stockAt(s, l.id, i.code, batchId) >= 0 && availableAt(s, l.id, i.code, batchId) >= 0,
+            'Reserva ou transferência acima do saldo',
+          );
       }
     }
   }
   for (const key of ['bankAccounts', 'bankEntries', 'recurringRules', 'costCenters']) {
-    if (s[key] !== undefined) assert(Array.isArray(s[key]) && unique(s[key], 'id'), 'Cadastro financeiro inválido: ' + key);
+    if (s[key] !== undefined)
+      assert(Array.isArray(s[key]) && unique(s[key], 'id'), 'Cadastro financeiro inválido: ' + key);
   }
   assert(
-    (s.bankEntries || []).every((e) => (s.bankAccounts || []).some((b) => b.id === e.bankId) &&
-      Number.isSafeInteger(e.amount) && ['pending', 'confirmed', 'matched'].includes(e.status)),
+    (s.bankEntries || []).every(
+      (e) =>
+        (s.bankAccounts || []).some((b) => b.id === e.bankId) &&
+        Number.isSafeInteger(e.amount) &&
+        ['pending', 'confirmed', 'matched'].includes(e.status),
+    ),
     'Extrato bancário inválido',
   );
   if (s.saleReturns !== undefined)
-    assert(Array.isArray(s.saleReturns) && unique(s.saleReturns, 'id') && s.saleReturns.every((r) =>
-      s.orders.some((o) => o.id === r.orderId && o.status === 'paid') && num(r.amount) &&
-      Array.isArray(r.lines) && r.lines.every((l) => num(l.qtyMilli) && l.qtyMilli > 0 && num(l.amount)) &&
-      r.lines.reduce((n, l) => n + l.amount, 0) === r.amount &&
-      (!r.refundAccountId || s.accounts.some((a) => a.id === r.refundAccountId && a.returnId === r.id))),
-      'Devoluções de venda inválidas');
+    assert(
+      Array.isArray(s.saleReturns) &&
+        unique(s.saleReturns, 'id') &&
+        s.saleReturns.every(
+          (r) =>
+            s.orders.some((o) => o.id === r.orderId && o.status === 'paid') &&
+            num(r.amount) &&
+            Array.isArray(r.lines) &&
+            r.lines.every((l) => num(l.qtyMilli) && l.qtyMilli > 0 && num(l.amount)) &&
+            r.lines.reduce((n, l) => n + l.amount, 0) === r.amount &&
+            (!r.refundAccountId || s.accounts.some((a) => a.id === r.refundAccountId && a.returnId === r.id)),
+        ),
+      'Devoluções de venda inválidas',
+    );
   assert(
     s.products.every(
       (p) =>

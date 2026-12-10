@@ -6,7 +6,8 @@ import { livePage, $, load, act, feedback, metric, button, locked, money, escape
 import { searchOrders } from './api.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
 const outstanding = (o) => o.total - o.payments.reduce((n, p) => n + p.amount, 0);
-let paymentRequest, paymentItems = null;
+let paymentRequest,
+  paymentItems = null;
 let snapshot,
   selected = null,
   payOrder = null,
@@ -138,7 +139,8 @@ function detail(o) {
           )
           .join(''),
     );
-  if (o.status === 'open' && o.payments.length) d.append(document.createTextNode('Saldo pendente: ' + money(outstanding(o))));
+  if (o.status === 'open' && o.payments.length)
+    d.append(document.createTextNode('Saldo pendente: ' + money(outstanding(o))));
   if (o.reason)
     d.insertAdjacentHTML('beforeend', '<p class="danger-text">Motivo: ' + escape(o.reason) + '</p>');
   if (o.status === 'paid' && snapshot.actor?.role === 'admin') {
@@ -233,36 +235,74 @@ function detail(o) {
         );
     }
     if (['Mesa', 'Comanda'].includes(o.channel)) {
-      a.append(button('Dividir por pessoa', locked(async () => {
-        const raw = prompt('Quantas pessoas vão dividir o saldo?');
-        if (!raw) return;
-        const n = Number(raw);
-        if (!Number.isInteger(n) || n < 2 || n > 50) throw Error('Informe de 2 a 50 pessoas');
-        await payment(o, Math.ceil(outstanding(o) / n));
-      })), button('Pagar por itens', locked(async () => {
-        if (o.payments.length && o.paymentMode !== 'items') throw Error('Pagamento por valor já iniciado');
-        const choices = o.items.filter((i) => !(o.paidItemIds || []).includes(i.id));
-        const raw = prompt(choices.map((i, n) => (n + 1) + ' — ' + i.name + ' × ' + i.qty).join('\n') +
-          '\nInforme os números dos itens (separados por vírgula):');
-        if (!raw) return;
-        const indexes = raw.split(',').map((v) => Number(v.trim()) - 1);
-        if (indexes.some((i) => !Number.isInteger(i) || !choices[i]) || new Set(indexes).size !== indexes.length)
-          throw Error('Seleção inválida');
-        await payment(o, null, indexes.map((i) => choices[i].id));
-      })));
-      const targets = snapshot.orders.filter((x) => x.id !== o.id && x.status === 'open' && !x.payments.length && ['Mesa', 'Comanda'].includes(x.channel));
+      a.append(
+        button(
+          'Dividir por pessoa',
+          locked(async () => {
+            const raw = prompt('Quantas pessoas vão dividir o saldo?');
+            if (!raw) return;
+            const n = Number(raw);
+            if (!Number.isInteger(n) || n < 2 || n > 50) throw Error('Informe de 2 a 50 pessoas');
+            await payment(o, Math.ceil(outstanding(o) / n));
+          }),
+        ),
+        button(
+          'Pagar por itens',
+          locked(async () => {
+            if (o.payments.length && o.paymentMode !== 'items')
+              throw Error('Pagamento por valor já iniciado');
+            const choices = o.items.filter((i) => !(o.paidItemIds || []).includes(i.id));
+            const raw = prompt(
+              choices.map((i, n) => n + 1 + ' — ' + i.name + ' × ' + i.qty).join('\n') +
+                '\nInforme os números dos itens (separados por vírgula):',
+            );
+            if (!raw) return;
+            const indexes = raw.split(',').map((v) => Number(v.trim()) - 1);
+            if (
+              indexes.some((i) => !Number.isInteger(i) || !choices[i]) ||
+              new Set(indexes).size !== indexes.length
+            )
+              throw Error('Seleção inválida');
+            await payment(
+              o,
+              null,
+              indexes.map((i) => choices[i].id),
+            );
+          }),
+        ),
+      );
+      const targets = snapshot.orders.filter(
+        (x) =>
+          x.id !== o.id &&
+          x.status === 'open' &&
+          !x.payments.length &&
+          ['Mesa', 'Comanda'].includes(x.channel),
+      );
       if (targets.length && o.items.length && !o.payments.length) {
-        const section = document.createElement('div'); section.className = 'panel';
-        const title = document.createElement('h3'); title.textContent = 'Transferir item';
-        const item = document.createElement('select'); item.setAttribute('aria-label', 'Item a transferir');
+        const section = document.createElement('div');
+        section.className = 'panel';
+        const title = document.createElement('h3');
+        title.textContent = 'Transferir item';
+        const item = document.createElement('select');
+        item.setAttribute('aria-label', 'Item a transferir');
         for (const i of o.items) item.add(new Option(i.qty + '× ' + i.name, i.id));
-        const target = document.createElement('select'); target.setAttribute('aria-label', 'Comanda de destino');
+        const target = document.createElement('select');
+        target.setAttribute('aria-label', 'Comanda de destino');
         for (const x of targets) target.add(new Option('#' + x.number + ' · ' + local(x), x.id));
-        section.append(title, item, target, button('Transferir item', locked(async () => {
-          if (!confirm('Transferir item? Confira a produção e as comandas.')) return;
-          await act('order.transferItem', { id: o.id, to: target.value, itemId: item.value });
-          await refresh(); feedback('Item transferido.');
-        })));
+        section.append(
+          title,
+          item,
+          target,
+          button(
+            'Transferir item',
+            locked(async () => {
+              if (!confirm('Transferir item? Confira a produção e as comandas.')) return;
+              await act('order.transferItem', { id: o.id, to: target.value, itemId: item.value });
+              await refresh();
+              feedback('Item transferido.');
+            }),
+          ),
+        );
         d.append(section);
       }
     }
@@ -272,49 +312,116 @@ function detail(o) {
 function returnDialog(o) {
   const dialog = document.createElement('dialog');
   const form = document.createElement('form');
-  const title = document.createElement('h2'); title.textContent = 'Devolução / estorno da venda #' + o.number;
+  const title = document.createElement('h2');
+  title.textContent = 'Devolução / estorno da venda #' + o.number;
   form.append(title);
   const controls = [];
   for (const item of o.items) {
-    const returned = (o.returns || []).reduce((n, r) => n + (r.lines.find((l) => l.itemId === item.id)?.qtyMilli || 0), 0);
+    const returned = (o.returns || []).reduce(
+      (n, r) => n + (r.lines.find((l) => l.itemId === item.id)?.qtyMilli || 0),
+      0,
+    );
     const max = (Math.round(item.qty * 1000) - returned) / 1000;
     if (!max) continue;
-    const row = document.createElement('div'); row.className = 'formrow';
-    const label = document.createElement('label'); label.className = 'field';
+    const row = document.createElement('div');
+    row.className = 'formrow';
+    const label = document.createElement('label');
+    label.className = 'field';
     label.textContent = item.name + ' · saldo ' + max;
-    const qty = document.createElement('input'); qty.type = 'number'; qty.min = 0; qty.max = max;
-    qty.step = item.saleUnit === 'kg' ? '.001' : '1'; qty.value = '0'; qty.required = true;
-    label.append(qty); row.append(label);
-    const restock = document.createElement('input'); restock.type = 'checkbox';
-    const restockLabel = document.createElement('label'); restockLabel.append(restock, document.createTextNode(' Devolver ao estoque'));
-    restock.disabled = !snapshot.products.some((p) => p.code === item.code && p.stockQty != null) ||
-      item.recipeKnown || item.consumption?.length || item.components?.length;
-    row.append(restockLabel); form.append(row); controls.push({ item, qty, restock });
+    const qty = document.createElement('input');
+    qty.type = 'number';
+    qty.min = 0;
+    qty.max = max;
+    qty.step = item.saleUnit === 'kg' ? '.001' : '1';
+    qty.value = '0';
+    qty.required = true;
+    label.append(qty);
+    row.append(label);
+    const restock = document.createElement('input');
+    restock.type = 'checkbox';
+    const restockLabel = document.createElement('label');
+    restockLabel.append(restock, document.createTextNode(' Devolver ao estoque'));
+    restock.disabled =
+      !snapshot.products.some((p) => p.code === item.code && p.stockQty != null) ||
+      item.recipeKnown ||
+      item.consumption?.length ||
+      item.components?.length;
+    row.append(restockLabel);
+    form.append(row);
+    controls.push({ item, qty, restock });
   }
-  const reason = document.createElement('textarea'); reason.required = true; reason.maxLength = 500; reason.placeholder = 'Motivo obrigatório';
-  const method = document.createElement('select'); method.setAttribute('aria-label', 'Meio do estorno');
+  const reason = document.createElement('textarea');
+  reason.required = true;
+  reason.maxLength = 500;
+  reason.placeholder = 'Motivo obrigatório';
+  const method = document.createElement('select');
+  method.setAttribute('aria-label', 'Meio do estorno');
   for (const [k, v] of Object.entries(methods).filter(([k]) => k !== 'fiado')) method.add(new Option(v, k));
-  const settle = document.createElement('input'); settle.type = 'checkbox';
-  const settleLabel = document.createElement('label'); settleLabel.append(settle, document.createTextNode(' Confirmo que o valor foi devolvido ao cliente agora (manual)'));
+  const settle = document.createElement('input');
+  settle.type = 'checkbox';
+  const settleLabel = document.createElement('label');
+  settleLabel.append(
+    settle,
+    document.createTextNode(' Confirmo que o valor foi devolvido ao cliente agora (manual)'),
+  );
   const preview = document.createElement('p');
-  const submit = document.createElement('button'); submit.className = 'btn danger'; submit.textContent = 'Registrar devolução';
-  const rows = () => controls.filter((r) => Number(r.qty.value) > 0).map((r) => ({ itemId: r.item.id, qty: Number(r.qty.value), restock: r.restock.checked }));
+  const submit = document.createElement('button');
+  submit.className = 'btn danger';
+  submit.textContent = 'Registrar devolução';
+  const rows = () =>
+    controls
+      .filter((r) => Number(r.qty.value) > 0)
+      .map((r) => ({ itemId: r.item.id, qty: Number(r.qty.value), restock: r.restock.checked }));
   function update() {
-    try { const result = returnPreview(o, rows()); preview.textContent = 'Total a devolver/abater: ' + money(result.amount); submit.disabled = false; }
-    catch { preview.textContent = 'Selecione quantidades válidas.'; submit.disabled = true; }
+    try {
+      const result = returnPreview(o, rows());
+      preview.textContent = 'Total a devolver/abater: ' + money(result.amount);
+      submit.disabled = false;
+    } catch {
+      preview.textContent = 'Selecione quantidades válidas.';
+      submit.disabled = true;
+    }
   }
   form.oninput = update;
-  form.append(reason, method, settleLabel, preview, submit, button('Voltar', () => dialog.close()));
+  form.append(
+    reason,
+    method,
+    settleLabel,
+    preview,
+    submit,
+    button('Voltar', () => dialog.close()),
+  );
   const returnId = crypto.randomUUID();
   form.onsubmit = locked(async (e) => {
     e.preventDefault();
-    const lines = rows(), result = returnPreview(o, lines);
-    if (!confirm('Registrar devolução de ' + money(result.amount) + '? Sem confirmação de pagamento, será gerada conta a pagar.')) return;
-    await act('order.return', { id: o.id, returnId, lines, expectedAmount: result.amount, reason: reason.value, method: method.value, settleNow: settle.checked });
-    dialog.close(); await refresh(); feedback('Devolução registrada.');
+    const lines = rows(),
+      result = returnPreview(o, lines);
+    if (
+      !confirm(
+        'Registrar devolução de ' +
+          money(result.amount) +
+          '? Sem confirmação de pagamento, será gerada conta a pagar.',
+      )
+    )
+      return;
+    await act('order.return', {
+      id: o.id,
+      returnId,
+      lines,
+      expectedAmount: result.amount,
+      reason: reason.value,
+      method: method.value,
+      settleNow: settle.checked,
+    });
+    dialog.close();
+    await refresh();
+    feedback('Devolução registrada.');
   });
-  update(); dialog.append(form); document.body.append(dialog);
-  dialog.addEventListener('close', () => dialog.remove(), { once: true }); dialog.showModal();
+  update();
+  dialog.append(form);
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
 }
 function render() {
   if (!snapshot) return;
@@ -396,7 +503,9 @@ function payRow(amount = 0) {
   r.className = 'payline';
   const sel = document.createElement('select');
   sel.setAttribute('aria-label', 'Forma de pagamento');
-  Object.entries(methods).filter(([k]) => k !== 'fiado').forEach(([k, v]) => sel.add(new Option(v, k)));
+  Object.entries(methods)
+    .filter(([k]) => k !== 'fiado')
+    .forEach(([k, v]) => sel.add(new Option(v, k)));
   const inp = document.createElement('input');
   inp.type = 'number';
   inp.min = 0;
@@ -432,7 +541,10 @@ function balance() {
     const rest = outstanding(payOrder) - sum;
     $('remaining').textContent =
       rest === 0 ? 'Valor completo' : (rest > 0 ? 'Falta: ' : 'Excesso: ') + money(Math.abs(rest));
-    $('pay-submit').disabled = rest < 0 || (rest > 0 && (!['Mesa', 'Comanda'].includes(payOrder.channel) || !sum)) || !$('payments').children.length;
+    $('pay-submit').disabled =
+      rest < 0 ||
+      (rest > 0 && (!['Mesa', 'Comanda'].includes(payOrder.channel) || !sum)) ||
+      !$('payments').children.length;
   } catch {
     $('remaining').textContent = 'Informe valores válidos.';
     $('pay-submit').disabled = true;
@@ -451,8 +563,12 @@ async function payment(o, suggested = null, ids = null) {
     if (!o || o.status !== 'open') throw Error('Comanda indisponível');
   }
   payOrder = o;
-  paymentRequest = crypto.randomUUID(); paymentItems = ids;
-  if (ids) suggested = itemBalances(o).filter((i) => ids.includes(i.id)).reduce((n, i) => n + i.amount, 0);
+  paymentRequest = crypto.randomUUID();
+  paymentItems = ids;
+  if (ids)
+    suggested = itemBalances(o)
+      .filter((i) => ids.includes(i.id))
+      .reduce((n, i) => n + i.amount, 0);
   $('pay-total').textContent = 'Comanda #' + o.number + ' — saldo ' + money(outstanding(o));
   $('payments').replaceChildren();
   payRow(suggested ?? outstanding(o));
@@ -483,7 +599,13 @@ $('pay-form').onsubmit = locked(async (e) => {
   if (!(await confirmPix(snapshot.settings?.pix, payOrder, payments))) return;
   const partial = payments.reduce((n, p) => n + p.amount, 0) < outstanding(payOrder);
   if (partial && !confirm('Registrar pagamento parcial e manter a comanda aberta?')) return;
-  await act('order.pay', { id: payOrder.id, payments, partial, requestId: paymentRequest, ...(paymentItems ? { itemIds: paymentItems } : {}) });
+  await act('order.pay', {
+    id: payOrder.id,
+    payments,
+    partial,
+    requestId: paymentRequest,
+    ...(paymentItems ? { itemIds: paymentItems } : {}),
+  });
   $('pay-dialog').close();
   await refresh();
   feedback('Pagamento registrado.');

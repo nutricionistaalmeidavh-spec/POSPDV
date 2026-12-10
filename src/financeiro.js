@@ -395,7 +395,11 @@ const categories = {
     investment: 'Investimento',
     other: 'Outra despesa',
   },
-  receivable: { other_income: 'Outra receita', inventory_return: 'Crédito de fornecedor', other: 'Outro recebimento' },
+  receivable: {
+    other_income: 'Outra receita',
+    inventory_return: 'Crédito de fornecedor',
+    other: 'Outro recebimento',
+  },
 };
 function category() {
   const f = $('account-form');

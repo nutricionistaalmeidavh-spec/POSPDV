@@ -187,7 +187,8 @@ export function approvalNeeded(s, action, data) {
     if (Number.isSafeInteger(data.amount) && data.amount * 100 > o.subtotal * pct)
       return 'Desconto acima de ' + pct + '% exige aprovação do administrador';
   }
-  if (action === 'order.transferItem' && o.items.some((i) => i.id === data.itemId && i.sent)) return 'Transferência de item enviado exige aprovação do administrador';
+  if (action === 'order.transferItem' && o.items.some((i) => i.id === data.itemId && i.sent))
+    return 'Transferência de item enviado exige aprovação do administrador';
   if (action === 'order.cancel' && o.items.some((i) => i.sent))
     return 'Pedido já enviado à cozinha: cancelamento exige aprovação do administrador';
   return null;

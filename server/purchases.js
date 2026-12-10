@@ -109,14 +109,25 @@ export function purchasing(s, action, p, now, move) {
     } else if (old.status === 'received' && !p.lines) return old;
     check(['draft', 'partial'].includes(old.status), 'Compra indisponível');
     check(p.expectedUpdatedAt === old.updatedAt, 'Compra alterada; confira novamente');
-    check(s.suppliers.some((v) => v.id === old.supplierId && v.active), 'Fornecedor inativo');
-    check(!p.lines || (uuid(p.receiptId) && Array.isArray(p.lines) && p.lines.length > 0), 'Recebimento inválido');
+    check(
+      s.suppliers.some((v) => v.id === old.supplierId && v.active),
+      'Fornecedor inativo',
+    );
+    check(
+      !p.lines || (uuid(p.receiptId) && Array.isArray(p.lines) && p.lines.length > 0),
+      'Recebimento inválido',
+    );
     check(old.status !== 'partial' || uuid(p.receiptId), 'Identificador obrigatório');
-    const received = (code) => receipts.reduce((n, r) => n + (r.lines.find((l) => l.code === code)?.qty || 0), 0);
-    const requested = p.lines ?? old.lines
-      .map((l) => ({ code: l.code, qty: l.qty - received(l.code) }))
-      .filter((l) => l.qty > 0);
-    check(requested.length <= old.lines.length && new Set(requested.map((l) => l?.code)).size === requested.length, 'Itens repetidos');
+    const received = (code) =>
+      receipts.reduce((n, r) => n + (r.lines.find((l) => l.code === code)?.qty || 0), 0);
+    const requested =
+      p.lines ??
+      old.lines.map((l) => ({ code: l.code, qty: l.qty - received(l.code) })).filter((l) => l.qty > 0);
+    check(
+      requested.length <= old.lines.length &&
+        new Set(requested.map((l) => l?.code)).size === requested.length,
+      'Itens repetidos',
+    );
     const lines = requested.map((r) => {
       const line = old.lines.find((l) => l.code === r?.code);
       check(line && int(r.qty, 1), 'Item ou quantidade inválida');
@@ -128,11 +139,17 @@ export function purchasing(s, action, p, now, move) {
       if (line.lot) {
         check(line.expires >= today(now), 'Lote vencido: ' + line.lot);
         const existing = s.batches.find((b) => b.code === line.code && b.lot === line.lot);
-        check(!existing || (existing.purchaseId === old.id && existing.cost === line.cost &&
-          existing.manufactured === line.manufactured && existing.expires === line.expires),
-          'Lote já cadastrado com origem ou dados diferentes');
+        check(
+          !existing ||
+            (existing.purchaseId === old.id &&
+              existing.cost === line.cost &&
+              existing.manufactured === line.manufactured &&
+              existing.expires === line.expires),
+          'Lote já cadastrado com origem ou dados diferentes',
+        );
       }
-      const total = Math.round(((before + r.qty) * line.cost) / 1000) - Math.round((before * line.cost) / 1000);
+      const total =
+        Math.round(((before + r.qty) * line.cost) / 1000) - Math.round((before * line.cost) / 1000);
       return { ...line, qty: r.qty, total };
     });
     check(lines.length > 0, 'Nada a receber');
@@ -141,8 +158,13 @@ export function purchasing(s, action, p, now, move) {
       if (line.lot) {
         let b = s.batches.find((x) => x.code === line.code && x.lot === line.lot);
         if (b) {
-          move('stock.move', { code: line.code, kind: 'purchase', qty: line.qty, cost: line.cost,
-            reason: 'Complemento do lote ' + line.lot });
+          move('stock.move', {
+            code: line.code,
+            kind: 'purchase',
+            qty: line.qty,
+            cost: line.cost,
+            reason: 'Complemento do lote ' + line.lot,
+          });
           b.qty += line.qty;
         } else {
           b = move('batch.receive', line);
@@ -165,23 +187,33 @@ export function purchasing(s, action, p, now, move) {
     }
     let accountId = null;
     if (total > 0) {
-      const account = finance(s, 'finance.create', {
-        kind: 'payable',
-        category: 'inventory',
-        name: ('Compra: ' + old.supplierName).slice(0, 120),
-        amount: total,
-        due: old.due,
-        competence: old.competence,
-      }, now);
+      const account = finance(
+        s,
+        'finance.create',
+        {
+          kind: 'payable',
+          category: 'inventory',
+          name: ('Compra: ' + old.supplierName).slice(0, 120),
+          amount: total,
+          due: old.due,
+          competence: old.competence,
+        },
+        now,
+      );
       account.purchaseId = old.id;
       account.supplierId = old.supplierId;
       if (p.receiptId) account.receiptId = p.receiptId;
       accountId = account.id;
       old.accountId = account.id;
     }
-    old.receipts = [...receipts, { id: p.receiptId || old.id, request: p.lines ?? null, lines, total, accountId, at: now }];
+    old.receipts = [
+      ...receipts,
+      { id: p.receiptId || old.id, request: p.lines ?? null, lines, total, accountId, at: now },
+    ];
     old.updatedAt = Math.max(now, old.updatedAt + 1);
-    const complete = old.lines.every((l) => received(l.code) + (lines.find((x) => x.code === l.code)?.qty || 0) === l.qty);
+    const complete = old.lines.every(
+      (l) => received(l.code) + (lines.find((x) => x.code === l.code)?.qty || 0) === l.qty,
+    );
     old.status = complete ? 'received' : 'partial';
     if (complete) old.receivedAt = now;
     return old;
@@ -196,21 +228,36 @@ export function purchasing(s, action, p, now, move) {
       return old;
     }
     const receipt = (old.receipts || []).find((r) => r.id === p.receiptId);
-    check(receipt && Array.isArray(p.lines) && p.lines.length &&
-      new Set(p.lines.map((l) => l?.code)).size === p.lines.length, 'Recebimento inválido');
+    check(
+      receipt &&
+        Array.isArray(p.lines) &&
+        p.lines.length &&
+        new Set(p.lines.map((l) => l?.code)).size === p.lines.length,
+      'Recebimento inválido',
+    );
     const lines = p.lines.map((r) => {
       const original = receipt.lines.find((l) => l.code === r?.code);
       check(original && int(r.qty, 1), 'Item ou quantidade inválida');
-      const returned = returns.filter((x) => x.receiptId === receipt.id)
+      const returned = returns
+        .filter((x) => x.receiptId === receipt.id)
         .reduce((n, x) => n + (x.lines.find((l) => l.code === r.code)?.qty || 0), 0);
       check(returned + r.qty <= original.qty, 'Quantidade acima do saldo devolvível');
       const i = s.ingredients.find((x) => x.code === r.code);
       check(i && i.qty >= r.qty && (i.unit !== 'un' || r.qty % 1000 === 0), 'Estoque insuficiente');
       const batch = original.batchId ? s.batches.find((b) => b.id === original.batchId) : null;
-      if (original.lot) check(batch && availableAt(s, MAIN, i.code, batch.id) >= r.qty, 'Saldo livre do lote insuficiente no estoque principal');
-      else check(availableAt(s, MAIN, i.code, null) >= r.qty, 'Saldo livre sem lote insuficiente no estoque principal');
-      const total = Math.round((returned + r.qty) * original.total / original.qty) -
-        Math.round(returned * original.total / original.qty);
+      if (original.lot)
+        check(
+          batch && availableAt(s, MAIN, i.code, batch.id) >= r.qty,
+          'Saldo livre do lote insuficiente no estoque principal',
+        );
+      else
+        check(
+          availableAt(s, MAIN, i.code, null) >= r.qty,
+          'Saldo livre sem lote insuficiente no estoque principal',
+        );
+      const total =
+        Math.round(((returned + r.qty) * original.total) / original.qty) -
+        Math.round((returned * original.total) / original.qty);
       return { code: r.code, qty: r.qty, total, batchId: batch?.id || null, cost: original.cost };
     });
     const total = lines.reduce((n, l) => n + l.total, 0);
@@ -222,9 +269,20 @@ export function purchasing(s, action, p, now, move) {
       const i = s.ingredients.find((x) => x.code === l.code);
       if (l.batchId) s.batches.find((b) => b.id === l.batchId).qty -= l.qty;
       i.qty -= l.qty;
-      s.movements.push({ id: randomUUID(), code: l.code, kind: 'supplier_return', delta: -l.qty,
-        reason: p.reason.trim(), at: now, balance: i.qty, unitCost: l.cost, purchaseId: old.id,
-        receiptId: receipt.id, returnId: p.returnId, batchId: l.batchId });
+      s.movements.push({
+        id: randomUUID(),
+        code: l.code,
+        kind: 'supplier_return',
+        delta: -l.qty,
+        reason: p.reason.trim(),
+        at: now,
+        balance: i.qty,
+        unitCost: l.cost,
+        purchaseId: old.id,
+        receiptId: receipt.id,
+        returnId: p.returnId,
+        batchId: l.batchId,
+      });
     }
     if (offset) {
       payable.amount -= offset;
@@ -232,15 +290,38 @@ export function purchasing(s, action, p, now, move) {
     }
     let refundAccountId = null;
     if (total > offset) {
-      const refund = { id: randomUUID(), kind: 'receivable', category: 'inventory_return',
-        name: ('Crédito fornecedor: ' + old.supplierName).slice(0, 120), amount: total - offset,
-        due: old.due, competence: today(now), createdAt: now, settlements: [], cancelled: false,
-        purchaseId: old.id, supplierId: old.supplierId, returnId: p.returnId };
+      const refund = {
+        id: randomUUID(),
+        kind: 'receivable',
+        category: 'inventory_return',
+        name: ('Crédito fornecedor: ' + old.supplierName).slice(0, 120),
+        amount: total - offset,
+        due: old.due,
+        competence: today(now),
+        createdAt: now,
+        settlements: [],
+        cancelled: false,
+        purchaseId: old.id,
+        supplierId: old.supplierId,
+        returnId: p.returnId,
+      };
       s.accounts.push(refund);
       refundAccountId = refund.id;
     }
-    old.returns = [...returns, { id: p.returnId, receiptId: receipt.id, signature, lines, total, offset,
-      refundAccountId, reason: p.reason.trim(), at: now }];
+    old.returns = [
+      ...returns,
+      {
+        id: p.returnId,
+        receiptId: receipt.id,
+        signature,
+        lines,
+        total,
+        offset,
+        refundAccountId,
+        reason: p.reason.trim(),
+        at: now,
+      },
+    ];
     old.updatedAt = Math.max(now, old.updatedAt + 1);
     return old;
   }

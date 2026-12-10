@@ -81,7 +81,10 @@ export function finance(s, a, p, now) {
     }
     case 'cash.close': {
       const sh = requireShift(s);
-      check(!s.orders.some((o) => o.status === 'open' && o.shiftId === sh.id && o.payments.length), 'Quite as comandas parcialmente pagas antes de fechar o turno');
+      check(
+        !s.orders.some((o) => o.status === 'open' && o.shiftId === sh.id && o.payments.length),
+        'Quite as comandas parcialmente pagas antes de fechar o turno',
+      );
       check(amount(p.counted, 0), 'Contagem inválida');
       const summary = shiftSummary(s, sh);
       Object.assign(sh, {
@@ -272,7 +275,9 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       (a) => a.amount,
     ),
     otherIncome = sum(
-      accounts.filter((a) => a.kind === 'receivable' && a.category !== 'sale_credit' && a.category !== 'inventory_return'),
+      accounts.filter(
+        (a) => a.kind === 'receivable' && a.category !== 'sale_credit' && a.category !== 'inventory_return',
+      ),
       (a) => a.amount,
     );
   const settlements = s.accounts
@@ -392,7 +397,16 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     cancelledCost,
     expenses,
     otherIncome,
-    operatingResult: revenue - returnedRevenue + otherIncome - cmv - waste - cancelledCost - expenses - absorbedFees - serviceLoss,
+    operatingResult:
+      revenue -
+      returnedRevenue +
+      otherIncome -
+      cmv -
+      waste -
+      cancelledCost -
+      expenses -
+      absorbedFees -
+      serviceLoss,
     cashIn,
     cashOut,
     orders: paid.length,

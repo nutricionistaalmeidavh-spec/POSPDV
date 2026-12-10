@@ -8,13 +8,18 @@ test('recebimentos parciais registram somente o recebido e protegem saldo e dupl
   const id = '22222222-2222-4222-8222-222222222222';
   execute(s, 'ingredient.save', { code: 'A', name: 'Arroz', unit: 'kg', min: 0, cost: 500 });
   execute(s, 'supplier.save', { id: supplierId, name: 'Fornecedor' });
-  const p = execute(s, 'purchase.save', {
-    id,
-    supplierId,
-    due: '2027-01-31',
-    competence: '2027-01-01',
-    lines: [{ code: 'A', qty: 3000, cost: 600 }],
-  }, 100);
+  const p = execute(
+    s,
+    'purchase.save',
+    {
+      id,
+      supplierId,
+      due: '2027-01-31',
+      competence: '2027-01-01',
+      lines: [{ code: 'A', qty: 3000, cost: 600 }],
+    },
+    100,
+  );
   const first = {
     id,
     expectedUpdatedAt: p.updatedAt,
@@ -37,6 +42,9 @@ test('recebimentos parciais registram somente o recebido e protegem saldo e dupl
   execute(s, 'purchase.receive', { ...second, lines: [{ code: 'A', qty: 2000 }] }, 500);
   assert.equal(p.status, 'received');
   assert.equal(s.ingredients[0].qty, 3000);
-  assert.equal(s.accounts.reduce((n, a) => n + a.amount, 0), 1800);
+  assert.equal(
+    s.accounts.reduce((n, a) => n + a.amount, 0),
+    1800,
+  );
   assert.equal(s.accounts.length, 2);
 });

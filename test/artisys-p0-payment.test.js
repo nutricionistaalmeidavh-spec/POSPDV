@@ -9,7 +9,12 @@ test('pagamento parcial registra caixa, protege comanda e fecha sem duplicar pro
   const o = execute(s, 'order.open', { card: '1' });
   execute(s, 'order.add', { id: o.id, code: 'A', qty: 2 });
   const sh = execute(s, 'cash.open', { opening: 0 });
-  const p = { id: o.id, partial: true, requestId: '11111111-1111-4111-8111-111111111111', payments: [{ method: 'cash', amount: 400 }] };
+  const p = {
+    id: o.id,
+    partial: true,
+    requestId: '11111111-1111-4111-8111-111111111111',
+    payments: [{ method: 'cash', amount: 400 }],
+  };
   execute(s, 'order.pay', p);
   execute(s, 'order.pay', p);
   assert.equal(o.status, 'open');

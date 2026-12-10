@@ -10,7 +10,15 @@ test('devolução parcial idempotente mantém venda original, registra estorno e
   execute(s, 'order.add', { id: o.id, code: 'A', qty: 2 }, at);
   const sh = execute(s, 'cash.open', { opening: 0 }, at);
   execute(s, 'order.pay', { id: o.id, payments: [{ method: 'cash', amount: 1000 }] }, at);
-  const p = { id: o.id, returnId: '11111111-1111-4111-8111-111111111111', lines: [{ itemId: o.items[0].id, qty: 1, restock: true }], expectedAmount: 500, reason: 'Devolução', method: 'cash', settleNow: true };
+  const p = {
+    id: o.id,
+    returnId: '11111111-1111-4111-8111-111111111111',
+    lines: [{ itemId: o.items[0].id, qty: 1, restock: true }],
+    expectedAmount: 500,
+    reason: 'Devolução',
+    method: 'cash',
+    settleNow: true,
+  };
   execute(s, 'order.return', p, at + 1);
   execute(s, 'order.return', p, at + 2);
   assert.equal(o.status, 'paid');
@@ -22,5 +30,12 @@ test('devolução parcial idempotente mantém venda original, registra estorno e
   assert.equal(r.revenue, 500);
   assert.equal(r.cashIn, 1000);
   assert.equal(r.cashOut, 500);
-  assert.throws(() => execute(s, 'order.return', { ...p, returnId: '22222222-2222-4222-8222-222222222222', lines: [{ itemId: o.items[0].id, qty: 2 }] }, at + 3));
+  assert.throws(() =>
+    execute(
+      s,
+      'order.return',
+      { ...p, returnId: '22222222-2222-4222-8222-222222222222', lines: [{ itemId: o.items[0].id, qty: 2 }] },
+      at + 3,
+    ),
+  );
 });

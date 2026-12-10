@@ -12,9 +12,16 @@ export function parseOfx(raw) {
     const stamp = tag(b, 'DTPOSTED').slice(0, 8);
     const date = stamp.slice(0, 4) + '-' + stamp.slice(4, 6) + '-' + stamp.slice(6, 8);
     const number = tag(b, 'TRNAMT');
-    if (!fitid || fitid.length > 160 || seen.has(fitid) || !/^\d{8}$/.test(stamp) ||
-      !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date ||
-      !/^[+-]?\d+(?:\.\d{1,2})?$/.test(number)) throw Error('Transação OFX inválida ou duplicada');
+    if (
+      !fitid ||
+      fitid.length > 160 ||
+      seen.has(fitid) ||
+      !/^\d{8}$/.test(stamp) ||
+      !Number.isFinite(Date.parse(date)) ||
+      new Date(date).toISOString().slice(0, 10) !== date ||
+      !/^[+-]?\d+(?:\.\d{1,2})?$/.test(number)
+    )
+      throw Error('Transação OFX inválida ou duplicada');
     const amount = Math.round(Number(number) * 100);
     if (!Number.isSafeInteger(amount) || !amount || Math.abs(amount) > 100000000)
       throw Error('Valor OFX inválido');
