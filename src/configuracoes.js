@@ -430,7 +430,13 @@ async function backupHistory() {
     a.href = '/api/backup/automatic/file?name=' + encodeURIComponent(name);
     a.className = 'btn';
     a.textContent = 'SQLite · ' + name.slice(7, 17);
-    root.append(a);
+    root.append(a, button('Conferir e restaurar', locked(async () => {
+      const preview = await json('/api/restore/native', { name, preview: true });
+      if (prompt('Cópia ' + name + '\nProdutos: ' + preview.products + '\nComandas: ' + preview.orders + '\nContas: ' + preview.accounts + '\nSubstituir a base? Digite RESTAURAR.') !== 'RESTAURAR') return;
+      await json('/api/restore/native', { name, checksum: preview.checksum, confirm: 'RESTAURAR' });
+      alert('Cópia restaurada. A base anterior foi preservada. Entre novamente.');
+      location.replace('/login.html');
+    }), 'danger'));
   }
 }
 const renderPromotions = installPromotions(async (render = true) => {

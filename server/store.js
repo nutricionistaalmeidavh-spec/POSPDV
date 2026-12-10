@@ -555,16 +555,17 @@ export function createStore(path) {
     restoreBackup(value) {
       const next = upgrade(validateBackup(value));
       migrateLegacyPurchases(next);
-      return tx(() => {
+      const result = tx(() => {
         const previous = backup({ ...clone(), orders: q.ordAll.all().map(parse) });
         const recovery = join(dirname(path), 'recovery-' + randomUUID() + '.json');
         writeFileSync(recovery, JSON.stringify(previous), { flag: 'wx', mode: 0o600 });
         writeAll(next);
-        state = load();
-        caches = new Map();
-        proxy = rootProxy(state);
         return { recovery };
       });
+      state = load();
+      caches = new Map();
+      proxy = rootProxy(state);
+      return result;
     },
     command(action, data, handler = execute) {
       if (action === 'order.return' && !state.orders.some((o) => o.id === data?.id)) {

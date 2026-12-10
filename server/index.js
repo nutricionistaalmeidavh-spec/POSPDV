@@ -1,4 +1,5 @@
 import { terminalFor, openCashFor, withCashTerminal } from './cash-context.js';
+import { readNativeSnapshot, sqliteErrorMessage } from './sqlite-integrity.js';
 import { createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
 import { mkdirSync, createReadStream, statSync, readFileSync, existsSync } from 'node:fs';
@@ -537,6 +538,28 @@ function handler(secure = false) {
           throw new RuleError('Backup excede o limite de restauração');
         return download(res, data, 'application/json', 'POSPDV-backup.json');
       }
+      if (path === '/api/restore/native' && req.method === 'POST') {
+        if (!local || user?.role !== 'admin') return json(res, 403, { error: 'Acesso exclusivo do administrador' });
+        const p = await body(req, 4096);
+        const files = backupStatus(dir).nativeFiles;
+        if (!files.includes(p.name)) throw new RuleError('Cópia SQLite não encontrada');
+        let value;
+        try {
+          value = readNativeSnapshot(join(dir, 'backups', p.name));
+        } catch (e) {
+          throw new RuleError(sqliteErrorMessage(e) || 'Cópia SQLite inválida ou incompatível: ' + e.message);
+        }
+        if (p.preview === true)
+          return json(res, 200, { checksum: value.checksum, products: value.state.products.length, orders: value.state.orders.length, accounts: value.state.accounts.length });
+        if (p.confirm !== 'RESTAURAR' || p.checksum !== value.checksum) throw new RuleError('Confira novamente a cópia antes de restaurar');
+        if (store.read().shifts.some((sh) => sh.closedAt == null)) throw new RuleError('Feche todos os caixas antes de restaurar');
+        if (worker?.busy()) throw new RuleError('Aguarde o fim da impressão');
+        const result = store.restoreBackup(value);
+        pairings.clear();
+        sessions.clear();
+        changed();
+        return json(res, 200, { restored: true, recovery: result.recovery });
+      }
       if (path === '/api/restore' && req.method === 'POST') {
         const p = await body(req, BACKUP_LIMIT + 1024);
         if (p.confirm !== 'RESTAURAR') throw new RuleError('Confirmação obrigatória');
@@ -721,7 +744,7 @@ function handler(secure = false) {
               ? e.status
               : 500,
           {
-            error: e instanceof RuleError || e.status ? e.message : 'Falha interna',
+            error: e instanceof RuleError || e.status ? e.message : sqliteErrorMessage(e) || 'Falha interna',
           },
         );
       else res.end();
