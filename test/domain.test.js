@@ -67,3 +67,25 @@ test('KDS dispatch idempotency, overdue, priority and delivery transitions', () 
   execute(s, 'kds.advance', { id: t.id, expected: 'ready' }, 402000);
   assert.equal(board(s, 403000).length, 0);
 });
+
+test('cadastro mínimo gera códigos distintos e quantidade é opcional', () => {
+  const s = initial();
+  const a = execute(s, 'product.save', { name: 'Café', price: 500 });
+  const b = execute(s, 'product.save', { name: 'Café', price: 500, stockQty: 2 });
+  assert.notEqual(a.code, b.code);
+  assert.equal(a.active, true);
+  assert.equal(a.stockQty, null);
+  assert.equal(b.stockQty, 2);
+  assert.throws(() => execute(s, 'product.save', { name: '', price: 500 }), /nome/);
+  assert.throws(() => execute(s, 'product.save', { name: 'Café', price: -1 }), /preço/);
+  assert.throws(
+    () => execute(s, 'product.save', { code: b.code, name: 'Outro', price: 1, create: true }),
+    /Código já cadastrado/,
+  );
+  const o = execute(s, 'order.open', {});
+  execute(s, 'order.add', { id: o.id, code: b.code, qty: 1 });
+  execute(s, 'order.send', { id: o.id });
+  assert.equal(s.products.find((p) => p.code === b.code).stockQty, 1);
+  execute(s, 'order.send', { id: o.id });
+  assert.equal(s.products.find((p) => p.code === b.code).stockQty, 1);
+});
