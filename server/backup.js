@@ -6,7 +6,7 @@ const num=v=>Number.isSafeInteger(v)&&v>=0;
 export function backup(s){return {format:'POSPDV_BACKUP',version:1,createdAt:new Date().toISOString(),checksum:digest(s),state:s};}
 export function validateBackup(b){
  assert(b?.format==='POSPDV_BACKUP'&&b.version===1&&b.state&&b.checksum===digest(b.state),'Arquivo ou checksum inválido');const s=b.state;
- assert(s.version===3&&num(s.nextOrder)&&s.nextOrder>=1&&arrays.every(k=>Array.isArray(s[k]))&&s.settings&&typeof s.settings==='object'&&!Array.isArray(s.settings),'Estrutura de backup inválida');
+ assert([3,4].includes(s.version)&&num(s.nextOrder)&&s.nextOrder>=1&&arrays.every(k=>Array.isArray(s[k]))&&s.settings&&typeof s.settings==='object'&&!Array.isArray(s.settings),'Estrutura de backup inválida');
  for(const k of arrays)assert(s[k].every(v=>v&&typeof v==='object'&&!Array.isArray(v)),'Registro inválido: '+k);
  const unique=(a,k)=>a.every(x=>typeof x[k]==='string'&&x[k].length)&&new Set(a.map(x=>x[k])).size===a.length;
  assert(unique(s.products,'code')&&unique(s.tables,'id')&&unique(s.orders,'id')&&unique(s.ingredients,'code')&&unique(s.devices,'id')&&unique(s.accounts,'id')&&unique(s.shifts,'id'),'Chaves inválidas ou duplicadas');
@@ -15,5 +15,6 @@ export function validateBackup(b){
  assert(s.ingredients.every(i=>num(i.qty)&&num(i.cost)&&num(i.min))&&s.accounts.every(a=>num(a.amount)&&Array.isArray(a.settlements)&&a.settlements.every(x=>num(x.amount)))&&s.shifts.filter(x=>x.closedAt==null).length<=1,'Estoque ou financeiro inválido');
  assert(s.users.every(u=>['admin','cashier'].includes(u.role)&&typeof u.username==='string'&&/^[a-f0-9]{128}$/.test(u.passwordHash)&&/^[a-f0-9]{32}$/.test(u.salt))&&(!s.users.length||s.users.some(u=>u.role==='admin'&&u.active)),'Usuários inválidos');
  assert(s.devices.every(d=>['waiter','kitchen'].includes(d.role)&&typeof d.hash==='string'&&/^[a-f0-9]{64}$/.test(d.hash)),'Credenciais inválidas');
- return structuredClone(s);
+ if(s.version===4){assert(['printers','printJobs','batches'].every(k=>Array.isArray(s[k])),'Periféricos inválidos');assert(unique(s.printers,'id')&&unique(s.printJobs,'id')&&unique(s.printJobs,'key')&&unique(s.batches,'id'),'Identificadores de periféricos inválidos');assert(s.batches.every(b=>num(b.qty)&&num(b.cost)&&s.ingredients.some(i=>i.code===b.code)&&typeof b.expires==='string')&&s.ingredients.every(i=>s.batches.filter(b=>b.code===i.code).reduce((n,b)=>n+b.qty,0)<=i.qty),'Saldo de lotes inválido');assert(s.printJobs.every(j=>['pending','sending','sent','uncertain','resolved'].includes(j.status)&&j.printer&&typeof j.text==='string'),'Fila inválida');}
+ const next=structuredClone(s);for(const j of next.printJobs||[])if(['pending','sending'].includes(j.status)){j.status='uncertain';j.error='Restaurado de backup; confira antes de reenviar';}return next;
 }
