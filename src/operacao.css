@@ -3,3 +3,5 @@ body{font-family:system-ui,sans-serif}.brand{font-family:inherit;display:flex;fl
 .dialog-feedback{border-radius:8px;padding:10px;background:#e1f2e6;color:#165b31}.dialog-feedback.error{background:#ffebeb;color:#9e2222}
 
 .side{overflow:auto}.side a{flex-shrink:0}.tabs a.btn{text-decoration:none;display:inline-flex;align-items:center}.componentline{grid-template-columns:minmax(0,1fr) 100px auto}
+
+.hour-chart{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;min-height:145px}.hour-chart>div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.hour-chart .bar{width:90%;background:#da5d0b;border-radius:3px 3px 0 0}.hour-chart small{font-size:9px;color:#59524c}.panel a.btn{text-decoration:none;display:inline-flex;align-items:center}.formrow a.btn{align-self:end}

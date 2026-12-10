@@ -5,6 +5,7 @@ let data,order=null,selected=null,last=null,qty=1,busy=false;
 const fmt=n=>(n/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const qfmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:3});
 function render(){
+ const shift=data?.shifts?.find(x=>x.closedAt==null);$('cash-state').textContent=shift?'CAIXA ABERTO':'CAIXA FECHADO';$('cash-state').classList.toggle('closed',!shift);
  $('banner').textContent=last?.name||'Caixa livre';$('foto').textContent=last?.name||'Foto do produto';
  $('qtd').textContent=qfmt(qty);$('unit').textContent=fmt(last?.price||0);$('tot').textContent=fmt((last?.price||0)*qty);
  const items=order?.items||[];

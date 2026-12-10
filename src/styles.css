@@ -44,3 +44,5 @@ tr.sel td{background:#fde6d4}
 .keys button{width:106px;height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#fff;border:1px solid #e3e3e3;border-radius:10px;font-size:13px;font-weight:500;box-shadow:0 2px 4px rgba(0,0,0,.06)}
 .keys button span{background:#ececec;border-radius:10px;padding:2px 12px;font-size:11px;color:#555}
 .keys .finalizar{flex:1;min-width:220px;background:var(--or);color:#fff;border:0;font-size:18px;font-weight:600;flex-direction:row}
+
+.nav{overflow-x:auto;white-space:nowrap}.nav button{flex-shrink:0}.status a.aberto{text-decoration:none}.status a.closed{color:#ffddad;background:#873b13}
