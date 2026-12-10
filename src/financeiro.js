@@ -5,7 +5,14 @@ import { cents } from './ui-model.js';
 let snapshot, mode, accountId, selected, serviceRecipient, serviceRequest;
 const dt = (n) => (n == null ? '—' : new Date(n).toLocaleString('pt-BR'));
 const balance = accountBalance;
-const methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro', fiado: 'Fiado' };
+const methods = {
+  cash: 'Dinheiro',
+  pix: 'Pix',
+  credit: 'Crédito',
+  debit: 'Débito',
+  other: 'Outro',
+  fiado: 'Fiado',
+};
 const localDate = () =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
@@ -211,7 +218,11 @@ function filters() {
   return { kind, status, from, to, q };
 }
 function filtered() {
-  return filterAccounts(snapshot.accounts.filter((a) => a.category !== 'service'), filters(), localDate());
+  return filterAccounts(
+    snapshot.accounts.filter((a) => a.category !== 'service'),
+    filters(),
+    localDate(),
+  );
 }
 function renderPlanning() {
   const accounts = filtered();
@@ -313,15 +324,17 @@ function detail(a) {
       ),
     );
     if (a.recurrenceId && !a.settlements.length && !a.purchaseId && !a.service && !a.orderId)
-      row.append(button('Editar este mês', () => {
-        editingMonth = a.id;
-        const f = $('edit-month-form').elements;
-        f.amount.value = a.amount / 100;
-        f.due.value = a.due;
-        f.competence.value = a.competence;
-        $('edit-month-info').textContent = a.name + ' · ' + a.due.slice(0, 7);
-        $('edit-month-dialog').showModal();
-      }));
+      row.append(
+        button('Editar este mês', () => {
+          editingMonth = a.id;
+          const f = $('edit-month-form').elements;
+          f.amount.value = a.amount / 100;
+          f.due.value = a.due;
+          f.competence.value = a.competence;
+          $('edit-month-info').textContent = a.name + ' · ' + a.due.slice(0, 7);
+          $('edit-month-dialog').showModal();
+        }),
+      );
     if (!a.settlements.length && a.category !== 'sale_credit' && !a.purchaseId)
       row.append(
         button(
@@ -386,7 +399,12 @@ function category() {
   );
 }
 $('account-form').elements.kind.onchange = category;
-const recurring = installRecurrence($('account-form'), $('recurrence-months'), $('recurrence-total'), $('generate-months'));
+const recurring = installRecurrence(
+  $('account-form'),
+  $('recurrence-months'),
+  $('recurrence-total'),
+  $('generate-months'),
+);
 let accountRequestId, editingMonth;
 $('edit-month-form').onsubmit = locked(async (e) => {
   const v = new FormData(e.target);

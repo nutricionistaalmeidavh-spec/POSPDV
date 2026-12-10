@@ -121,11 +121,13 @@ export function finance(s, a, p, now) {
       };
       const repeat = p.repeat ?? 1;
       check(Number.isInteger(repeat) && repeat >= 1 && repeat <= 60, 'Recorrência inválida (1 a 60 meses)');
-      const schedule = p.schedule ?? Array.from({ length: repeat }, (_, i) => ({
-        amount: v.amount,
-        due: addMonths(v.due, i),
-        competence: addMonths(v.competence, i),
-      }));
+      const schedule =
+        p.schedule ??
+        Array.from({ length: repeat }, (_, i) => ({
+          amount: v.amount,
+          due: addMonths(v.due, i),
+          competence: addMonths(v.competence, i),
+        }));
       check(
         Array.isArray(schedule) &&
           schedule.length === repeat &&
@@ -171,15 +173,18 @@ export function finance(s, a, p, now) {
     case 'finance.editMonth': {
       const a = s.accounts.find((x) => x.id === p.id);
       check(
-        a?.recurrenceId && !a.cancelled && !a.settlements.length && !a.purchaseId && !a.service &&
-          !a.orderId && a.category !== 'service' && a.category !== 'sale_credit',
+        a?.recurrenceId &&
+          !a.cancelled &&
+          !a.settlements.length &&
+          !a.purchaseId &&
+          !a.service &&
+          !a.orderId &&
+          a.category !== 'service' &&
+          a.category !== 'sale_credit',
         'Somente mensalidades sem liquidação podem ser editadas',
       );
       check(amount(p.amount) && date(p.due) && date(p.competence), 'Dados do mês inválidos');
-      check(
-        p.due.slice(0, 7) === a.due.slice(0, 7),
-        'O vencimento deve permanecer no mês original',
-      );
+      check(p.due.slice(0, 7) === a.due.slice(0, 7), 'O vencimento deve permanecer no mês original');
       Object.assign(a, { amount: p.amount, due: p.due, competence: p.competence, updatedAt: now });
       return a;
     }
@@ -206,7 +211,12 @@ export function finance(s, a, p, now) {
     case 'finance.cancel': {
       const v = s.accounts.find((x) => x.id === p.id);
       check(
-        v && !['service', 'sale_credit'].includes(v.category) && !v.purchaseId && !v.cancelled && !v.settlements.length && text(p.reason, 500),
+        v &&
+          !['service', 'sale_credit'].includes(v.category) &&
+          !v.purchaseId &&
+          !v.cancelled &&
+          !v.settlements.length &&
+          text(p.reason, 500),
         'Somente contas sem liquidação podem ser canceladas',
       );
       v.cancelled = true;
@@ -258,7 +268,9 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     .flatMap((a) => a.settlements.filter((x) => inTime(x.at)).map((x) => ({ ...x, kind: a.kind })));
   const cashIn =
       revenue +
-      serviceFees - deferred - absorbedFees +
+      serviceFees -
+      deferred -
+      absorbedFees +
       sum(
         settlements.filter((x) => x.kind === 'receivable'),
         (x) => x.amount,

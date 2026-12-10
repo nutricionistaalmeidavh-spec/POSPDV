@@ -507,7 +507,10 @@ export function execute(s, action, p = {}, now = Date.now()) {
             due >= day,
           'Informe um vencimento válido para o fiado',
         );
-        ok(o.total - result.deferred >= (o.serviceFee || 0), 'Receba a taxa de serviço antes de registrar fiado');
+        ok(
+          o.total - result.deferred >= (o.serviceFee || 0),
+          'Receba a taxa de serviço antes de registrar fiado',
+        );
       }
       dispatch(s, o, now);
       o.shiftId = shift.id;
@@ -599,7 +602,10 @@ export function execute(s, action, p = {}, now = Date.now()) {
         );
       }
       if (a.items.length && b.items.length)
-        ok(JSON.stringify(a.promotionRules || []) === JSON.stringify(b.promotionRules || []), 'Comandas com tabelas promocionais diferentes');
+        ok(
+          JSON.stringify(a.promotionRules || []) === JSON.stringify(b.promotionRules || []),
+          'Comandas com tabelas promocionais diferentes',
+        );
       if (!b.items.length) b.promotionRules = a.promotionRules || [];
       clearUndo(s, a);
       clearUndo(s, b);

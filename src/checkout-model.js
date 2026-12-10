@@ -37,7 +37,10 @@ export function normalizeFees(input = {}) {
   for (const method of ['credit', 'debit']) {
     const row = input[method] || {};
     const { bps = 0, fixed = 0, passed = false } = row;
-    check(validAmount(bps) && bps <= 10000 && validAmount(fixed) && typeof passed === 'boolean', 'Taxa inválida');
+    check(
+      validAmount(bps) && bps <= 10000 && validAmount(fixed) && typeof passed === 'boolean',
+      'Taxa inválida',
+    );
     result[method] = { bps, fixed, passed };
   }
   return result;
@@ -84,12 +87,14 @@ export function checkout(order, config, request) {
   let passedFees = 0;
   for (const [method, base] of grouped) {
     const rule = rules[method];
-    const fee = request.applyFees === true && rule && base
-      ? Number((BigInt(base) * BigInt(rule.bps) + 5000n) / 10000n) + rule.fixed
-      : 0;
+    const fee =
+      request.applyFees === true && rule && base
+        ? Number((BigInt(base) * BigInt(rule.bps) + 5000n) / 10000n) + rule.fixed
+        : 0;
     check(validAmount(fee) && fee <= base, 'Taxa superior à parcela');
     const passed = fee && rule.passed ? fee : 0;
-    if (fee) fees.push({ method, base, amount: fee, passed: !!rule.passed, bps: rule.bps, fixed: rule.fixed });
+    if (fee)
+      fees.push({ method, base, amount: fee, passed: !!rule.passed, bps: rule.bps, fixed: rule.fixed });
     feeTotal += fee;
     passedFees += passed;
     payments.push({ method, amount: base + passed, base });
@@ -100,8 +105,13 @@ export function checkout(order, config, request) {
   if (request.itemMethods) {
     for (const p of payments) {
       const group = rows.filter((v) => v.method === p.method);
-      const extras = allocateCents(group.map((v) => v.amount), p.amount - p.base);
-      group.forEach((v, i) => itemPayments.push({ itemId: v.itemId, method: p.method, amount: v.amount + extras[i] }));
+      const extras = allocateCents(
+        group.map((v) => v.amount),
+        p.amount - p.base,
+      );
+      group.forEach((v, i) =>
+        itemPayments.push({ itemId: v.itemId, method: p.method, amount: v.amount + extras[i] }),
+      );
     }
   } else {
     // Rateio determinístico, consumindo os saldos dos itens em ordem.
@@ -117,7 +127,10 @@ export function checkout(order, config, request) {
         portions.push({ itemId: items[i].id, method: p.method, amount });
       }
       if (portions.length) {
-        const extras = allocateCents(portions.map((v) => v.amount), p.amount - p.base);
+        const extras = allocateCents(
+          portions.map((v) => v.amount),
+          p.amount - p.base,
+        );
         portions.forEach((v, i) => itemPayments.push({ ...v, amount: v.amount + extras[i] }));
       }
     }

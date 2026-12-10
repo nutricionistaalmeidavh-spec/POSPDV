@@ -296,7 +296,11 @@ const actions = {
   },
   F10: async () => {
     if (!caixaAberto || !order?.items.length) throw Error('Abra o caixa e adicione itens');
-    if (order.serviceEnabled && order.serviceFee && !confirm('Cliente aceita a taxa de serviço de ' + money(order.serviceFee) + '?')) {
+    if (
+      order.serviceEnabled &&
+      order.serviceFee &&
+      !confirm('Cliente aceita a taxa de serviço de ' + money(order.serviceFee) + '?')
+    ) {
       await command('order.service', { id: order.id, enabled: false });
       await refresh();
     }

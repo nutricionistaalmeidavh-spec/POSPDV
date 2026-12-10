@@ -76,10 +76,18 @@ test('Recorrência personalizada aceita valores distintos e edição isolada ant
     due: '2027-02-20',
     competence: '2027-02-01',
   });
-  assert.deepEqual(s.accounts.map((a) => a.amount), [10000, 14000]);
+  assert.deepEqual(
+    s.accounts.map((a) => a.amount),
+    [10000, 14000],
+  );
   assert.equal(s.accounts[1].due, '2027-02-20');
   execute(s, 'finance.settle', { id: s.accounts[1].id, amount: 100, method: 'pix' });
-  assert.throws(() => execute(s, 'finance.editMonth', {
-    id: s.accounts[1].id, amount: 100, due: '2027-02-20', competence: '2027-02-01',
-  }));
+  assert.throws(() =>
+    execute(s, 'finance.editMonth', {
+      id: s.accounts[1].id,
+      amount: 100,
+      due: '2027-02-20',
+      competence: '2027-02-01',
+    }),
+  );
 });

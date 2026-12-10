@@ -34,8 +34,12 @@ export function normalizePromotions(rules, products) {
     const items = r.items.map((i) => {
       const p = products.find((p) => p.code === i.code);
       check(
-        p && (!r.active || p.active) && (p.saleUnit || 'un') === 'un' &&
-          !p.components?.length && !p.groups?.length && int(i.qty, r.kind === 'quantity' ? 2 : 1, 1000),
+        p &&
+          (!r.active || p.active) &&
+          (p.saleUnit || 'un') === 'un' &&
+          !p.components?.length &&
+          !p.groups?.length &&
+          int(i.qty, r.kind === 'quantity' ? 2 : 1, 1000),
         'Promoções aceitam produtos unitários simples, sem adicionais',
       );
       return { code: p.code, qty: i.qty };
@@ -62,8 +66,10 @@ export function promotionDiscounts(items, rules = []) {
   const eligible = new Map();
   for (let i = 0; i < items.length; i++) {
     const row = items[i];
-    if ((row.saleUnit || 'un') !== 'un' || row.options?.length || row.components?.length || row.barcode) continue;
-    if (!int(row.qty, 1, 1000) || !int(row.price, 0, 100000000) || row.total !== row.qty * row.price) continue;
+    if ((row.saleUnit || 'un') !== 'un' || row.options?.length || row.components?.length || row.barcode)
+      continue;
+    if (!int(row.qty, 1, 1000) || !int(row.price, 0, 100000000) || row.total !== row.qty * row.price)
+      continue;
     const group = eligible.get(row.code) || { code: row.code, qty: 0, price: row.price, indices: [] };
     if (group.price !== row.price) group.inconsistent = true;
     group.qty += row.qty;
@@ -73,7 +79,11 @@ export function promotionDiscounts(items, rules = []) {
   const groups = [...eligible.values()].filter((g) => !g.inconsistent && g.qty <= 10000);
   const active = rules.filter((r) => r.active);
   for (const g of groups) {
-    g.costs = skuCosts(g.qty, g.price, active.filter((r) => r.kind === 'quantity' && r.items[0].code === g.code));
+    g.costs = skuCosts(
+      g.qty,
+      g.price,
+      active.filter((r) => r.kind === 'quantity' && r.items[0].code === g.code),
+    );
   }
   let best = groups.map((g) => g.qty * g.price - g.costs[g.qty]);
   let savings = sum(best);
@@ -99,7 +109,10 @@ export function promotionDiscounts(items, rules = []) {
     }
   }
   groups.forEach((g, i) => {
-    const shares = allocateCents(g.indices.map((k) => items[k].total), best[i]);
+    const shares = allocateCents(
+      g.indices.map((k) => items[k].total),
+      best[i],
+    );
     g.indices.forEach((k, j) => (discounts[k] = shares[j]));
   });
   return discounts;

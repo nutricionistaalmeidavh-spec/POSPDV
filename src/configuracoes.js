@@ -460,14 +460,16 @@ async function extraSettings() {
 }
 $('payment-fees-form').onsubmit = locked(async (e) => {
   const f = e.target.elements;
-  const config = Object.fromEntries(['credit', 'debit'].map((method) => [
-    method,
-    {
-      bps: Math.round(Number(f[method + 'Bps'].value) * 100),
-      fixed: Math.round(Number(f[method + 'Fixed'].value) * 100),
-      passed: f[method + 'Passed'].checked,
-    },
-  ]));
+  const config = Object.fromEntries(
+    ['credit', 'debit'].map((method) => [
+      method,
+      {
+        bps: Math.round(Number(f[method + 'Bps'].value) * 100),
+        fixed: Math.round(Number(f[method + 'Fixed'].value) * 100),
+        passed: f[method + 'Passed'].checked,
+      },
+    ]),
+  );
   await act('settings.paymentFees', { config });
   await extraSettings();
   feedback('Taxas salvas.');

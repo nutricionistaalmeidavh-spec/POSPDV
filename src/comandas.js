@@ -11,7 +11,14 @@ let snapshot,
   remote = null,
   searchSeq = 0;
 const statuses = { open: 'Em aberto', paid: 'Paga', cancelled: 'Cancelada', merged: 'Unida' },
-  methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro', fiado: 'Fiado' };
+  methods = {
+    cash: 'Dinheiro',
+    pix: 'Pix',
+    credit: 'Crédito',
+    debit: 'Débito',
+    other: 'Outro',
+    fiado: 'Fiado',
+  };
 const order = () =>
   snapshot.orders.find((o) => o.id === selected) || remote?.orders.find((o) => o.id === selected);
 const local = (o) =>
@@ -106,7 +113,8 @@ function detail(o) {
     for (const p of o.itemPayments) {
       const line = document.createElement('p');
       const item = o.items.find((i) => i.id === p.itemId);
-      line.textContent = (item?.name || 'Item') + ' · ' + (methods[p.method] || p.method) + ' · ' + money(p.amount);
+      line.textContent =
+        (item?.name || 'Item') + ' · ' + (methods[p.method] || p.method) + ' · ' + money(p.amount);
       block.append(line);
     }
     d.append(block);
@@ -150,21 +158,24 @@ function detail(o) {
       button('Atender no caixa', () => openCash(o.id), 'primary'),
       send,
       pay,
-      button('Pagamento avançado', locked(async () => {
-        if (!o.items.length) throw Error('Comanda vazia');
-        let current = o;
-        if (current.serviceEnabled && current.serviceFee && !confirm('Cliente aceita a taxa de serviço?')) {
-          await act('order.service', { id: current.id, enabled: false });
+      button(
+        'Pagamento avançado',
+        locked(async () => {
+          if (!o.items.length) throw Error('Comanda vazia');
+          let current = o;
+          if (current.serviceEnabled && current.serviceFee && !confirm('Cliente aceita a taxa de serviço?')) {
+            await act('order.service', { id: current.id, enabled: false });
+            await refresh();
+            current = snapshot.orders.find((v) => v.id === o.id);
+            if (!current) throw Error('Comanda indisponível');
+          }
+          const checkout = await advancedPayment(current, snapshot);
+          if (!checkout) return;
+          await act('order.pay', { id: current.id, checkout });
           await refresh();
-          current = snapshot.orders.find((v) => v.id === o.id);
-          if (!current) throw Error('Comanda indisponível');
-        }
-        const checkout = await advancedPayment(current, snapshot);
-        if (!checkout) return;
-        await act('order.pay', { id: current.id, checkout });
-        await refresh();
-        feedback('Pagamento registrado.');
-      })),
+          feedback('Pagamento registrado.');
+        }),
+      ),
       button(
         'Cancelar',
         () => {

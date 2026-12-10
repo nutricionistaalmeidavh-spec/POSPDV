@@ -37,9 +37,12 @@ export function installPromotions(refresh) {
     input.value = value.qty || Number(input.min);
     quantity.append(input);
     r.append(label, quantity);
-    if (fields.kind.value === 'bundle') r.append(button('Remover', () => {
-      if (root.children.length > 2) r.remove();
-    }));
+    if (fields.kind.value === 'bundle')
+      r.append(
+        button('Remover', () => {
+          if (root.children.length > 2) r.remove();
+        }),
+      );
     root.append(r);
   }
   function resetRows(values) {
@@ -100,20 +103,30 @@ export function installPromotions(refresh) {
         const p = state.products.find((p) => p.code === i.code);
         return i.qty + ' × ' + (p?.name || i.code);
       });
-      label.textContent = rule.name + ' · ' + products.join(' + ') + ' · ' + money(rule.price) +
-        ' · ' + (rule.active ? 'Ativa' : 'Inativa');
+      label.textContent =
+        rule.name +
+        ' · ' +
+        products.join(' + ') +
+        ' · ' +
+        money(rule.price) +
+        ' · ' +
+        (rule.active ? 'Ativa' : 'Inativa');
       div.append(
         label,
         button('Editar', () => editor(rule)),
-        button('Excluir', locked(async () => {
-          if (!confirm('Excluir esta promoção das próximas vendas?')) return;
-          const fresh = await refresh(false);
-          await act('settings.promotions', {
-            rules: (fresh.settings?.promotions || []).filter((v) => v.id !== rule.id),
-          });
-          await refresh();
-          feedback('Promoção excluída.');
-        }), 'danger'),
+        button(
+          'Excluir',
+          locked(async () => {
+            if (!confirm('Excluir esta promoção das próximas vendas?')) return;
+            const fresh = await refresh(false);
+            await act('settings.promotions', {
+              rules: (fresh.settings?.promotions || []).filter((v) => v.id !== rule.id),
+            });
+            await refresh();
+            feedback('Promoção excluída.');
+          }),
+          'danger',
+        ),
       );
       list.append(div);
     }

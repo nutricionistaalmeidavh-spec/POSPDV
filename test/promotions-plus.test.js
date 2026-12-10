@@ -11,16 +11,36 @@ test('Promoção por quantidade soma linhas e escolhe kit mais barato sem duplic
   ];
   const rules = [
     { kind: 'quantity', active: true, price: 250, items: [{ code: 'A', qty: 3 }] },
-    { kind: 'bundle', active: true, price: 240, items: [{ code: 'A', qty: 2 }, { code: 'B', qty: 1 }] },
+    {
+      kind: 'bundle',
+      active: true,
+      price: 240,
+      items: [
+        { code: 'A', qty: 2 },
+        { code: 'B', qty: 1 },
+      ],
+    },
   ];
-  assert.equal(promotionDiscounts(items, rules).reduce((n, v) => n + v, 0), 110);
+  assert.equal(
+    promotionDiscounts(items, rules).reduce((n, v) => n + v, 0),
+    110,
+  );
 });
 test('Promoção automática preserva preço base e é refeita ao remover item', () => {
   const s = initial();
   execute(s, 'product.save', { code: 'A', name: 'A', price: 1000 });
-  execute(s, 'settings.promotions', { rules: [
-    { id: 'p1', name: 'Leve 2', active: true, kind: 'quantity', price: 1500, items: [{ code: 'A', qty: 2 }] },
-  ] });
+  execute(s, 'settings.promotions', {
+    rules: [
+      {
+        id: 'p1',
+        name: 'Leve 2',
+        active: true,
+        kind: 'quantity',
+        price: 1500,
+        items: [{ code: 'A', qty: 2 }],
+      },
+    ],
+  });
   const o = execute(s, 'order.open');
   execute(s, 'order.add', { id: o.id, code: 'A', qty: 1 });
   execute(s, 'order.add', { id: o.id, code: 'A', qty: 1 });

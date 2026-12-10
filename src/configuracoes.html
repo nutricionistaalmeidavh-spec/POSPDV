@@ -125,7 +125,9 @@
         </section>
         <section class="panel" style="margin-bottom: 14px">
           <h2>Promoções automáticas</h2>
-          <p>Cadastre preços por quantidade ou combinações de produtos. A melhor opção é aplicada à comanda.</p>
+          <p>
+            Cadastre preços por quantidade ou combinações de produtos. A melhor opção é aplicada à comanda.
+          </p>
           <button type="button" class="btn primary" id="promotion-new">+ Nova promoção</button>
           <div id="promotion-list"></div>
           <dialog id="promotion-dialog">
@@ -140,9 +142,13 @@
               >
               <div id="promotion-items"></div>
               <button type="button" class="btn" id="promotion-add-item">+ Produto</button>
-              <label class="field">Preço do conjunto (R$)<input name="price" type="number" min=".01" step=".01" required /></label>
+              <label class="field"
+                >Preço do conjunto (R$)<input name="price" type="number" min=".01" step=".01" required
+              /></label>
               <label><input type="checkbox" name="active" checked /> Ativa</label>
-              <p class="muted">Somente produtos simples unitários. Não acumula descontos sobre as mesmas unidades.</p>
+              <p class="muted">
+                Somente produtos simples unitários. Não acumula descontos sobre as mesmas unidades.
+              </p>
               <div class="actions">
                 <button class="btn primary">Salvar promoção</button>
                 <button type="button" class="btn" id="promotion-close">Cancelar</button>
@@ -153,13 +159,21 @@
           <form id="payment-fees-form">
             <p>Taxas aplicadas no pagamento avançado. Percentual e valor fixo por forma de cartão.</p>
             <div class="formrow">
-              <label class="field">Crédito (%)<input name="creditBps" type="number" min="0" max="100" step=".01" required /></label>
-              <label class="field">Crédito fixo (R$)<input name="creditFixed" type="number" min="0" step=".01" required /></label>
+              <label class="field"
+                >Crédito (%)<input name="creditBps" type="number" min="0" max="100" step=".01" required
+              /></label>
+              <label class="field"
+                >Crédito fixo (R$)<input name="creditFixed" type="number" min="0" step=".01" required
+              /></label>
               <label><input type="checkbox" name="creditPassed" /> Repassar ao cliente</label>
             </div>
             <div class="formrow">
-              <label class="field">Débito (%)<input name="debitBps" type="number" min="0" max="100" step=".01" required /></label>
-              <label class="field">Débito fixo (R$)<input name="debitFixed" type="number" min="0" step=".01" required /></label>
+              <label class="field"
+                >Débito (%)<input name="debitBps" type="number" min="0" max="100" step=".01" required
+              /></label>
+              <label class="field"
+                >Débito fixo (R$)<input name="debitFixed" type="number" min="0" step=".01" required
+              /></label>
               <label><input type="checkbox" name="debitPassed" /> Repassar ao cliente</label>
             </div>
             <button class="btn primary">Salvar taxas de cartão</button>

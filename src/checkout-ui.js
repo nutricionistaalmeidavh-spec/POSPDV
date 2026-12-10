@@ -72,7 +72,9 @@ export async function advancedPayment(order, state) {
     const values = [...root.children];
     return {
       ...(f.mode.value === 'items'
-        ? { itemMethods: values.map((r) => ({ id: r.dataset.item, method: r.querySelector('select').value })) }
+        ? {
+            itemMethods: values.map((r) => ({ id: r.dataset.item, method: r.querySelector('select').value })),
+          }
         : {
             rows: values.map((r) => ({
               method: r.querySelector('select').value,
@@ -93,7 +95,8 @@ export async function advancedPayment(order, state) {
         (v) => paymentLabels[v.method] + ': ' + money(v.amount) + (v.passed ? ' (cliente)' : ' (loja)'),
       );
       preview.textContent =
-        'Total a cobrar: ' + money(result.total) +
+        'Total a cobrar: ' +
+        money(result.total) +
         (labels.length ? ' · ' + labels.join(' · ') : '') +
         (result.deferred ? ' · A receber: ' + money(result.deferred) : '');
       submit.disabled = !!result.deferred && (!req.customerId || !req.creditDue);
@@ -131,8 +134,10 @@ export async function advancedPayment(order, state) {
       submit.disabled = true;
       try {
         const { req, result: computed } = v;
-        if (!(await confirmPix(state.settings?.pix, { ...order, total: computed.total }, computed.payments))) return;
-        if (!confirm('Concluir a venda de ' + money(computed.total) + '? Confirme os valores recebidos.')) return;
+        if (!(await confirmPix(state.settings?.pix, { ...order, total: computed.total }, computed.payments)))
+          return;
+        if (!confirm('Concluir a venda de ' + money(computed.total) + '? Confirme os valores recebidos.'))
+          return;
         result = {
           ...req,
           expectedTotal: computed.total,

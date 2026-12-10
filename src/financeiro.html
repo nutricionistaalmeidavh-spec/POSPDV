@@ -189,8 +189,15 @@
               ><label class="field">Competência<input name="competence" type="date" required /></label>
             </div>
             <label class="field"
-              >Quantidade de meses<input name="repeat" type="number" min="1" max="60" step="1" value="1" required /></label
-            >
+              >Quantidade de meses<input
+                name="repeat"
+                type="number"
+                min="1"
+                max="60"
+                step="1"
+                value="1"
+                required
+            /></label>
             <label><input type="checkbox" name="customMonths" /> Configurar cada mês individualmente</label>
             <button class="btn" type="button" id="generate-months">Gerar / atualizar meses</button>
             <div id="recurrence-months" hidden></div>
@@ -210,7 +217,9 @@
           <form id="edit-month-form">
             <h2>Editar somente este mês</h2>
             <p id="edit-month-info"></p>
-            <label class="field">Valor (R$)<input name="amount" type="number" min=".01" step=".01" required /></label>
+            <label class="field"
+              >Valor (R$)<input name="amount" type="number" min=".01" step=".01" required
+            /></label>
             <label class="field">Vencimento<input name="due" type="date" required /></label>
             <label class="field">Competência<input name="competence" type="date" required /></label>
             <div class="actions">

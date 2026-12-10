@@ -99,7 +99,10 @@ try {
   assert.equal(paid.status, 'paid');
   assert.ok(paid.deferredAmount > 0);
   assert.ok(paid.feeTotal > 0);
-  assert.equal(paid.itemPayments.reduce((n, p) => n + p.amount, 0), paid.total);
+  assert.equal(
+    paid.itemPayments.reduce((n, p) => n + p.amount, 0),
+    paid.total,
+  );
   assert.equal(state.accounts.find((a) => a.orderId === paid.id).amount, paid.deferredAmount);
 
   await page.goto(base + '/financeiro.html');
@@ -117,7 +120,10 @@ try {
   await page.locator('#account-dialog').waitFor({ state: 'hidden' });
   state = await read();
   const accounts = state.accounts.filter((a) => a.name === 'Energia variável');
-  assert.deepEqual(accounts.map((a) => a.amount), [10000, 12500]);
+  assert.deepEqual(
+    accounts.map((a) => a.amount),
+    [10000, 12500],
+  );
   assert.equal(accounts[1].due, '2027-02-15');
   assert.deepEqual(errors, []);
   console.log('Chromium Plus: promoções, fiado, rateio, cartão e recorrência personalizada aprovados.');

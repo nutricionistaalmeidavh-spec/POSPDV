@@ -40,7 +40,9 @@ export function installRecurrence(form, root, summary, generate) {
     for (let i = 0; i < n; i++) {
       const row = document.createElement('fieldset');
       row.innerHTML =
-        '<legend>Mês ' + (i + 1) + '</legend><div class="formrow">' +
+        '<legend>Mês ' +
+        (i + 1) +
+        '</legend><div class="formrow">' +
         '<label class="field">Valor (R$)<input type="number" data-amount min=".01" step=".01" required /></label>' +
         '<label class="field">Vencimento<input type="date" data-due required /></label>' +
         '<label class="field">Competência<input type="date" data-competence required /></label></div>';
@@ -52,12 +54,21 @@ export function installRecurrence(form, root, summary, generate) {
     updateTotal();
   }
   generate.onclick = () => {
-    if (f.customMonths.checked && root.children.length && !confirm('Substituir os valores personalizados atuais?')) return;
+    if (
+      f.customMonths.checked &&
+      root.children.length &&
+      !confirm('Substituir os valores personalizados atuais?')
+    )
+      return;
     generateRows();
   };
   f.customMonths.onchange = generateRows;
   f.repeat.onchange = () => {
-    if (f.customMonths.checked && root.children.length && !confirm('Regerar os meses e substituir a configuração atual?')) {
+    if (
+      f.customMonths.checked &&
+      root.children.length &&
+      !confirm('Regerar os meses e substituir a configuração atual?')
+    ) {
       f.repeat.value = root.children.length;
       return;
     }
