@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { initial } from '../server/domain.js';
 import { createStore } from '../server/store.js';
 test('SQLite persists and rolls back failed command', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pospdv-'));
@@ -21,6 +23,36 @@ test('SQLite persists and rolls back failed command', () => {
     assert.equal(s.read().orders[0].status, 'open');
   } finally {
     s?.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('legacy SQLite migrates atomically and preserves all records and extensions', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pospdv-migration-'));
+  const path = join(dir, 'db.sqlite');
+  let store;
+  try {
+    const legacy = initial();
+    legacy.extension = { preserved: true };
+    legacy.products.push({ code: 'A', name: 'A', price: 100, groups: [], components: [] });
+    legacy.events.push({ action: 'legacy', at: 1, entity: 'A' });
+    const db = new DatabaseSync(path);
+    db.exec('CREATE TABLE pos_state (id INTEGER PRIMARY KEY, payload TEXT NOT NULL)');
+    db.prepare('INSERT INTO pos_state VALUES(1,?)').run(JSON.stringify(legacy));
+    db.close();
+    store = createStore(path);
+    assert.deepEqual(store.read(), legacy);
+    store.command('product.save', { code: 'B', name: 'B', price: 200 });
+    store.close();
+    store = null;
+    const inspect = new DatabaseSync(path);
+    assert.equal(inspect.prepare('SELECT count(*) AS n FROM pos_records WHERE collection=?').get('products').n, 2);
+    inspect.close();
+    store = createStore(path);
+    assert.equal(store.read().events[0].action, 'legacy');
+    assert.deepEqual(store.read().extension, { preserved: true });
+  } finally {
+    store?.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });
