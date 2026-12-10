@@ -79,6 +79,24 @@ export const guides = [
         'Proteja seus dados',
         'Configure e confira a rotina de backup. Não é necessário restaurar nada para concluir este guia.',
       ),
+      step(
+        'configuracoes.html',
+        '#pix-form',
+        'Configure o Pix local',
+        'Informe os dados do recebedor. A confirmação de recebimento continua manual.',
+      ),
+      step(
+        'configuracoes.html',
+        '#promotion-new',
+        'Crie promoções automáticas',
+        'Configure um preço por quantidade ou kit de produtos simples. O sistema escolhe a melhor regra sem duplicar descontos.',
+      ),
+      step(
+        'configuracoes.html',
+        '#payment-fees-form',
+        'Configure taxas de cartão',
+        'Informe o percentual e valor fixo de crédito e débito, e se será absorvido pela loja ou repassado.',
+      ),
     ],
   },
   {
@@ -206,6 +224,24 @@ export const guides = [
         'Receba e finalize',
         'Use F9 e confira a forma de pagamento e o total. Confirme somente após receber o valor real.',
       ),
+      step(
+        'index.html',
+        '#edit-favorites',
+        'Venda com favoritos',
+        'Escolha até oito produtos. Use o cadastro rápido quando autorizado e Ctrl+Z para desfazer a última remoção pendente.',
+      ),
+      step(
+        'comandas.html',
+        '#details',
+        'Receba por Pix',
+        'Quando a chave Pix estiver configurada, gere o QR Code e confirme o recebimento no banco antes de concluir.',
+      ),
+      step(
+        'index.html',
+        '[data-k="F10"]',
+        'Pagamento avançado',
+        'F10 permite dividir por valor ou produto, usar fiado com cliente cadastrado e conferir taxas de cartão antes de receber.',
+      ),
     ],
   },
   {
@@ -298,6 +334,38 @@ export const guides = [
     ],
   },
   {
+    id: 'compras',
+    title: 'Organize compras e fornecedores',
+    description: 'Cadastro, pedidos, recebimento e contas a pagar.',
+    admin: true,
+    steps: [
+      step(
+        'estoque.html',
+        'a[href="compras.html"]',
+        'Abra compras',
+        'Acesse Compras e fornecedores no estoque. Cadastre os ingredientes antes de montar pedidos.',
+      ),
+      step(
+        'compras.html',
+        '#new-supplier',
+        'Cadastre o fornecedor',
+        'Informe os dados e mantenha ativo apenas quem fornece ao estabelecimento.',
+      ),
+      step(
+        'compras.html',
+        '#new-purchase',
+        'Monte o pedido',
+        'Informe quantidades, custos, vencimento e lotes quando aplicável. Salve como rascunho.',
+      ),
+      step(
+        'compras.html',
+        '#purchases',
+        'Confira e receba',
+        'Confirme apenas após a chegada da mercadoria. O recebimento integral atualiza estoque e cria a conta a pagar.',
+      ),
+    ],
+  },
+  {
     id: 'delivery',
     title: 'Receba pedidos de delivery',
     description: 'Cliente, entrega, retirada e acompanhamento.',
@@ -358,6 +426,12 @@ export const guides = [
         'Registre a liquidação',
         'Selecione a conta e confirme a liquidação apenas quando o recebimento ou pagamento realmente ocorrer.',
       ),
+      step(
+        'financeiro.html',
+        '#new-account',
+        'Contas recorrentes e previsão',
+        'Escolha de 1 a 60 meses e personalize valor, vencimento e competência de cada mês. Use o Kanban para revisar a previsão.',
+      ),
     ],
   },
   {
@@ -415,6 +489,12 @@ export const guides = [
         '#waiters',
         'Confira as gorjetas',
         'Compare as taxas recebidas e os repasses no período. O saldo acumulado é separado da receita de vendas; exporte as seções de gorjetas e repasses.',
+      ),
+      step(
+        'relatorios.html',
+        '#dre',
+        'Confira descontos e taxas',
+        'Confira descontos promocionais e taxas absorvidas pela loja. O fiado integra as vendas, mas entra no fluxo de caixa apenas quando recebido.',
       ),
       step(
         'relatorios.html',

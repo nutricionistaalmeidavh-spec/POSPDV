@@ -6,6 +6,7 @@
     <title>POSPDV — Vendas</title>
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="modern-ui.css" />
+    <link rel="stylesheet" href="cashier-quick.css" />
   </head>
   <body>
     <div class="app">
@@ -76,6 +77,13 @@
         <span id="banner-text">—</span
         ><a class="abrir" id="abrir-caixa" href="financeiro.html" hidden>Abrir caixa</a>
       </div>
+      <div class="quick-actions">
+        <button type="button" class="btn" id="edit-favorites">Favoritos</button>
+        <button type="button" class="btn" id="quick-product">+ Produto</button>
+        <button type="button" class="btn" id="quick-customer">+ Cliente</button>
+        <button type="button" class="btn" id="undo-remove" disabled>Desfazer item (Ctrl+Z)</button>
+        <div id="favorite-products" aria-label="Produtos favoritos"></div>
+      </div>
       <main class="body">
         <div class="foto" id="foto">Leia um código para começar</div>
         <div class="fields">
@@ -137,6 +145,10 @@
         <div>
           <div>Subtotal</div>
           <b class="sub" id="subtotal">R$ 0,00</b>
+        </div>
+        <div id="promotion-total" hidden>
+          <div>Promoções</div>
+          <b id="promotion-amount">R$ 0,00</b>
         </div>
         <div id="service-total" hidden>
           <div>Serviço</div>

@@ -1,3 +1,4 @@
+import { addMonths } from './recurrence.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
 import { payoutService, serviceBalances, servicePayouts } from './service.js';
@@ -20,7 +21,7 @@ export function requireShift(s) {
 }
 // `totals` (opcional) traz pagamentos/quantidade já agregados no banco; sem ele, usa os pedidos em memória.
 export function shiftSummary(s, sh, totals = null) {
-  const payments = Object.fromEntries(methods.map((m) => [m, 0]));
+  const payments = Object.fromEntries([...methods, 'fiado'].map((m) => [m, 0]));
   let count = 0;
   if (totals) {
     for (const [m, v] of Object.entries(totals.payments)) payments[m] = (payments[m] || 0) + v;
@@ -118,8 +119,74 @@ export function finance(s, a, p, now) {
         settlements: [],
         cancelled: false,
       };
-      s.accounts.push(v);
-      return v;
+      const repeat = p.repeat ?? 1;
+      check(Number.isInteger(repeat) && repeat >= 1 && repeat <= 60, 'Recorrência inválida (1 a 60 meses)');
+      const schedule =
+        p.schedule ??
+        Array.from({ length: repeat }, (_, i) => ({
+          amount: v.amount,
+          due: addMonths(v.due, i),
+          competence: addMonths(v.competence, i),
+        }));
+      check(
+        Array.isArray(schedule) &&
+          schedule.length === repeat &&
+          schedule.every((m) => m && amount(m.amount) && date(m.due) && date(m.competence)) &&
+          schedule.every((m, i) => i === 0 || m.due.slice(0, 7) > schedule[i - 1].due.slice(0, 7)),
+        'Configure um valor e vencimento válido para cada mês, em ordem',
+      );
+      if (p.requestId != null)
+        check(
+          typeof p.requestId === 'string' && /^[a-f0-9-]{36}$/.test(p.requestId),
+          'Identificador inválido',
+        );
+      check(repeat === 1 || p.requestId, 'Identificador obrigatório para recorrência');
+      const previous = p.requestId ? s.accounts.filter((a) => a.recurrenceId === p.requestId) : [];
+      if (previous.length) {
+        check(
+          previous.length === repeat &&
+            previous.every(
+              (a, i) =>
+                a.kind === v.kind &&
+                a.category === v.category &&
+                a.name === v.name &&
+                a.amount === schedule[i].amount &&
+                a.due === schedule[i].due &&
+                a.competence === schedule[i].competence,
+            ),
+          'Reenvio divergente de conta',
+        );
+        return previous[0];
+      }
+      const entries = Array.from({ length: repeat }, (_, i) => ({
+        ...v,
+        id: i === 0 ? v.id : randomUUID(),
+        settlements: [],
+        amount: schedule[i].amount,
+        due: schedule[i].due,
+        competence: schedule[i].competence,
+        ...(p.requestId ? { recurrenceId: p.requestId, recurrenceIndex: i } : {}),
+      }));
+      s.accounts.push(...entries);
+      return entries[0];
+    }
+    case 'finance.editMonth': {
+      const a = s.accounts.find((x) => x.id === p.id);
+      check(
+        a?.recurrenceId &&
+          !a.cancelled &&
+          !a.settlements.length &&
+          !a.purchaseId &&
+          !a.service &&
+          !a.orderId &&
+          a.category !== 'service' &&
+          a.category !== 'sale_credit',
+        'Somente mensalidades sem liquidação podem ser editadas',
+      );
+      check(amount(p.amount) && date(p.due) && date(p.competence), 'Dados do mês inválidos');
+      check(p.due.slice(0, 7) === a.due.slice(0, 7), 'O vencimento deve permanecer no mês original');
+      Object.assign(a, { amount: p.amount, due: p.due, competence: p.competence, updatedAt: now });
+      return a;
     }
     case 'finance.settle': {
       const v = s.accounts.find((x) => x.id === p.id);
@@ -144,7 +211,12 @@ export function finance(s, a, p, now) {
     case 'finance.cancel': {
       const v = s.accounts.find((x) => x.id === p.id);
       check(
-        v && v.category !== 'service' && !v.cancelled && !v.settlements.length && text(p.reason, 500),
+        v &&
+          !['service', 'sale_credit'].includes(v.category) &&
+          !v.purchaseId &&
+          !v.cancelled &&
+          !v.settlements.length &&
+          text(p.reason, 500),
         'Somente contas sem liquidação podem ser canceladas',
       );
       v.cancelled = true;
@@ -169,9 +241,14 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
   const inTime = (v) => Number.isFinite(v) && v >= from && v < to;
   const paid = s.orders.filter((o) => o.status === 'paid' && inTime(o.paidAt));
   const serviceFees = sum(paid, (o) => o.serviceFee || 0),
-    revenue = sum(paid, (o) => o.total - (o.serviceFee || 0)),
+    revenue = sum(paid, (o) => o.total - (o.serviceFee || 0) - (o.passedFees || 0)),
+    feeTotal = sum(paid, (o) => o.feeTotal || 0),
+    passedFees = sum(paid, (o) => o.passedFees || 0),
+    absorbedFees = feeTotal - passedFees,
+    deferred = sum(paid, (o) => o.deferredAmount || 0),
     gross = sum(paid, (o) => o.subtotal),
-    discounts = sum(paid, (o) => o.discount),
+    discounts = sum(paid, (o) => o.discount + (o.promotionDiscount || 0)),
+    promotionDiscounts = sum(paid, (o) => o.promotionDiscount || 0),
     delivery = sum(paid, (o) => o.delivery?.fee || 0);
   const cmv = sum(paid, (o) => sum(o.items, (i) => i.cost || 0)),
     missingCost = sum(paid, (o) => o.items.filter((i) => i.costKnown !== true).length);
@@ -183,7 +260,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       (a) => a.amount,
     ),
     otherIncome = sum(
-      accounts.filter((a) => a.kind === 'receivable'),
+      accounts.filter((a) => a.kind === 'receivable' && a.category !== 'sale_credit'),
       (a) => a.amount,
     );
   const settlements = s.accounts
@@ -191,7 +268,9 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     .flatMap((a) => a.settlements.filter((x) => inTime(x.at)).map((x) => ({ ...x, kind: a.kind })));
   const cashIn =
       revenue +
-      serviceFees +
+      serviceFees -
+      deferred -
+      absorbedFees +
       sum(
         settlements.filter((x) => x.kind === 'receivable'),
         (x) => x.amount,
@@ -203,12 +282,12 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
   const map = new Map(),
     channels = {},
     hours = Array(24).fill(0),
-    payments = Object.fromEntries(methods.map((m) => [m, 0])),
+    payments = Object.fromEntries([...methods, 'fiado'].map((m) => [m, 0])),
     waiters = new Map(),
     drivers = new Map();
   const hourFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz });
   for (const o of paid) {
-    const net = o.total - (o.serviceFee || 0);
+    const net = o.total - (o.serviceFee || 0) - (o.passedFees || 0);
     channels[o.channel] = (channels[o.channel] || 0) + net;
     hours[Number(hourFormat.format(new Date(o.paidAt)))] += net;
     if (o.waiter) {
@@ -220,15 +299,16 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     for (const p of o.payments) payments[p.method] += p.amount;
     let allocated = 0;
     for (const i of o.items) {
-      const cumulative = allocated + i.total;
-      const discount = o.subtotal
-        ? Math.round((o.discount * cumulative) / o.subtotal) -
-          Math.round((o.discount * allocated) / o.subtotal)
+      const lineNet = i.total - (i.promotionDiscount || 0);
+      const base = o.subtotal - (o.promotionDiscount || 0);
+      const cumulative = allocated + lineNet;
+      const discount = base
+        ? Math.round((o.discount * cumulative) / base) - Math.round((o.discount * allocated) / base)
         : 0;
       allocated = cumulative;
       let x = map.get(i.code) || { code: i.code, name: i.name, qty: 0, revenue: 0, cost: 0, missingCost: 0 };
       x.qty += i.qty;
-      x.netRevenue = (x.netRevenue || 0) + i.total - discount;
+      x.netRevenue = (x.netRevenue || 0) + lineNet - discount;
       x.saleUnit = i.saleUnit || s.products?.find((p) => p.code === i.code)?.saleUnit || 'un';
       x.revenue += i.total;
       x.cost += i.cost || 0;
@@ -277,12 +357,17 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     startDate,
     endDate,
     revenue,
+    feeTotal,
+    passedFees,
+    absorbedFees,
+    deferred,
     serviceFees,
     servicePaid: sum(servicePayouts(s.accounts, from, to), (x) => x.amount),
     serviceBalances: serviceBalances(s.accounts),
     servicePayouts: servicePayouts(s.accounts, from, to),
     gross,
     discounts,
+    promotionDiscounts,
     delivery,
     cmv,
     missingCost,
@@ -290,7 +375,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     cancelledCost,
     expenses,
     otherIncome,
-    operatingResult: revenue + otherIncome - cmv - waste - cancelledCost - expenses,
+    operatingResult: revenue + otherIncome - cmv - waste - cancelledCost - expenses - absorbedFees,
     cashIn,
     cashOut,
     orders: paid.length,
@@ -322,11 +407,15 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       at: o.paidAt,
       channel: o.channel,
       customer: o.customer,
-      total: o.total - (o.serviceFee || 0),
+      total: o.total - (o.serviceFee || 0) - (o.passedFees || 0),
+      fees: o.feeTotal || 0,
+      passedFees: o.passedFees || 0,
+      deferred: o.deferredAmount || 0,
       collected: o.total,
       serviceFee: o.serviceFee || 0,
       waiter: o.waiter || null,
-      discount: o.discount,
+      discount: o.discount + (o.promotionDiscount || 0),
+      promotionDiscount: o.promotionDiscount || 0,
       cost: sum(o.items, (i) => i.cost || 0),
     })),
     accounts: accounts.map((a) => ({ ...a, balance: a.amount - sum(a.settlements, (x) => x.amount) })),

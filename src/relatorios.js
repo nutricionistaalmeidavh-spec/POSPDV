@@ -59,6 +59,7 @@ async function refresh() {
       ['Perdas', -r.waste],
       ['Cancelamentos (custo)', -r.cancelledCost],
       ['Despesas operacionais', -r.expenses],
+      ['Taxas de pagamento absorvidas', -(r.absorbedFees || 0)],
     ]
       .map(([k, v]) => line(k, money(v)))
       .join('') +

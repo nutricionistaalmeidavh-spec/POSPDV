@@ -1,3 +1,5 @@
+import { confirmPix } from './pix-dialog.js';
+import { advancedPayment } from './checkout-ui.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
 import { searchOrders } from './api.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
@@ -9,7 +11,14 @@ let snapshot,
   remote = null,
   searchSeq = 0;
 const statuses = { open: 'Em aberto', paid: 'Paga', cancelled: 'Cancelada', merged: 'Unida' },
-  methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro' };
+  methods = {
+    cash: 'Dinheiro',
+    pix: 'Pix',
+    credit: 'Crédito',
+    debit: 'Débito',
+    other: 'Outro',
+    fiado: 'Fiado',
+  };
 const order = () =>
   snapshot.orders.find((o) => o.id === selected) || remote?.orders.find((o) => o.id === selected);
 const local = (o) =>
@@ -87,6 +96,8 @@ function detail(o) {
     money(o.subtotal) +
     '</b></div><div class="detail-line">Desconto <b>' +
     money(o.discount) +
+    '</b></div><div class="detail-line">Promoções <b>' +
+    money(o.promotionDiscount || 0) +
     '</b></div><div class="detail-line">Entrega <b>' +
     money(o.delivery?.fee || 0) +
     '</b></div><div class="detail-line">Taxa de serviço <b>' +
@@ -94,6 +105,20 @@ function detail(o) {
     '</b></div><div class="summary-total">Total <strong>' +
     money(o.total) +
     '</strong></div>';
+  if (o.itemPayments?.length) {
+    const block = document.createElement('details');
+    const heading = document.createElement('summary');
+    heading.textContent = 'Rateio de pagamentos por produto';
+    block.append(heading);
+    for (const p of o.itemPayments) {
+      const line = document.createElement('p');
+      const item = o.items.find((i) => i.id === p.itemId);
+      line.textContent =
+        (item?.name || 'Item') + ' · ' + (methods[p.method] || p.method) + ' · ' + money(p.amount);
+      block.append(line);
+    }
+    d.append(block);
+  }
   if (o.payments.length)
     d.insertAdjacentHTML(
       'beforeend',
@@ -133,6 +158,24 @@ function detail(o) {
       button('Atender no caixa', () => openCash(o.id), 'primary'),
       send,
       pay,
+      button(
+        'Pagamento avançado',
+        locked(async () => {
+          if (!o.items.length) throw Error('Comanda vazia');
+          let current = o;
+          if (current.serviceEnabled && current.serviceFee && !confirm('Cliente aceita a taxa de serviço?')) {
+            await act('order.service', { id: current.id, enabled: false });
+            await refresh();
+            current = snapshot.orders.find((v) => v.id === o.id);
+            if (!current) throw Error('Comanda indisponível');
+          }
+          const checkout = await advancedPayment(current, snapshot);
+          if (!checkout) return;
+          await act('order.pay', { id: current.id, checkout });
+          await refresh();
+          feedback('Pagamento registrado.');
+        }),
+      ),
       button(
         'Cancelar',
         () => {
@@ -337,7 +380,9 @@ $('new-form').onsubmit = locked(async (e) => {
 });
 $('pay-form').onsubmit = locked(async (e) => {
   e.preventDefault();
-  await act('order.pay', { id: payOrder.id, payments: lines() });
+  const payments = lines();
+  if (!(await confirmPix(snapshot.settings?.pix, payOrder, payments))) return;
+  await act('order.pay', { id: payOrder.id, payments });
   $('pay-dialog').close();
   await refresh();
   feedback('Pagamento registrado.');

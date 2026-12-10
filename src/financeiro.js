@@ -1,9 +1,18 @@
+import { installRecurrence } from './recurrence-ui.js';
+import { accountBalance, filterAccounts, financeBuckets, projectedFlow } from './finance-board.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents } from './ui-model.js';
 let snapshot, mode, accountId, selected, serviceRecipient, serviceRequest;
 const dt = (n) => (n == null ? '—' : new Date(n).toLocaleString('pt-BR'));
-const balance = (a) => a.amount - a.settlements.reduce((s, x) => s + x.amount, 0);
-const methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro' };
+const balance = accountBalance;
+const methods = {
+  cash: 'Dinheiro',
+  pix: 'Pix',
+  credit: 'Crédito',
+  debit: 'Débito',
+  other: 'Outro',
+  fiado: 'Fiado',
+};
 const localDate = () =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
@@ -21,6 +30,8 @@ function render() {
   $('new-account').disabled = cashier;
   $('service-panel').hidden = cashier;
   if (!cashier) renderService();
+  $('finance-planning').hidden = cashier;
+  if (!cashier) renderPlanning();
   const open = snapshot.shifts.find((x) => x.closedAt == null),
     summary = snapshot.shiftSummaries.find((x) => x.id === open?.id);
   const due = snapshot.accounts.filter((a) => !a.cancelled && balance(a) > 0);
@@ -95,10 +106,7 @@ function render() {
     )
     .join('');
   $('accounts').replaceChildren();
-  for (const a of snapshot.accounts
-    .filter((a) => a.category !== 'service' && (!$('filter').value || a.kind === $('filter').value))
-    .slice()
-    .reverse()) {
+  for (const a of filtered().slice().reverse()) {
     const tr = document.createElement('tr');
     tr.innerHTML =
       '<td><b>' +
@@ -203,6 +211,79 @@ $('service-payout-form').onsubmit = locked(async (e) => {
   feedback('Repasse registrado. O comprovante está disponível no histórico.');
   if (p?.id && confirm('Baixar comprovante do repasse?')) downloadReceipt(p);
 });
+const filterIds = ['filter', 'account-status', 'account-from', 'account-to', 'account-search'];
+const filterKey = () => 'pospdv-finance-filter:' + (snapshot?.actor?.name || 'local');
+function filters() {
+  const [kind, status, from, to, q] = filterIds.map((id) => $(id).value);
+  return { kind, status, from, to, q };
+}
+function filtered() {
+  return filterAccounts(
+    snapshot.accounts.filter((a) => a.category !== 'service'),
+    filters(),
+    localDate(),
+  );
+}
+function renderPlanning() {
+  const accounts = filtered();
+  const flow = projectedFlow(accounts);
+  $('projection').innerHTML =
+    metric('Recebíveis previstos', money(flow.receivable)) +
+    metric('Pagáveis previstos', money(flow.payable)) +
+    metric('Saldo previsto', money(flow.net));
+  const labels = {
+    overdue: 'Vencidas',
+    upcoming: 'A vencer',
+    partial: 'Parciais',
+    settled: 'Liquidadas',
+    cancelled: 'Canceladas',
+  };
+  const board = $('finance-board');
+  board.replaceChildren();
+  for (const [status, entries] of Object.entries(financeBuckets(accounts, localDate()))) {
+    const column = document.createElement('section');
+    column.className = 'panel';
+    const heading = document.createElement('h3');
+    heading.textContent = labels[status] + ' (' + entries.length + ')';
+    column.append(heading);
+    for (const a of entries) {
+      const card = button(
+        a.name + ' · ' + (a.kind === 'payable' ? 'A pagar' : 'A receber') + ' · ' + money(balance(a)),
+        () => {
+          selected = a.id;
+          render();
+          $('account-detail').scrollIntoView({ block: 'nearest' });
+        },
+      );
+      card.style.display = 'block';
+      card.style.width = '100%';
+      card.style.whiteSpace = 'normal';
+      card.title = 'Vencimento: ' + a.due;
+      column.append(card);
+    }
+    board.append(column);
+  }
+}
+$('save-account-filter').onclick = () => {
+  localStorage.setItem(filterKey(), JSON.stringify(filterIds.map((id) => $(id).value)));
+  feedback('Filtro favorito salvo neste dispositivo.');
+};
+$('load-account-filter').onclick = () => {
+  try {
+    const values = JSON.parse(localStorage.getItem(filterKey()) || 'null');
+    if (!Array.isArray(values) || values.length !== filterIds.length) throw Error('Nenhum filtro salvo.');
+    filterIds.forEach((id, i) => ($(id).value = String(values[i] || '')));
+    render();
+  } catch (e) {
+    feedback(e.message, true);
+  }
+};
+$('clear-account-filter').onclick = () => {
+  filterIds.forEach((id) => ($(id).value = ''));
+  render();
+};
+for (const id of filterIds) $(id).oninput = render;
+
 function detail(a) {
   const d = $('account-detail');
   d.replaceChildren();
@@ -242,7 +323,19 @@ function detail(a) {
         'success',
       ),
     );
-    if (!a.settlements.length)
+    if (a.recurrenceId && !a.settlements.length && !a.purchaseId && !a.service && !a.orderId)
+      row.append(
+        button('Editar este mês', () => {
+          editingMonth = a.id;
+          const f = $('edit-month-form').elements;
+          f.amount.value = a.amount / 100;
+          f.due.value = a.due;
+          f.competence.value = a.competence;
+          $('edit-month-info').textContent = a.name + ' · ' + a.due.slice(0, 7);
+          $('edit-month-dialog').showModal();
+        }),
+      );
+    if (!a.settlements.length && a.category !== 'sale_credit' && !a.purchaseId)
       row.append(
         button(
           'Cancelar conta',
@@ -306,16 +399,43 @@ function category() {
   );
 }
 $('account-form').elements.kind.onchange = category;
+const recurring = installRecurrence(
+  $('account-form'),
+  $('recurrence-months'),
+  $('recurrence-total'),
+  $('generate-months'),
+);
+let accountRequestId, editingMonth;
+$('edit-month-form').onsubmit = locked(async (e) => {
+  const v = new FormData(e.target);
+  await act('finance.editMonth', {
+    id: editingMonth,
+    amount: cents(v.get('amount')),
+    due: v.get('due'),
+    competence: v.get('competence'),
+  });
+  $('edit-month-dialog').close();
+  await refresh();
+  feedback('Mês atualizado sem alterar os demais.');
+});
 $('new-account').onclick = () => {
+  accountRequestId = crypto.randomUUID();
   const f = $('account-form');
   f.reset();
   f.elements.due.value = f.elements.competence.value = localDate();
   category();
+  recurring.reset();
   $('account-dialog').showModal();
 };
 $('account-form').onsubmit = locked(async (e) => {
   const v = Object.fromEntries(new FormData(e.target));
-  await act('finance.create', { ...v, amount: cents(v.amount) });
+  await act('finance.create', {
+    ...v,
+    amount: cents(v.amount),
+    repeat: Number(v.repeat),
+    schedule: recurring.schedule(),
+    requestId: accountRequestId,
+  });
   $('account-dialog').close();
   await refresh();
   feedback('Conta registrada.');

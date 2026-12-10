@@ -1,3 +1,4 @@
+import { installPromotions } from './promotion-ui.js';
 import qrcode from './vendor/qrcode-generator.min.js';
 import { $, load, act, feedback, button, locked, escape } from './ui.js';
 async function json(path, data) {
@@ -425,6 +426,10 @@ async function backupHistory() {
   }
   if (!status.files.length) root.append('Nenhuma cópia automática registrada.');
 }
+const renderPromotions = installPromotions(async (render = true) => {
+  if (!render) return load();
+  await extraSettings();
+});
 async function extraSettings() {
   const s = await load(),
     settings = s.settings || {},
@@ -440,8 +445,46 @@ async function extraSettings() {
   $('auto-backup-form').elements.retention.value = settings.backupRetention || 14;
   $('analytics-form').elements.enabled.checked = settings.variableBps != null;
   $('analytics-form').elements.percent.value = (settings.variableBps || 0) / 100;
+  renderPromotions(s);
+  const fees = settings.paymentFees || {};
+  for (const method of ['credit', 'debit']) {
+    const f = $('payment-fees-form').elements;
+    f[method + 'Bps'].value = (fees[method]?.bps || 0) / 100;
+    f[method + 'Fixed'].value = (fees[method]?.fixed || 0) / 100;
+    f[method + 'Passed'].checked = !!fees[method]?.passed;
+  }
+  const pix = settings.pix;
+  for (const key of ['type', 'key', 'name', 'city'])
+    $('pix-form').elements[key].value = pix?.[key] || (key === 'type' ? 'cpf' : '');
   await backupHistory();
 }
+$('payment-fees-form').onsubmit = locked(async (e) => {
+  const f = e.target.elements;
+  const config = Object.fromEntries(
+    ['credit', 'debit'].map((method) => [
+      method,
+      {
+        bps: Math.round(Number(f[method + 'Bps'].value) * 100),
+        fixed: Math.round(Number(f[method + 'Fixed'].value) * 100),
+        passed: f[method + 'Passed'].checked,
+      },
+    ]),
+  );
+  await act('settings.paymentFees', { config });
+  await extraSettings();
+  feedback('Taxas salvas.');
+});
+$('pix-form').onsubmit = locked(async (e) => {
+  await act('settings.pix', { config: Object.fromEntries(new FormData(e.target)) });
+  await extraSettings();
+  feedback('Chave Pix salva.');
+});
+$('pix-disable').onclick = locked(async () => {
+  if (!confirm('Desativar geração de QR Code Pix?')) return;
+  await act('settings.pix', { config: null });
+  await extraSettings();
+  feedback('QR Code Pix desativado.');
+});
 $('business-form').elements.logo.onchange = locked(async (e) => {
   const file = e.target.files[0];
   if (!file) return;

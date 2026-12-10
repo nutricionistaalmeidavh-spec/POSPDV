@@ -65,6 +65,24 @@ export function validateBackup(b) {
       unique(s.shifts, 'id'),
     'Chaves inválidas ou duplicadas',
   );
+  for (const key of ['suppliers', 'purchases']) {
+    if (s[key] !== undefined)
+      assert(Array.isArray(s[key]) && unique(s[key], 'id'), 'Cadastro comercial inválido: ' + key);
+  }
+  assert(
+    (s.purchases || []).every(
+      (p) =>
+        ['draft', 'received', 'cancelled'].includes(p.status) &&
+        (s.suppliers || []).some((v) => v.id === p.supplierId) &&
+        num(p.total) &&
+        Array.isArray(p.lines) &&
+        p.lines.length > 0 &&
+        p.lines.every((l) => num(l.qty) && l.qty > 0 && num(l.cost) && num(l.total)) &&
+        p.lines.reduce((n, l) => n + l.total, 0) === p.total &&
+        (p.status !== 'received' || s.accounts.some((a) => a.id === p.accountId && a.purchaseId === p.id)),
+    ),
+    'Compras inválidas',
+  );
   assert(
     s.products.every(
       (p) =>
@@ -156,6 +174,8 @@ export function validateBackup(b) {
     );
   }
   const next = structuredClone(s);
+  next.undoItems = [];
+  for (const o of next.orders || []) delete o.lastRemovedId;
   for (const j of next.printJobs || [])
     if (['pending', 'sending'].includes(j.status)) {
       j.status = 'uncertain';

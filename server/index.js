@@ -388,7 +388,12 @@ function handler(secure = false) {
               : { ...adminView(s), devices: publicDevices(s), users: publicUsers(s) };
         return json(res, 200, {
           ...view,
-          actor: { name: user.name, role: user.role, catalogAllowed: user.catalogAllowed === true },
+          actor: {
+            id: user.id || null,
+            name: user.name,
+            role: user.role,
+            catalogAllowed: user.catalogAllowed === true,
+          },
           board: board(s),
           costs:
             user.role === 'admin'

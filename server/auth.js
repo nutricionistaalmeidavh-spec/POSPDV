@@ -76,6 +76,7 @@ const cashierActions = new Set([
   'order.open',
   'order.add',
   'order.remove',
+  'order.undoRemove',
   'order.customer',
   'order.card',
   'order.discount',
@@ -121,7 +122,11 @@ export function cashierState(s) {
       .filter((d) => d.active && d.role === 'waiter')
       .map(({ id, name, role }) => ({ id, name, role, active: true })),
     users: [],
-    settings: { business: s.settings?.business || {} },
+    settings: {
+      business: s.settings?.business || {},
+      pix: s.settings?.pix || null,
+      paymentFees: s.settings?.paymentFees || {},
+    },
   };
 }
 export function createSessions(store) {

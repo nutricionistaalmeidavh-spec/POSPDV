@@ -26,7 +26,7 @@ export function allocateService(s, o, now) {
     for (const i of o.items) {
       const name = i.actor || owner.name;
       const id = i.waiterId || (name === owner.name ? owner.id : key(null, name));
-      add(id, name, i.total);
+      add(id, name, i.total - (i.promotionDiscount || 0));
     }
   } else add(owner.id, owner.name, 1);
   const recipients = [...weights.values()].filter((x) => x.weight > 0);

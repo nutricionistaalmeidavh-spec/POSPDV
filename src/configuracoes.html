@@ -123,6 +123,84 @@
             restritos ao administrador.
           </p>
         </section>
+        <section class="panel" style="margin-bottom: 14px">
+          <h2>Promoções automáticas</h2>
+          <p>
+            Cadastre preços por quantidade ou combinações de produtos. A melhor opção é aplicada à comanda.
+          </p>
+          <button type="button" class="btn primary" id="promotion-new">+ Nova promoção</button>
+          <div id="promotion-list"></div>
+          <dialog id="promotion-dialog">
+            <form id="promotion-form">
+              <h2>Configurar promoção</h2>
+              <label class="field">Nome<input name="name" maxlength="120" required /></label>
+              <label class="field"
+                >Tipo<select name="kind">
+                  <option value="quantity">Quantidade do mesmo produto</option>
+                  <option value="bundle">Kit de produtos diferentes</option>
+                </select></label
+              >
+              <div id="promotion-items"></div>
+              <button type="button" class="btn" id="promotion-add-item">+ Produto</button>
+              <label class="field"
+                >Preço do conjunto (R$)<input name="price" type="number" min=".01" step=".01" required
+              /></label>
+              <label><input type="checkbox" name="active" checked /> Ativa</label>
+              <p class="muted">
+                Somente produtos simples unitários. Não acumula descontos sobre as mesmas unidades.
+              </p>
+              <div class="actions">
+                <button class="btn primary">Salvar promoção</button>
+                <button type="button" class="btn" id="promotion-close">Cancelar</button>
+              </div>
+            </form>
+          </dialog>
+          <h2>Taxas e juros de cartão</h2>
+          <form id="payment-fees-form">
+            <p>Taxas aplicadas no pagamento avançado. Percentual e valor fixo por forma de cartão.</p>
+            <div class="formrow">
+              <label class="field"
+                >Crédito (%)<input name="creditBps" type="number" min="0" max="100" step=".01" required
+              /></label>
+              <label class="field"
+                >Crédito fixo (R$)<input name="creditFixed" type="number" min="0" step=".01" required
+              /></label>
+              <label><input type="checkbox" name="creditPassed" /> Repassar ao cliente</label>
+            </div>
+            <div class="formrow">
+              <label class="field"
+                >Débito (%)<input name="debitBps" type="number" min="0" max="100" step=".01" required
+              /></label>
+              <label class="field"
+                >Débito fixo (R$)<input name="debitFixed" type="number" min="0" step=".01" required
+              /></label>
+              <label><input type="checkbox" name="debitPassed" /> Repassar ao cliente</label>
+            </div>
+            <button class="btn primary">Salvar taxas de cartão</button>
+          </form>
+          <h2>Recebimento Pix</h2>
+          <p>Gere QR Code local. O recebimento continua sujeito à conferência manual no banco.</p>
+          <form id="pix-form">
+            <div class="formrow">
+              <label class="field"
+                >Tipo de chave<select name="type">
+                  <option value="cpf">CPF</option>
+                  <option value="cnpj">CNPJ</option>
+                  <option value="phone">Telefone</option>
+                  <option value="email">E-mail</option>
+                  <option value="random">Chave aleatória</option>
+                </select></label
+              >
+              <label class="field">Chave<input name="key" maxlength="77" required /></label>
+              <label class="field">Recebedor<input name="name" maxlength="25" required /></label>
+              <label class="field">Cidade<input name="city" maxlength="15" required /></label>
+            </div>
+            <div class="actions">
+              <button class="btn primary">Salvar Pix</button>
+              <button type="button" class="btn" id="pix-disable">Desativar QR Code</button>
+            </div>
+          </form>
+        </section>
         <div class="layout">
           <section class="panel">
             <h2>Usuários e terminais LAN</h2>

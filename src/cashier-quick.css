@@ -1,0 +1,17 @@
+.quick-actions,
+#favorite-products {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.quick-actions {
+  padding: 6px 12px;
+}
+.quick-actions button {
+  padding: 6px 10px;
+}
+.favorite-options {
+  max-height: 50vh;
+  overflow-y: auto;
+}

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { RuleError } from './domain.js';
+import { RuleError, total } from './domain.js';
+import { purchasing } from './purchases.js';
 import { planBatches, applyBatches, batchOperation } from './peripherals/batches.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
@@ -13,6 +14,9 @@ const find = (a, key, val) => {
 };
 export function upgrade(s) {
   s.ingredients ??= [];
+  s.suppliers ??= [];
+  s.purchases ??= [];
+  s.undoItems ??= [];
   s.recipes ??= [];
   s.movements ??= [];
   s.drivers ??= [];
@@ -111,6 +115,8 @@ export function estimateCost(s, code) {
   );
 }
 export function operation(s, a, p, now) {
+  if (a.startsWith('supplier.') || a.startsWith('purchase.'))
+    return purchasing(s, a, p, now, (action, data) => operation(s, action, data, now));
   switch (a) {
     case 'ingredient.save': {
       check(
@@ -259,8 +265,11 @@ export function operation(s, a, p, now) {
         status: o.delivery?.status || 'received',
         updatedAt: now,
       };
-      o.total = o.subtotal - o.discount + fee;
-      const customer = s.customers.find((c) => p.phone && c.phone === p.phone);
+      total(o);
+      o.customerId = null;
+      const customer = s.customers.find(
+        (c) => p.phone && c.phone?.replace(/\D/g, '') === p.phone.replace(/\D/g, ''),
+      );
       if (p.phone) {
         const v = {
           id: customer?.id || randomUUID(),
@@ -270,6 +279,7 @@ export function operation(s, a, p, now) {
         };
         if (customer) Object.assign(customer, v);
         else s.customers.push(v);
+        o.customerId = v.id;
       }
       return o;
     }

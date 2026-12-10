@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>POSPDV — Compras e fornecedores</title>
+    <link rel="stylesheet" href="nexus.css" />
+    <link rel="stylesheet" href="operacao.css" />
+    <link rel="stylesheet" href="shell.css" />
+    <link rel="stylesheet" href="modern-ui.css" />
+  </head>
+  <body class="light">
+    <div class="shell">
+      <div class="brand">
+        <svg
+          width="34"
+          height="29"
+          viewBox="0 0 24 20"
+          fill="none"
+          stroke="#F26B1D"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M2 9a10 7 0 0 1 20 0z M2 12h20 M3 16h18a2 2 0 0 1-2 3H5a2 2 0 0 1-2-3z" /></svg
+        ><span>POSPDV <em>Pro</em></span>
+      </div>
+      <header class="topbar">
+        <b>POSPDV | Compras e fornecedores</b>
+        <div class="grow"></div>
+        <span id="connection" class="pill" role="status">Conectando…</span>
+      </header>
+      <nav class="side">
+        <a href="index.html">Caixa</a><a href="catalogo.html">Produtos e combos</a
+        ><a href="mesas.html">Mesas</a><a href="comandas.html">Comandas</a><a href="kds.html">Cozinha (KDS)</a
+        ><a href="estoque.html" class="on" aria-current="page">Estoque</a
+        ><a href="fichas.html">Fichas técnicas</a><a href="delivery.html">Delivery</a
+        ><a href="garcom.html">Garçons</a><a href="financeiro.html">Financeiro</a
+        ><a href="relatorios.html">Relatórios e BI</a><a href="equipamentos.html">Equipamentos</a
+        ><a href="configuracoes.html">Configurações</a>
+      </nav>
+      <main class="main">
+        <header class="page-head">
+          <div>
+            <h1>Compras e fornecedores</h1>
+            <p>Organize pedidos, confira mercadorias e integre estoque e contas a pagar.</p>
+          </div>
+          <a class="btn" href="estoque.html">Voltar ao estoque</a>
+        </header>
+        <p id="feedback" role="status" hidden></p>
+        <section class="panel">
+          <div class="toolbar">
+            <h2>Fornecedores</h2>
+            <button id="new-supplier" class="btn primary">+ Fornecedor</button>
+          </div>
+          <div id="suppliers"></div>
+        </section>
+        <section class="panel">
+          <div class="toolbar">
+            <h2>Pedidos de compra</h2>
+            <button id="new-purchase" class="btn primary">+ Compra</button>
+          </div>
+          <p class="muted">
+            Rascunhos não alteram saldo. O recebimento gera uma conta a pagar, sem liquidar.
+          </p>
+          <div id="purchases"></div>
+        </section>
+        <dialog id="supplier-dialog">
+          <form id="supplier-form">
+            <h2>Fornecedor</h2>
+            <label class="field">Nome<input name="name" maxlength="120" required /></label>
+            <label class="field">CPF/CNPJ<input name="document" maxlength="30" /></label>
+            <label class="field">Telefone<input name="phone" maxlength="40" /></label>
+            <label class="field">E-mail<input name="email" type="email" maxlength="120" /></label>
+            <label><input type="checkbox" name="active" checked /> Ativo</label>
+            <div class="actions">
+              <button class="btn primary">Salvar</button>
+              <button type="button" class="btn" data-close="supplier-dialog">Cancelar</button>
+            </div>
+          </form>
+        </dialog>
+        <dialog id="purchase-dialog">
+          <form id="purchase-form">
+            <h2>Pedido de compra</h2>
+            <label class="field">Fornecedor<select name="supplierId" required></select></label>
+            <label class="field">Referência / documento<input name="reference" maxlength="120" /></label>
+            <div class="formrow">
+              <label class="field">Vencimento<input name="due" type="date" required /></label>
+              <label class="field">Competência<input name="competence" type="date" required /></label>
+            </div>
+            <p class="muted">Informe quantidade na unidade do ingrediente e custo por unidade (R$).</p>
+            <div id="purchase-lines"></div>
+            <button type="button" class="btn" id="add-line">+ Ingrediente</button>
+            <p id="purchase-total" role="status"></p>
+            <div class="actions">
+              <button class="btn primary">Salvar rascunho</button>
+              <button type="button" class="btn" data-close="purchase-dialog">Cancelar</button>
+            </div>
+          </form>
+        </dialog>
+      </main>
+    </div>
+    <script type="module" src="compras.js"></script>
+    <script type="module" src="modern-ui.js"></script>
+  </body>
+</html>

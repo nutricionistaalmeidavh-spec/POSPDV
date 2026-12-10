@@ -1,0 +1,14 @@
+.finance-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(170px, 1fr));
+  gap: 12px;
+  overflow-x: auto;
+}
+.finance-board .panel {
+  min-width: 0;
+  margin: 0;
+}
+.finance-board .btn {
+  text-align: left;
+  margin-bottom: 6px;
+}

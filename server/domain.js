@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { upgrade, operation, consumption, useStock } from './operations.js';
 import { finance, requireShift } from './finance.js';
 import { allocateService } from './service.js';
+import { checkout } from '../src/checkout-model.js';
+import { promotionDiscounts } from '../src/promotions.js';
 import { deviceOperation } from './devices.js';
 import { userOperation } from './auth.js';
 import { enqueueTicket, enqueueReceipt, printOperation } from './peripherals/queue.js';
@@ -37,13 +39,24 @@ const openCard = (s, card) => s.orders.find((o) => o.card === card && o.status =
 export const total = (o) => {
   o.subtotal = o.items.reduce((v, i) => v + i.total, 0);
   ok(int(o.subtotal), 'Valor fora do limite');
-  ok(o.discount <= o.subtotal, 'Desconto superior ao subtotal');
-  o.serviceFee =
-    o.waiter && o.serviceEnabled ? Math.round(((o.subtotal - o.discount) * o.serviceBps) / 10000) : 0;
-  o.total = o.subtotal - o.discount + (o.delivery?.fee || 0) + o.serviceFee;
+  const discounts = promotionDiscounts(o.items, o.promotionRules || []);
+  o.promotionDiscount = discounts.reduce((n, x) => n + x, 0);
+  o.items.forEach((item, i) => {
+    item.promotionDiscount = discounts[i];
+  });
+  const net = o.subtotal - o.promotionDiscount - o.discount;
+  ok(net >= 0, 'Desconto superior ao subtotal após promoções');
+  o.serviceFee = o.waiter && o.serviceEnabled ? Math.round((net * o.serviceBps) / 10000) : 0;
+  o.total = net + (o.delivery?.fee || 0) + o.serviceFee;
   ok(int(o.total), 'Valor fora do limite');
 };
+function clearUndo(s, o) {
+  if (!o.lastRemovedId) return;
+  s.undoItems = s.undoItems.filter((v) => v.orderId !== o.id);
+  o.lastRemovedId = null;
+}
 function dispatch(s, o, now) {
+  clearUndo(s, o);
   const totals = new Map();
   for (const item of o.items.filter((i) => !i.sent)) {
     const codes = [{ code: item.code, qty: item.qty }];
@@ -310,6 +323,8 @@ export function execute(s, action, p = {}, now = Date.now()) {
         ok(x.active && !x.components.length, 'Componente indisponível');
         return { code: x.code, name: x.name, station: x.station, qty: c.qty };
       });
+      clearUndo(s, o);
+      o.promotionRules ??= JSON.parse(JSON.stringify(s.settings.promotions || []));
       o.closeRequested = false;
       o.items.push({
         id: id(),
@@ -341,16 +356,61 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const i = find(o.items, 'id', p.itemId);
       ok(!i.sent, 'Item já enviado à cozinha');
       ok(o.subtotal - i.total >= o.discount, 'Remova o desconto primeiro');
+      clearUndo(s, o);
+      s.undoItems.push({
+        id: i.id,
+        orderId: o.id,
+        index: o.items.findIndex((x) => x.id === i.id),
+        item: JSON.parse(JSON.stringify(i)),
+      });
+      o.lastRemovedId = i.id;
       o.closeRequested = false;
-      o.items = o.items.filter((x) => x !== i);
+      o.items = o.items.filter((x) => x.id !== i.id);
+      total(o);
+      out = o;
+      break;
+    }
+    case 'order.undoRemove': {
+      const o = open(s, p.id);
+      const removed = s.undoItems.find((v) => v.orderId === o.id && v.id === p.itemId);
+      ok(removed && o.lastRemovedId === p.itemId, 'Remoção não pode mais ser desfeita');
+      ok(!removed.item.sent && !o.items.some((v) => v.id === p.itemId), 'Item indisponível');
+      ok(
+        s.products.some((v) => v.code === removed.item.code && v.active),
+        'Produto inativo',
+      );
+      o.items.splice(removed.index, 0, JSON.parse(JSON.stringify(removed.item)));
+      clearUndo(s, o);
+      o.closeRequested = false;
       total(o);
       out = o;
       break;
     }
     case 'order.customer': {
       const o = open(s, p.id);
-      ok(typeof p.customer === 'string' && p.customer.length <= 120, 'Cliente inválido');
-      o.customer = p.customer;
+      if (p.customerId) {
+        ok(!o.delivery, 'Altere o cliente do delivery na tela de entregas');
+        const customer = find(s.customers, 'id', p.customerId);
+        o.customer = customer.name;
+        o.customerId = customer.id;
+      } else {
+        ok(typeof p.customer === 'string' && p.customer.length <= 120, 'Cliente inválido');
+        const name = p.customer.trim();
+        let customerId = null;
+        if (p.phone != null && p.phone !== '') {
+          ok(!o.delivery && txt(name), 'Informe o nome do cliente');
+          ok(typeof p.phone === 'string' && /^[+0-9 ().-]{8,40}$/.test(p.phone), 'Telefone inválido');
+          const phone = p.phone.replace(/\D/g, '');
+          ok(phone.length >= 8 && phone.length <= 15, 'Telefone inválido');
+          const previous = s.customers.find((v) => v.phone?.replace(/\D/g, '') === phone);
+          ok(!previous || previous.name === name, 'Telefone já cadastrado; selecione o cliente existente');
+          const customer = previous || { id: id(), name, phone, address: '' };
+          if (!previous) s.customers.push(customer);
+          customerId = customer.id;
+        }
+        o.customer = name;
+        o.customerId = customerId;
+      }
       out = o;
       break;
     }
@@ -397,7 +457,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
     }
     case 'order.discount': {
       const o = open(s, p.id);
-      ok(int(p.amount, 0, o.subtotal), 'Desconto inválido');
+      ok(int(p.amount, 0, o.subtotal - (o.promotionDiscount || 0)), 'Desconto inválido');
       ok(p.amount === 0 || txt(p.reason, 500), 'Informe o motivo do desconto');
       o.discount = p.amount;
       o.discountReason = p.amount ? p.reason.trim() : null;
@@ -414,22 +474,75 @@ export function execute(s, action, p = {}, now = Date.now()) {
     }
     case 'order.pay': {
       const o = open(s, p.id);
-      ok(
-        o.items.length && Array.isArray(p.payments) && p.payments.length > 0 && p.payments.length <= 20,
-        'Pagamento inválido',
-      );
-      ok(
-        p.payments.every(
-          (x) => ['cash', 'pix', 'credit', 'debit', 'other'].includes(x.method) && int(x.amount),
-        ) && p.payments.reduce((v, x) => v + x.amount, 0) === o.total,
-        'Pagamento deve corresponder ao total',
-      );
+      ok(o.items.length, 'Pedido vazio');
+      const advanced = p.checkout;
+      let result;
+      try {
+        result = checkout(o, s.settings.paymentFees || {}, advanced || { rows: p.payments });
+      } catch (e) {
+        throw new RuleError(e.message);
+      }
+      if (advanced) {
+        ok(
+          advanced.expectedTotal === result.total &&
+            advanced.expectedFeeTotal === result.feeTotal &&
+            advanced.expectedBase === o.total,
+          'Valores alterados; confira novamente o pagamento',
+        );
+      } else {
+        ok(!result.deferred && p.payments.length <= 20, 'Use o pagamento avançado para venda fiado');
+      }
       const shift = requireShift(s);
+      let customer, due;
+      if (result.deferred) {
+        customer = find(s.customers, 'id', advanced.customerId || o.customerId);
+        ok(!o.delivery || o.customerId === customer.id, 'Cliente deve corresponder ao delivery');
+        due = advanced.creditDue;
+        const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now);
+        ok(
+          typeof due === 'string' &&
+            /^\d{4}-\d{2}-\d{2}$/.test(due) &&
+            !isNaN(Date.parse(due)) &&
+            new Date(due + 'T00:00:00Z').toISOString().slice(0, 10) === due &&
+            due >= day,
+          'Informe um vencimento válido para o fiado',
+        );
+        ok(
+          o.total - result.deferred >= (o.serviceFee || 0),
+          'Receba a taxa de serviço antes de registrar fiado',
+        );
+      }
       dispatch(s, o, now);
       o.shiftId = shift.id;
-      o.payments = p.payments;
+      o.total = result.total;
+      o.payments = result.payments.map(({ method, amount }) => ({ method, amount }));
+      o.itemPayments = result.itemPayments;
+      o.paymentFees = result.fees;
+      o.feeTotal = result.feeTotal;
+      o.passedFees = result.passedFees;
+      o.deferredAmount = result.deferred;
       o.status = 'paid';
       o.paidAt = now;
+      if (result.deferred) {
+        o.customer = customer.name;
+        o.customerId = customer.id;
+        const account = {
+          id: id(),
+          kind: 'receivable',
+          category: 'sale_credit',
+          name: 'Fiado • Comanda #' + o.number + ' • ' + customer.name.slice(0, 70),
+          amount: result.deferred,
+          due,
+          competence: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now),
+          createdAt: now,
+          settlements: [],
+          cancelled: false,
+          orderId: o.id,
+          customerId: customer.id,
+        };
+        s.accounts.push(account);
+        o.creditAccountId = account.id;
+      }
       allocateService(s, o, now);
       enqueueReceipt(s, o, now);
       out = o;
@@ -438,6 +551,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
     case 'order.cancel': {
       const o = open(s, p.id);
       ok(txt(p.reason, 500), 'Informe o motivo');
+      clearUndo(s, o);
       o.status = 'cancelled';
       o.cancelledAt = now;
       o.reason = p.reason;
@@ -487,6 +601,14 @@ export function execute(s, action, p = {}, now = Date.now()) {
           'Iguale as opções de taxa de serviço antes de unir mesas',
         );
       }
+      if (a.items.length && b.items.length)
+        ok(
+          JSON.stringify(a.promotionRules || []) === JSON.stringify(b.promotionRules || []),
+          'Comandas com tabelas promocionais diferentes',
+        );
+      if (!b.items.length) b.promotionRules = a.promotionRules || [];
+      clearUndo(s, a);
+      clearUndo(s, b);
       b.items.push(...a.items);
       b.discount += a.discount;
       total(b);
