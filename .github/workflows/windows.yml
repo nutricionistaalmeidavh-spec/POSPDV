@@ -1,7 +1,7 @@
 name: POSPDV Windows
 on:
   push:
-    branches: [main, feat/pospdv-p9-p12]
+    branches: [main, feat/pospdv-p9-p12, feat/perifericos-nexus]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
