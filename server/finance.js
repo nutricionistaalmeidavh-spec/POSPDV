@@ -220,7 +220,7 @@ export function finance(s, a, p, now) {
       const v = s.accounts.find((x) => x.id === p.id);
       check(
         v &&
-          !['service', 'sale_credit'].includes(v.category) &&
+          !['service', 'sale_credit', 'sale_refund', 'inventory_return'].includes(v.category) &&
           !v.purchaseId &&
           !v.cancelled &&
           !v.settlements.length &&
@@ -248,6 +248,10 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
   );
   const inTime = (v) => Number.isFinite(v) && v >= from && v < to;
   const paid = s.orders.filter((o) => o.status === 'paid' && inTime(o.paidAt));
+  const saleReturns = (s.saleReturns || []).filter((r) => inTime(r.at));
+  const returnedRevenue = sum(saleReturns, (r) => r.revenue);
+  const returnedService = sum(saleReturns, (r) => r.serviceFee);
+  const serviceLoss = sum(saleReturns, (r) => r.serviceFee - r.serviceReduction);
   const serviceFees = sum(paid, (o) => o.serviceFee || 0),
     revenue = sum(paid, (o) => o.total - (o.serviceFee || 0) - (o.passedFees || 0)),
     feeTotal = sum(paid, (o) => o.feeTotal || 0),
@@ -364,7 +368,12 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     to,
     startDate,
     endDate,
-    revenue,
+    revenue: revenue - returnedRevenue,
+    grossRevenue: revenue,
+    returnedRevenue,
+    saleReturns,
+    returnedService,
+    serviceLoss,
     feeTotal,
     passedFees,
     absorbedFees,
@@ -383,7 +392,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     cancelledCost,
     expenses,
     otherIncome,
-    operatingResult: revenue + otherIncome - cmv - waste - cancelledCost - expenses - absorbedFees,
+    operatingResult: revenue - returnedRevenue + otherIncome - cmv - waste - cancelledCost - expenses - absorbedFees - serviceLoss,
     cashIn,
     cashOut,
     orders: paid.length,

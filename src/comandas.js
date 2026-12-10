@@ -1,4 +1,5 @@
 import { confirmPix } from './pix-dialog.js';
+import { returnPreview } from './returns-model.js';
 import { itemBalances } from './checkout-model.js';
 import { advancedPayment } from './checkout-ui.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
@@ -140,6 +141,14 @@ function detail(o) {
   if (o.status === 'open' && o.payments.length) d.append(document.createTextNode('Saldo pendente: ' + money(outstanding(o))));
   if (o.reason)
     d.insertAdjacentHTML('beforeend', '<p class="danger-text">Motivo: ' + escape(o.reason) + '</p>');
+  if (o.status === 'paid' && snapshot.actor?.role === 'admin') {
+    for (const r of o.returns || []) {
+      const p = document.createElement('p');
+      p.textContent = 'Devolução · ' + money(r.amount) + ' · ' + r.reason;
+      d.append(p);
+    }
+    d.append(button('Devolver / estornar venda', () => returnDialog(o), 'danger'));
+  }
   if (o.status === 'open') {
     const a = document.createElement('div');
     a.className = 'actions';
@@ -259,6 +268,53 @@ function detail(o) {
     }
     d.append(a);
   }
+}
+function returnDialog(o) {
+  const dialog = document.createElement('dialog');
+  const form = document.createElement('form');
+  const title = document.createElement('h2'); title.textContent = 'Devolução / estorno da venda #' + o.number;
+  form.append(title);
+  const controls = [];
+  for (const item of o.items) {
+    const returned = (o.returns || []).reduce((n, r) => n + (r.lines.find((l) => l.itemId === item.id)?.qtyMilli || 0), 0);
+    const max = (Math.round(item.qty * 1000) - returned) / 1000;
+    if (!max) continue;
+    const row = document.createElement('div'); row.className = 'formrow';
+    const label = document.createElement('label'); label.className = 'field';
+    label.textContent = item.name + ' · saldo ' + max;
+    const qty = document.createElement('input'); qty.type = 'number'; qty.min = 0; qty.max = max;
+    qty.step = item.saleUnit === 'kg' ? '.001' : '1'; qty.value = '0'; qty.required = true;
+    label.append(qty); row.append(label);
+    const restock = document.createElement('input'); restock.type = 'checkbox';
+    const restockLabel = document.createElement('label'); restockLabel.append(restock, document.createTextNode(' Devolver ao estoque'));
+    restock.disabled = !snapshot.products.some((p) => p.code === item.code && p.stockQty != null) ||
+      item.recipeKnown || item.consumption?.length || item.components?.length;
+    row.append(restockLabel); form.append(row); controls.push({ item, qty, restock });
+  }
+  const reason = document.createElement('textarea'); reason.required = true; reason.maxLength = 500; reason.placeholder = 'Motivo obrigatório';
+  const method = document.createElement('select'); method.setAttribute('aria-label', 'Meio do estorno');
+  for (const [k, v] of Object.entries(methods).filter(([k]) => k !== 'fiado')) method.add(new Option(v, k));
+  const settle = document.createElement('input'); settle.type = 'checkbox';
+  const settleLabel = document.createElement('label'); settleLabel.append(settle, document.createTextNode(' Confirmo que o valor foi devolvido ao cliente agora (manual)'));
+  const preview = document.createElement('p');
+  const submit = document.createElement('button'); submit.className = 'btn danger'; submit.textContent = 'Registrar devolução';
+  const rows = () => controls.filter((r) => Number(r.qty.value) > 0).map((r) => ({ itemId: r.item.id, qty: Number(r.qty.value), restock: r.restock.checked }));
+  function update() {
+    try { const result = returnPreview(o, rows()); preview.textContent = 'Total a devolver/abater: ' + money(result.amount); submit.disabled = false; }
+    catch { preview.textContent = 'Selecione quantidades válidas.'; submit.disabled = true; }
+  }
+  form.oninput = update;
+  form.append(reason, method, settleLabel, preview, submit, button('Voltar', () => dialog.close()));
+  const returnId = crypto.randomUUID();
+  form.onsubmit = locked(async (e) => {
+    e.preventDefault();
+    const lines = rows(), result = returnPreview(o, lines);
+    if (!confirm('Registrar devolução de ' + money(result.amount) + '? Sem confirmação de pagamento, será gerada conta a pagar.')) return;
+    await act('order.return', { id: o.id, returnId, lines, expectedAmount: result.amount, reason: reason.value, method: method.value, settleNow: settle.checked });
+    dialog.close(); await refresh(); feedback('Devolução registrada.');
+  });
+  update(); dialog.append(form); document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true }); dialog.showModal();
 }
 function render() {
   if (!snapshot) return;

@@ -278,7 +278,7 @@ export const guides = [
         'comandas.html',
         '#details',
         'Acompanhe e encerre',
-        'Selecione a comanda para transferir itens, dividir por pessoa ou item e receber parcialmente. O turno só fecha após quitar as comandas parcialmente pagas.',
+        'Selecione a comanda para transferir itens, dividir por pessoa ou item e receber parcialmente. O turno só fecha após quitar as comandas parcialmente pagas. Administradores podem devolver itens de vendas concluídas com motivo, abatimento de fiado ou estorno manual.',
       ),
     ],
   },

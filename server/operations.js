@@ -30,6 +30,7 @@ export function upgrade(s) {
   s.shifts ??= [];
   s.cashMoves ??= [];
   s.accounts ??= [];
+  s.saleReturns ??= [];
   s.bankAccounts ??= [];
   s.bankEntries ??= [];
   s.recurringRules ??= [];

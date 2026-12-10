@@ -126,6 +126,13 @@ export function validateBackup(b) {
       Number.isSafeInteger(e.amount) && ['pending', 'confirmed', 'matched'].includes(e.status)),
     'Extrato bancário inválido',
   );
+  if (s.saleReturns !== undefined)
+    assert(Array.isArray(s.saleReturns) && unique(s.saleReturns, 'id') && s.saleReturns.every((r) =>
+      s.orders.some((o) => o.id === r.orderId && o.status === 'paid') && num(r.amount) &&
+      Array.isArray(r.lines) && r.lines.every((l) => num(l.qtyMilli) && l.qtyMilli > 0 && num(l.amount)) &&
+      r.lines.reduce((n, l) => n + l.amount, 0) === r.amount &&
+      (!r.refundAccountId || s.accounts.some((a) => a.id === r.refundAccountId && a.returnId === r.id))),
+      'Devoluções de venda inválidas');
   assert(
     s.products.every(
       (p) =>

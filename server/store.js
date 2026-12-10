@@ -552,6 +552,16 @@ export function createStore(path) {
       });
     },
     command(action, data, handler = execute) {
+      if (action === 'order.return' && !state.orders.some((o) => o.id === data?.id)) {
+        const r = q.ordGet.get(String(data?.id));
+        if (r) {
+          const o = parse(r);
+          const at = state.orders.findIndex((x) => x.number > o.number);
+          if (at < 0) state.orders.push(o);
+          else state.orders.splice(at, 0, o);
+          caches = new Map();
+        }
+      }
       dirty = newDirty();
       db.exec('BEGIN IMMEDIATE');
       try {

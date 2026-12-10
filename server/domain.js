@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { upgrade, operation, consumption, useStock } from './operations.js';
 import { finance, requireShift } from './finance.js';
 import { allocateService } from './service.js';
+import { returnSale } from './sales-returns.js';
 import { checkout, itemBalances } from '../src/checkout-model.js';
 import { promotionDiscounts } from '../src/promotions.js';
 import { deviceOperation } from './devices.js';
@@ -633,6 +634,10 @@ export function execute(s, action, p = {}, now = Date.now()) {
       allocateService(s, o, now);
       enqueueReceipt(s, o, now);
       out = o;
+      break;
+    }
+    case 'order.return': {
+      out = returnSale(s, p, now, finance);
       break;
     }
     case 'order.cancel': {
