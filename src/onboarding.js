@@ -104,10 +104,14 @@ export async function installOnboarding() {
     );
     const actions = element('div', 'ob-actions');
     actions.append(
-      button('Começar tour', () => {
-        dismissWelcome();
-        start('inicio');
-      }, true),
+      button(
+        'Começar tour',
+        () => {
+          dismissWelcome();
+          start('inicio');
+        },
+        true,
+      ),
       button('Ver ações guiadas', () => {
         dismissWelcome();
         openCenter();
@@ -125,7 +129,10 @@ export async function installOnboarding() {
     const top = element('div', 'ob-heading');
     const title = element('h2', '', 'Guias e primeiros passos');
     title.id = 'ob-center-title';
-    top.append(title, button('Fechar', () => dialog.close()));
+    top.append(
+      title,
+      button('Fechar', () => dialog.close()),
+    );
     dialog.append(
       top,
       element(
@@ -148,10 +155,14 @@ export async function installOnboarding() {
         element('h3', '', guide.title),
         element('p', '', guide.description),
         element('small', 'ob-muted', guide.steps.length + ' etapas' + (done ? ' • Concluído' : '')),
-        button(resume ? 'Continuar' : done ? 'Rever guia' : 'Iniciar guia', () => {
-          dialog.close();
-          start(guide.id, resume);
-        }, resume),
+        button(
+          resume ? 'Continuar' : done ? 'Rever guia' : 'Iniciar guia',
+          () => {
+            dialog.close();
+            start(guide.id, resume);
+          },
+          resume,
+        ),
       );
       list.append(card);
     }
@@ -230,10 +241,16 @@ export async function installOnboarding() {
     back.disabled = progress.step === 0;
     actions.append(back);
     if (!correctPage) {
-      actions.append(button('Ir para a tela', () => {
-        save();
-        location.href = step.page;
-      }, true));
+      actions.append(
+        button(
+          'Ir para a tela',
+          () => {
+            save();
+            location.href = step.page;
+          },
+          true,
+        ),
+      );
     } else {
       const found = highlight(step.target, scroll);
       if (!found) {
@@ -247,20 +264,26 @@ export async function installOnboarding() {
       }
       actions.append(button('Localizar', () => highlight(step.target, true)));
       const last = progress.step === guide.steps.length - 1;
-      actions.append(button(last ? 'Concluir guia' : 'Avançar', () => {
-        if (last) {
-          if (!progress.completed.includes(guide.id)) progress.completed.push(guide.id);
-          progress.active = null;
-          progress.step = 0;
-          save();
-          render();
-          openCenter();
-        } else {
-          progress.step++;
-          save();
-          render(true);
-        }
-      }, true));
+      actions.append(
+        button(
+          last ? 'Concluir guia' : 'Avançar',
+          () => {
+            if (last) {
+              if (!progress.completed.includes(guide.id)) progress.completed.push(guide.id);
+              progress.active = null;
+              progress.step = 0;
+              save();
+              render();
+              openCenter();
+            } else {
+              progress.step++;
+              save();
+              render(true);
+            }
+          },
+          true,
+        ),
+      );
     }
     panel.append(actions);
     if (scroll) stepTitle.focus({ preventScroll: true });
