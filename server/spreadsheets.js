@@ -188,7 +188,9 @@ export function describeSheet(type, headers) {
 }
 
 function number(input, decimals, label, max = 100000) {
-  let text = value(input).replace(/^R\$\s*/i, '').replace(/\s/g, '');
+  let text = value(input)
+    .replace(/^R\$\s*/i, '')
+    .replace(/\s/g, '');
   if (text.includes(',')) {
     if (!/^\d+(?:\.\d{3})*,\d+$/.test(text)) fail(label + ' inválido');
     text = text.replace(/\./g, '').replace(',', '.');
@@ -210,7 +212,8 @@ function payload(type, row, previous) {
       ...(code || previous ? { code: code || previous.code } : {}),
       name,
       price: number(row.price, 2, 'Preço'),
-      stockQty: number(row.stockQty, saleUnit === 'kg' ? 3 : 0, 'Quantidade') / (saleUnit === 'kg' ? 1000 : 1),
+      stockQty:
+        number(row.stockQty, saleUnit === 'kg' ? 3 : 0, 'Quantidade') / (saleUnit === 'kg' ? 1000 : 1),
       saleUnit,
       ...(value(row.station) ? { station: value(row.station) } : {}),
       create: !previous,
@@ -220,7 +223,7 @@ function payload(type, row, previous) {
   const qty = number(row.qty, unit === 'un' ? 0 : 3, 'Quantidade') * (unit === 'un' ? 1000 : 1);
   const min = value(row.min)
     ? number(row.min, unit === 'un' ? 0 : 3, 'Estoque mínimo') * (unit === 'un' ? 1000 : 1)
-    : previous?.min ?? 0;
+    : (previous?.min ?? 0);
   return {
     code,
     name,
@@ -253,16 +256,21 @@ export function previewSheet(s, input) {
   if (!['create', 'update', 'skip'].includes(mode)) fail('Política de importação inválida');
   if (!Array.isArray(headers) || !Array.isArray(rows) || !rows.length || rows.length > MAX_ROWS)
     fail('Planilha sem dados ou acima do limite');
-  const checked = matrixData([headers, ...rows.map((row) => {
-    if (!Array.isArray(row)) fail('Linha inválida');
-    return row;
-  })]);
+  const checked = matrixData([
+    headers,
+    ...rows.map((row) => {
+      if (!Array.isArray(row)) fail('Linha inválida');
+      return row;
+    }),
+  ]);
   const mapping = input.mapping ?? describeSheet(type, checked.headers).mapping;
   if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) fail('Mapeamento inválido');
   const known = new Set(schema(type).map(([key]) => key));
   const mapped = Object.entries(mapping).filter(([, index]) => index !== null && index !== '');
   if (
-    mapped.some(([key, index]) => !known.has(key) || !Number.isInteger(index) || index < 0 || index >= headers.length) ||
+    mapped.some(
+      ([key, index]) => !known.has(key) || !Number.isInteger(index) || index < 0 || index >= headers.length,
+    ) ||
     new Set(mapped.map(([, index]) => index)).size !== mapped.length
   )
     fail('Colunas inválidas ou repetidas');
@@ -287,7 +295,8 @@ export function previewSheet(s, input) {
     try {
       const row = Object.fromEntries(mapped.map(([key, col]) => [key, cells[col]]));
       for (const key of required[type])
-        if (!value(row[key])) fail(schema(type).find(([field]) => field === key)[1] + ': preenchimento obrigatório');
+        if (!value(row[key]))
+          fail(schema(type).find(([field]) => field === key)[1] + ': preenchimento obrigatório');
       const code = value(row.code);
       const matches = byName.get(normal(row.name)) || [];
       if (!code && matches.length > 1) fail('Nome ambíguo; informe o código');
@@ -329,9 +338,14 @@ export function applySheet(s, input, actor) {
   if (preview.errors.length) fail('Corrija os erros antes de confirmar');
   if (!input.token || preview.token !== input.token) fail('Dados alterados após a prévia; valide novamente');
   const now = Date.now();
-  for (const row of preview.plan)
-    if (row.action !== 'skip') executeRow(s, input.type, row.data, actor, now);
-  s.events.push({ action: 'spreadsheet.import', entity: input.type, actor, at: now, summary: preview.summary });
+  for (const row of preview.plan) if (row.action !== 'skip') executeRow(s, input.type, row.data, actor, now);
+  s.events.push({
+    action: 'spreadsheet.import',
+    entity: input.type,
+    actor,
+    at: now,
+    summary: preview.summary,
+  });
   return preview.summary;
 }
 
@@ -359,7 +373,9 @@ export async function exportSheet(s, { type, template = false, format = 'xlsx' }
     return {
       filename,
       mime: 'text/csv; charset=utf-8',
-      buffer: Buffer.from('\uFEFF' + [headers, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n')),
+      buffer: Buffer.from(
+        '\uFEFF' + [headers, ...rows].map((row) => row.map(csvCell).join(';')).join('\r\n'),
+      ),
     };
   if (format !== 'xlsx') fail('Formato inválido');
   const workbook = new ExcelJS.Workbook();

@@ -34,8 +34,7 @@ async function fileContent(file) {
   if (!['csv', 'xlsx'].includes(format)) throw Error('Use CSV ou XLSX');
   const data = new Uint8Array(await file.arrayBuffer());
   let binary = '';
-  for (let i = 0; i < data.length; i += 8192)
-    binary += String.fromCharCode(...data.subarray(i, i + 8192));
+  for (let i = 0; i < data.length; i += 8192) binary += String.fromCharCode(...data.subarray(i, i + 8192));
   return { format, content: btoa(binary) };
 }
 function element(tag, text, className) {
@@ -179,7 +178,13 @@ export function installSpreadsheets(type, refresh) {
     busy = true;
     invalidate();
     const token = revision;
-    const payload = { type, mode: q('mode').value, headers: sheet.headers, rows: sheet.rows, mapping: mapping() };
+    const payload = {
+      type,
+      mode: q('mode').value,
+      headers: sheet.headers,
+      rows: sheet.rows,
+      mapping: mapping(),
+    };
     try {
       const preview = await request('preview', payload);
       if (token !== revision) return;
@@ -188,8 +193,14 @@ export function installSpreadsheets(type, refresh) {
       result.append(
         element(
           'p',
-          summary.create + ' novos · ' + summary.update + ' atualizações · ' + summary.skip + ' ignorados · ' +
-            summary.invalid + ' inválidos',
+          summary.create +
+            ' novos · ' +
+            summary.update +
+            ' atualizações · ' +
+            summary.skip +
+            ' ignorados · ' +
+            summary.invalid +
+            ' inválidos',
         ),
       );
       if (errors.length) {
@@ -205,8 +216,17 @@ export function installSpreadsheets(type, refresh) {
       }
       const list = element('ul');
       for (const row of rows.slice(0, 20))
-        list.append(element('li', 'Linha ' + row.line + ': ' + row.name + ' — ' +
-          ({ create: 'Novo', update: 'Atualizar', skip: 'Ignorar' })[row.action]));
+        list.append(
+          element(
+            'li',
+            'Linha ' +
+              row.line +
+              ': ' +
+              row.name +
+              ' — ' +
+              { create: 'Novo', update: 'Atualizar', skip: 'Ignorar' }[row.action],
+          ),
+        );
       result.append(list);
       const commit = element('button', 'Confirmar importação', 'btn primary');
       commit.type = 'button';

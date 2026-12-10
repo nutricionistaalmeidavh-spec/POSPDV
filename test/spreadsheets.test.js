@@ -13,7 +13,12 @@ const productRows = (rows) => ({
 
 test('cardápio exige nome, preço e quantidade e aceita zero', () => {
   const s = initial();
-  for (const row of [['Café', '5', ''], ['Café', '5', '-1'], ['', '5', '1'], ['Café', '', '1']]) {
+  for (const row of [
+    ['Café', '5', ''],
+    ['Café', '5', '-1'],
+    ['', '5', '1'],
+    ['Café', '', '1'],
+  ]) {
     assert.equal(previewSheet(s, productRows([row])).errors.length, 1);
   }
   const input = productRows([['Café', '5,50', '0']]);
@@ -29,7 +34,10 @@ test('cardápio exige nome, preço e quantidade e aceita zero', () => {
 
 test('duplicatas e alteração concorrente impedem confirmação', () => {
   const s = initial();
-  const duplicate = productRows([['Café', '2', '1'], ['Café', '2', '1']]);
+  const duplicate = productRows([
+    ['Café', '2', '1'],
+    ['Café', '2', '1'],
+  ]);
   assert.ok(previewSheet(s, duplicate).errors.length);
   const input = productRows([['Café', '2', '1']]);
   const preview = previewSheet(s, input);
