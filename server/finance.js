@@ -163,7 +163,8 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
   );
   const inTime = (v) => Number.isFinite(v) && v >= from && v < to;
   const paid = s.orders.filter((o) => o.status === 'paid' && inTime(o.paidAt));
-  const revenue = sum(paid, (o) => o.total),
+  const serviceFees = sum(paid, (o) => o.serviceFee || 0),
+    revenue = sum(paid, (o) => o.total - (o.serviceFee || 0)),
     gross = sum(paid, (o) => o.subtotal),
     discounts = sum(paid, (o) => o.discount),
     delivery = sum(paid, (o) => o.delivery?.fee || 0);
@@ -185,6 +186,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     .flatMap((a) => a.settlements.filter((x) => inTime(x.at)).map((x) => ({ ...x, kind: a.kind })));
   const cashIn =
       revenue +
+      serviceFees +
       sum(
         settlements.filter((x) => x.kind === 'receivable'),
         (x) => x.amount,
@@ -201,8 +203,15 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     drivers = new Map();
   const hourFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz });
   for (const o of paid) {
-    channels[o.channel] = (channels[o.channel] || 0) + o.total;
-    hours[Number(hourFormat.format(new Date(o.paidAt)))] += o.total;
+    const net = o.total - (o.serviceFee || 0);
+    channels[o.channel] = (channels[o.channel] || 0) + net;
+    hours[Number(hourFormat.format(new Date(o.paidAt)))] += net;
+    if (o.waiter) {
+      const w = waiters.get(o.waiter) || { name: o.waiter, items: 0, revenue: 0 };
+      w.orders = (w.orders || 0) + 1;
+      w.serviceFees = (w.serviceFees || 0) + (o.serviceFee || 0);
+      waiters.set(o.waiter, w);
+    }
     for (const p of o.payments) payments[p.method] += p.amount;
     let allocated = 0;
     for (const i of o.items) {
@@ -263,6 +272,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     startDate,
     endDate,
     revenue,
+    serviceFees,
     gross,
     discounts,
     delivery,
@@ -304,7 +314,10 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       at: o.paidAt,
       channel: o.channel,
       customer: o.customer,
-      total: o.total,
+      total: o.total - (o.serviceFee || 0),
+      collected: o.total,
+      serviceFee: o.serviceFee || 0,
+      waiter: o.waiter || null,
       discount: o.discount,
       cost: sum(o.items, (i) => i.cost || 0),
     })),
