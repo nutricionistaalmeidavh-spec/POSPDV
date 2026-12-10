@@ -46,7 +46,10 @@ test('legacy SQLite migrates atomically and preserves all records and extensions
     store.close();
     store = null;
     const inspect = new DatabaseSync(path);
-    assert.equal(inspect.prepare('SELECT count(*) AS n FROM pos_records WHERE collection=?').get('products').n, 2);
+    assert.equal(
+      inspect.prepare('SELECT count(*) AS n FROM pos_records WHERE collection=?').get('products').n,
+      2,
+    );
     inspect.close();
     store = createStore(path);
     assert.equal(store.read().events[0].action, 'legacy');

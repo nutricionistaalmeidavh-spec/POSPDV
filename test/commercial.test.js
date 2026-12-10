@@ -13,10 +13,22 @@ test('commercial activation validates signature, email and product; survives off
   let mode = 'invalid';
   const send = async (url, init) => {
     if (mode === 'offline') throw Error('offline');
-    if (url.includes('/license/status')) return Response.json({ product: 'POSPDV', active: false, expiresAt: null });
+    if (url.includes('/license/status'))
+      return Response.json({ product: 'POSPDV', active: false, expiresAt: null });
     const data = JSON.parse(init.body);
-    const payload = { licenseId: 'license-test', email: data.email, installationId: data.installationId, product: mode === 'invalid' ? 'PETSHOP' : 'POSPDV', kind: 'COMMERCIAL', issuedAt: new Date().toISOString(), expiresAt: null };
-    const signature = sign('sha256', Buffer.from(JSON.stringify(payload)), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+    const payload = {
+      licenseId: 'license-test',
+      email: data.email,
+      installationId: data.installationId,
+      product: mode === 'invalid' ? 'PETSHOP' : 'POSPDV',
+      kind: 'COMMERCIAL',
+      issuedAt: new Date().toISOString(),
+      expiresAt: null,
+    };
+    const signature = sign('sha256', Buffer.from(JSON.stringify(payload)), {
+      key: privateKey,
+      dsaEncoding: 'ieee-p1363',
+    }).toString('base64url');
     return Response.json({ entitlement: { payload, signature } });
   };
   try {

@@ -231,8 +231,12 @@ $('password-form').onsubmit = locked(async (e) => {
   feedback('Senha alterada.');
 });
 
-json('/api/backup/status').then((status) => {
-  $('auto-backup-status').textContent = status.latest
-    ? 'Último backup automático: ' + status.latest + ' · ' + status.count + ' cópias locais'
-    : 'Backup diário automático habilitado; nenhuma cópia registrada ainda.';
-}).catch((e) => { $('auto-backup-status').textContent = e.message; });
+json('/api/backup/status')
+  .then((status) => {
+    $('auto-backup-status').textContent = status.latest
+      ? 'Último backup automático: ' + status.latest + ' · ' + status.count + ' cópias locais'
+      : 'Backup diário automático habilitado; nenhuma cópia registrada ainda.';
+  })
+  .catch((e) => {
+    $('auto-backup-status').textContent = e.message;
+  });

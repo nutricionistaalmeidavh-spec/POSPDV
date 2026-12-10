@@ -380,11 +380,11 @@ function handler(secure = false) {
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'POSPDV-relatorio.xlsx',
         );
-      if (path === '/api/backup/status' && req.method === 'GET')
-        return json(res, 200, backupStatus(dir));
+      if (path === '/api/backup/status' && req.method === 'GET') return json(res, 200, backupStatus(dir));
       if (path === '/api/backup' && req.method === 'GET') {
         const data = JSON.stringify(store.exportBackup());
-        if (Buffer.byteLength(data) > BACKUP_LIMIT) throw new RuleError('Backup excede o limite de restauração');
+        if (Buffer.byteLength(data) > BACKUP_LIMIT)
+          throw new RuleError('Backup excede o limite de restauração');
         return download(res, data, 'application/json', 'POSPDV-backup.json');
       }
       if (path === '/api/restore' && req.method === 'POST') {
@@ -560,9 +560,17 @@ function handler(secure = false) {
       createReadStream(file).pipe(res);
     } catch (e) {
       if (!res.headersSent)
-        json(res, e instanceof RuleError ? 422 : Number.isInteger(e.status) && e.status >= 400 && e.status <= 599 ? e.status : 500, {
-          error: e instanceof RuleError || e.status ? e.message : 'Falha interna',
-        });
+        json(
+          res,
+          e instanceof RuleError
+            ? 422
+            : Number.isInteger(e.status) && e.status >= 400 && e.status <= 599
+              ? e.status
+              : 500,
+          {
+            error: e instanceof RuleError || e.status ? e.message : 'Falha interna',
+          },
+        );
       else res.end();
       if (!(e instanceof RuleError)) console.error(e);
     }

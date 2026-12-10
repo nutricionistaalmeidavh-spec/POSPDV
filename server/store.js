@@ -20,9 +20,15 @@ export function createStore(path) {
     ) WITHOUT ROWID;
   `);
   const metaGet = db.prepare('SELECT payload FROM pos_meta WHERE id=1');
-  const metaSave = db.prepare('INSERT INTO pos_meta VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload');
-  const rowsGet = db.prepare('SELECT collection, ordinal, payload FROM pos_records ORDER BY collection,ordinal');
-  const rowSave = db.prepare('INSERT INTO pos_records VALUES(?,?,?) ON CONFLICT(collection,ordinal) DO UPDATE SET payload=excluded.payload');
+  const metaSave = db.prepare(
+    'INSERT INTO pos_meta VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',
+  );
+  const rowsGet = db.prepare(
+    'SELECT collection, ordinal, payload FROM pos_records ORDER BY collection,ordinal',
+  );
+  const rowSave = db.prepare(
+    'INSERT INTO pos_records VALUES(?,?,?) ON CONFLICT(collection,ordinal) DO UPDATE SET payload=excluded.payload',
+  );
   const rowDelete = db.prepare('DELETE FROM pos_records WHERE collection=? AND ordinal=?');
   const transaction = (fn) => {
     db.exec('BEGIN IMMEDIATE');
@@ -68,7 +74,9 @@ export function createStore(path) {
   try {
     transaction(() => {
       if (metaGet.get()) return;
-      const hasLegacy = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pos_state'").get();
+      const hasLegacy = db
+        .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pos_state'")
+        .get();
       const legacy = hasLegacy ? db.prepare('SELECT payload FROM pos_state WHERE id=1').get() : null;
       // The old table remains an untouched migration snapshot; never read it once metadata exists.
       persist(legacy ? upgrade(JSON.parse(legacy.payload)) : initial());
