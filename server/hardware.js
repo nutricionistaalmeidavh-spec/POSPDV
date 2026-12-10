@@ -30,6 +30,7 @@ export function receipt(o) {
     ...(o.promotionDiscount ? ['Promoções: -R$ ' + brl(o.promotionDiscount)] : []),
     ...(o.delivery?.fee ? ['Entrega: R$ ' + brl(o.delivery.fee)] : []),
     ...(o.serviceFee ? ['Taxa de serviço: R$ ' + brl(o.serviceFee)] : []),
+    ...(o.cardPlan ? ['Crédito: ' + o.cardPlan.installments + 'x'] : []),
     ...(o.passedFees ? ['Taxas/juros: R$ ' + brl(o.passedFees)] : []),
     'TOTAL: R$ ' + brl(o.total),
     ...(o.payments || []).map((p) => safe(p.method) + ': R$ ' + brl(p.amount)),

@@ -221,7 +221,7 @@ function renderUsers(users) {
       ' · ' +
       u.username +
       ' · ' +
-      (u.role === 'admin' ? 'Administrador' : 'Caixa') +
+      { admin: 'Administrador', manager: 'Gerente', cashier: 'Caixa' }[u.role] +
       ' · ' +
       (u.active ? 'Ativo' : 'Revogado');
     const a = document.createElement('div');
@@ -242,7 +242,7 @@ function renderUsers(users) {
         }),
       ),
     );
-    if (u.role === 'cashier')
+    if (['cashier', 'manager'].includes(u.role))
       a.append(
         button(
           u.catalogAllowed ? 'Revogar edição do cardápio' : 'Autorizar edição do cardápio',
@@ -253,7 +253,7 @@ function renderUsers(users) {
           }),
         ),
       );
-    if (u.role === 'cashier') a.append(button('Permissões', () => editPermissions(u)));
+    if (['cashier', 'manager'].includes(u.role)) a.append(button('Permissões', () => editPermissions(u)));
     if (u.active)
       a.append(
         button(
@@ -505,6 +505,39 @@ async function backupHistory() {
     root.append(a);
   }
   if (!status.files.length) root.append('Nenhuma cópia automática registrada.');
+  for (const name of status.nativeFiles || []) {
+    const a = document.createElement('a');
+    a.href = '/api/backup/automatic/file?name=' + encodeURIComponent(name);
+    a.className = 'btn';
+    a.textContent = 'SQLite · ' + name.slice(7, 17);
+    root.append(
+      a,
+      button(
+        'Conferir e restaurar',
+        locked(async () => {
+          const preview = await json('/api/restore/native', { name, preview: true });
+          if (
+            prompt(
+              'Cópia ' +
+                name +
+                '\nProdutos: ' +
+                preview.products +
+                '\nComandas: ' +
+                preview.orders +
+                '\nContas: ' +
+                preview.accounts +
+                '\nSubstituir a base? Digite RESTAURAR.',
+            ) !== 'RESTAURAR'
+          )
+            return;
+          await json('/api/restore/native', { name, checksum: preview.checksum, confirm: 'RESTAURAR' });
+          alert('Cópia restaurada. A base anterior foi preservada. Entre novamente.');
+          location.replace('/login.html');
+        }),
+        'danger',
+      ),
+    );
+  }
 }
 const renderPromotions = installPromotions(async (render = true) => {
   if (!render) return load();
@@ -529,7 +562,11 @@ async function extraSettings() {
   $('admin-controls').elements.commission.value = (settings.commissionBps || 0) / 100;
   $('admin-controls').elements.closeApproval.checked = settings.cashCloseApproval === true;
   $('public-menu-enabled').checked = settings.publicMenu === true;
+  $('multi-cash-form').elements.enabled.checked = settings.multiCash === true;
+  $('multi-cash-form').elements.lan.checked = settings.cashLan === true;
+  $('blind-cash-form').elements.enabled.checked = settings.blindCashClose === true;
   const fees = settings.paymentFees || {};
+  renderCreditPlans(fees.creditPlans || []);
   for (const method of ['credit', 'debit']) {
     const f = $('payment-fees-form').elements;
     f[method + 'Bps'].value = (fees[method]?.bps || 0) / 100;
@@ -631,6 +668,41 @@ $('public-menu-qr').onclick = locked(async () => {
   a.rel = 'noopener noreferrer';
   $('public-menu-result').replaceChildren(qrImage(url), a);
 });
+$('multi-cash-form').onsubmit = locked(async (e) => {
+  const f = e.target.elements;
+  if (f.lan.checked && !f.enabled.checked)
+    throw Error('Ative caixas independentes para permitir terminais LAN');
+  await act('settings.multiCash', { enabled: f.enabled.checked, lan: f.lan.checked });
+  await extraSettings();
+  feedback('Política de caixas salva.');
+});
+$('blind-cash-form').onsubmit = locked(async (e) => {
+  await act('settings.blindCashClose', { enabled: e.target.elements.enabled.checked });
+  await extraSettings();
+  feedback('Política salva para os próximos turnos.');
+});
+function renderCreditPlans(plans) {
+  const root = $('credit-plan-fields');
+  root.replaceChildren();
+  for (let n = 2; n <= 12; n++) {
+    const row = document.createElement('fieldset');
+    row.dataset.installments = String(n);
+    row.innerHTML =
+      '<legend>' +
+      n +
+      'x</legend><div class="formrow">' +
+      '<label><input type="checkbox" data-enabled /> Disponível</label>' +
+      '<label class="field">Taxa/juros (%)<input type="number" data-bps min="0" max="100" step=".01" required /></label>' +
+      '<label class="field">Fixo (R$)<input type="number" data-fixed min="0" step=".01" required /></label>' +
+      '<label><input type="checkbox" data-passed /> Repassar</label></div>';
+    const plan = plans.find((v) => v.installments === n);
+    row.querySelector('[data-enabled]').checked = !!plan;
+    row.querySelector('[data-bps]').value = (plan?.bps || 0) / 100;
+    row.querySelector('[data-fixed]').value = (plan?.fixed || 0) / 100;
+    row.querySelector('[data-passed]').checked = !!plan?.passed;
+    root.append(row);
+  }
+}
 $('payment-fees-form').onsubmit = locked(async (e) => {
   const f = e.target.elements;
   const config = Object.fromEntries(
@@ -643,6 +715,14 @@ $('payment-fees-form').onsubmit = locked(async (e) => {
       },
     ]),
   );
+  config.creditPlans = [...$('credit-plan-fields').children]
+    .filter((r) => r.querySelector('[data-enabled]').checked)
+    .map((r) => ({
+      installments: Number(r.dataset.installments),
+      bps: Math.round(Number(r.querySelector('[data-bps]').value) * 100),
+      fixed: Math.round(Number(r.querySelector('[data-fixed]').value) * 100),
+      passed: r.querySelector('[data-passed]').checked,
+    }));
   await act('settings.paymentFees', { config });
   await extraSettings();
   feedback('Taxas salvas.');

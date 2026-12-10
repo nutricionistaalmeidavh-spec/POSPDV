@@ -1,3 +1,4 @@
+import { cardSchedule } from './card-forecast.js';
 import { randomUUID } from 'node:crypto';
 import { upgrade, operation, consumption, useStock } from './operations.js';
 import { finance, requireShift } from './finance.js';
@@ -41,7 +42,9 @@ const openCard = (s, card) => s.orders.find((o) => o.card === card && o.status =
 export const total = (o) => {
   o.subtotal = o.items.reduce((v, i) => v + i.total, 0);
   ok(int(o.subtotal), 'Valor fora do limite');
-  const discounts = promotionDiscounts(o.items, o.promotionRules || []);
+  const applied = [];
+  const discounts = promotionDiscounts(o.items, o.promotionRules || [], applied);
+  o.promotionApplied = applied;
   o.promotionDiscount = discounts.reduce((n, x) => n + x, 0);
   o.items.forEach((item, i) => {
     item.promotionDiscount = discounts[i];
@@ -367,6 +370,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         name: product.name,
         qty: p.qty,
         price,
+        basePrice: product.price,
         total: lineTotal,
         saleUnit: product.saleUnit || 'un',
         recipeKnown:
@@ -708,6 +712,13 @@ export function execute(s, action, p = {}, now = Date.now()) {
       o.payments = result.payments.map(({ method, amount }) => ({ method, amount }));
       o.itemPayments = result.itemPayments;
       o.paymentFees = result.fees;
+      if (result.cardPlan) {
+        o.cardPlan = result.cardPlan;
+        o.cardSchedule = cardSchedule(
+          result.cardPlan,
+          new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now),
+        );
+      }
       o.feeTotal = result.feeTotal;
       o.passedFees = result.passedFees;
       o.deferredAmount = result.deferred;

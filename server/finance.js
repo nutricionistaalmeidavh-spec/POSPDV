@@ -1,3 +1,5 @@
+import { cardForecast } from './card-forecast.js';
+import { cashContext, openCashFor } from './cash-context.js';
 import { countCash } from './commissions.js';
 import { advancedFinance } from './finance-advanced.js';
 import { addMonths } from './recurrence.js';
@@ -15,7 +17,7 @@ const date = (v) =>
   !isNaN(Date.parse(v)) &&
   new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
 const methods = ['cash', 'pix', 'credit', 'debit', 'other'];
-export const currentShift = (s) => s.shifts.find((x) => x.closedAt == null);
+export const currentShift = (s) => openCashFor(s, cashContext(s).terminal);
 export function requireShift(s) {
   const sh = currentShift(s);
   check(sh, 'Abra o caixa antes de registrar pagamento');
@@ -57,7 +59,15 @@ export function finance(s, a, p, now) {
     case 'cash.open': {
       check(!currentShift(s), 'Já existe caixa aberto');
       check(amount(p.opening, 0), 'Saldo inicial inválido');
-      const v = { id: randomUUID(), opening: p.opening, openedAt: now, closedAt: null };
+      const v = {
+        id: randomUUID(),
+        opening: p.opening,
+        openedAt: now,
+        closedAt: null,
+        blind: s.settings?.blindCashClose === true,
+        terminalId: cashContext(s).terminal,
+        operatorId: cashContext(s).operatorId,
+      };
       s.shifts.push(v);
       return v;
     }
@@ -101,7 +111,34 @@ export function finance(s, a, p, now) {
         'Observação inválida',
       );
       const summary = shiftSummary(s, sh);
+      let reconciliation;
+      if (sh.blind || p.counts !== undefined) {
+        check(
+          p.counts &&
+            typeof p.counts === 'object' &&
+            methods.every(
+              (method) => Number.isSafeInteger(p.counts[method]) && Math.abs(p.counts[method]) <= 100000000,
+            ) &&
+            p.counts.cash === p.counted,
+          'Informe a contagem de todas as formas de pagamento',
+        );
+        const expected = Object.fromEntries(methods.map((m) => [m, summary.payments[m] || 0]));
+        expected.cash = summary.expected;
+        for (const account of s.accounts) {
+          for (const x of account.settlements) {
+            if (x.shiftId !== sh.id || x.method === 'cash' || !methods.includes(x.method)) continue;
+            expected[x.method] += (account.kind === 'receivable' ? 1 : -1) * x.amount;
+          }
+        }
+        reconciliation = methods.map((method) => ({
+          method,
+          counted: p.counts[method],
+          expected: expected[method],
+          difference: p.counts[method] - expected[method],
+        }));
+      }
       Object.assign(sh, {
+        ...(reconciliation ? { reconciliation } : {}),
         closedAt: now,
         counted: p.counted,
         denominations: p.denominations || null,
@@ -268,6 +305,16 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
   const inTime = (v) => Number.isFinite(v) && v >= from && v < to;
   const paid = s.orders.filter((o) => o.status === 'paid' && inTime(o.paidAt));
   const saleReturns = (s.saleReturns || []).filter((r) => inTime(r.at));
+  const campaigns = new Map();
+  for (const o of paid) {
+    for (const a of o.promotionApplied || []) {
+      const row = campaigns.get(a.id) || { id: a.id, name: a.name, orders: 0, count: 0, discount: 0 };
+      row.orders++;
+      row.count += a.count;
+      row.discount += a.discount;
+      campaigns.set(a.id, row);
+    }
+  }
   const returnedRevenue = sum(saleReturns, (r) => r.revenue);
   const returnedService = sum(saleReturns, (r) => r.serviceFee);
   const serviceLoss = sum(saleReturns, (r) => r.serviceFee - r.serviceReduction);
@@ -408,6 +455,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     gross,
     discounts,
     promotionDiscounts,
+    campaigns: [...campaigns.values()].sort((a, b) => b.discount - a.discount),
     delivery,
     cmv,
     missingCost,
@@ -435,6 +483,19 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     channels,
     hours,
     payments,
+    cardForecast: cardForecast(paid),
+    netByPayment: Object.fromEntries(
+      Object.entries(payments).map(([method, gross]) => [
+        method,
+        gross -
+          sum(paid, (o) =>
+            sum(
+              (o.paymentFees || []).filter((f) => f.method === method),
+              (f) => f.amount,
+            ),
+          ),
+      ]),
+    ),
     waiters: [...waiters.values()],
     drivers: [...drivers.values()].map((x) => ({
       ...x,

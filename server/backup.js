@@ -258,13 +258,14 @@ export function validateBackup(b) {
       s.accounts.every(
         (a) => num(a.amount) && Array.isArray(a.settlements) && a.settlements.every((x) => num(x.amount)),
       ) &&
-      s.shifts.filter((x) => x.closedAt == null).length <= 1,
+      new Set(s.shifts.filter((x) => x.closedAt == null).map((x) => x.terminalId || 'legacy')).size ===
+        s.shifts.filter((x) => x.closedAt == null).length,
     'Estoque ou financeiro inválido',
   );
   assert(
     s.users.every(
       (u) =>
-        ['admin', 'cashier'].includes(u.role) &&
+        ['admin', 'manager', 'cashier'].includes(u.role) &&
         typeof u.username === 'string' &&
         /^[a-f0-9]{128}$/.test(u.passwordHash) &&
         /^[a-f0-9]{32}$/.test(u.salt) &&

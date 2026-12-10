@@ -15,6 +15,7 @@ export async function advancedPayment(order, state) {
     '<option value="items">Por produto / item</option></select></label>' +
     '<div data-rows></div><button type="button" class="btn" data-add>+ Forma de pagamento</button>' +
     '<label><input type="checkbox" name="applyFees" checked /> Aplicar taxas de cartão configuradas</label>' +
+    '<label class="field" data-installments hidden>Parcelas do cartão de crédito<select name="creditInstallments"></select></label>' +
     '<fieldset data-credit hidden><legend>Venda fiado</legend>' +
     '<label class="field">Cliente cadastrado<select name="customerId"></select></label>' +
     '<label class="field">Vencimento<input type="date" name="creditDue" /></label>' +
@@ -30,6 +31,9 @@ export async function advancedPayment(order, state) {
   const credit = d.querySelector('[data-credit]');
   const preview = d.querySelector('[data-preview]');
   const cfg = state.settings?.paymentFees || {};
+  f.creditInstallments.add(new Option('À vista (1x)', '1'));
+  for (const p of cfg.creditPlans || [])
+    f.creditInstallments.add(new Option(p.installments + 'x', String(p.installments)));
   d.querySelector('[data-base]').textContent =
     'Comanda #' + order.number + ' · Total antes das taxas de pagamento: ' + money(order.total);
   f.customerId.add(new Option('Selecione o cliente', ''));
@@ -81,6 +85,7 @@ export async function advancedPayment(order, state) {
               amount: cents(r.querySelector('input').value),
             })),
           }),
+      creditInstallments: Number(f.creditInstallments.value),
       applyFees: f.applyFees.checked,
       customerId: f.customerId.value,
       creditDue: f.creditDue.value,
@@ -88,6 +93,9 @@ export async function advancedPayment(order, state) {
   }
   function update() {
     credit.hidden = ![...root.querySelectorAll('select')].some((v) => v.value === 'fiado');
+    const hasCredit = [...root.querySelectorAll('select')].some((v) => v.value === 'credit');
+    d.querySelector('[data-installments]').hidden = !hasCredit;
+    if (!hasCredit) f.creditInstallments.value = '1';
     try {
       const req = request();
       const result = checkout(order, cfg, req);
@@ -98,7 +106,13 @@ export async function advancedPayment(order, state) {
         'Total a cobrar: ' +
         money(result.total) +
         (labels.length ? ' · ' + labels.join(' · ') : '') +
-        (result.deferred ? ' · A receber: ' + money(result.deferred) : '');
+        (result.deferred ? ' · A receber: ' + money(result.deferred) : '') +
+        (result.cardPlan
+          ? ' · ' +
+            result.cardPlan.installments +
+            'x no cartão · Líquido previsto: ' +
+            money(result.cardPlan.net)
+          : '');
       submit.disabled = !!result.deferred && (!req.customerId || !req.creditDue);
       return { req, result };
     } catch (e) {

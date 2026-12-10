@@ -72,6 +72,7 @@
               ><label class="field"
                 >Perfil<select name="role">
                   <option value="cashier">Caixa</option>
+                  <option value="manager">Gerente</option>
                   <option value="admin">Administrador</option>
                 </select></label
               ><button class="btn primary">Criar usuário</button>
@@ -159,6 +160,8 @@
                 >Tipo<select name="kind">
                   <option value="quantity">Quantidade do mesmo produto</option>
                   <option value="bundle">Kit de produtos diferentes</option>
+                  <option value="weight">Preço por kg a partir de um peso</option>
+                  <option value="custom">Quantidade de produto com adicionais</option>
                 </select></label
               >
               <div id="promotion-items"></div>
@@ -166,6 +169,16 @@
               <label class="field"
                 >Preço do conjunto (R$)<input name="price" type="number" min=".01" step=".01" required
               /></label>
+              <label class="field"
+                >Prioridade (desempate)<input
+                  name="priority"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value="0"
+                  required
+              /></label>
+              <p id="promotion-margin" role="status"></p>
               <label><input type="checkbox" name="active" checked /> Ativa</label>
               <label class="field"
                 >Dias do happy hour (opcional, 0=domingo, 6=sábado)<input name="days" placeholder="1,2,3,4,5"
@@ -175,7 +188,8 @@
                 <label class="field">Fim<input name="end" type="time" /></label>
               </div>
               <p class="muted">
-                Somente produtos simples unitários. Não acumula descontos sobre as mesmas unidades.
+                Promoções de peso usam preço por kg; adicionais são cobrados à parte. Kits não acumulam
+                desconto sobre a mesma unidade.
               </p>
               <div class="actions">
                 <button class="btn primary">Salvar promoção</button>
@@ -189,6 +203,32 @@
           <button type="button" class="btn" id="public-menu-qr">Gerar QR por mesa</button>
           <div id="public-menu-result"></div>
           <h2>Taxas e juros de cartão</h2>
+          <form id="multi-cash-form">
+            <h2>Caixas independentes</h2>
+            <label
+              ><input type="checkbox" name="enabled" /> Um terminal lógico por operador autenticado</label
+            >
+            <label
+              ><input type="checkbox" name="lan" /> Permitir terminais de caixa via HTTPS na rede local</label
+            >
+            <p class="muted">
+              Feche todos os turnos para trocar a política. Use contas distintas para caixas simultâneos. A
+              rede HTTPS e o certificado devem estar configurados; acesse o endereço local do servidor no
+              terminal. A administração permanece local.
+            </p>
+            <button class="btn primary">Salvar política</button>
+          </form>
+          <form id="blind-cash-form">
+            <h2>Fechamento cego</h2>
+            <label
+              ><input type="checkbox" name="enabled" /> Exigir contagem por forma de pagamento sem exibir
+              saldo esperado ao caixa</label
+            >
+            <p class="muted">
+              Aplica-se a novos turnos. O administrador pode consultar os valores gerenciais.
+            </p>
+            <button class="btn primary">Salvar política de caixa</button>
+          </form>
           <form id="payment-fees-form">
             <p>Taxas aplicadas no pagamento avançado. Percentual e valor fixo por forma de cartão.</p>
             <div class="formrow">
@@ -209,6 +249,14 @@
               /></label>
               <label><input type="checkbox" name="debitPassed" /> Repassar ao cliente</label>
             </div>
+            <details>
+              <summary>Taxas e juros por número de parcelas (2–12x)</summary>
+              <p class="muted">
+                O percentual é sobre o valor total no crédito. A previsão assume repasses mensais a partir do
+                próximo mês.
+              </p>
+              <div id="credit-plan-fields"></div>
+            </details>
             <button class="btn primary">Salvar taxas de cartão</button>
           </form>
           <h2>Recebimento Pix</h2>
@@ -325,6 +373,10 @@
         <div class="layout" style="margin-top: 14px">
           <section class="panel">
             <h2>Backup e restauração</h2>
+            <p>
+              O backup diário também gera uma cópia SQLite verificada. Guarde-a fora do computador; a
+              restauração de cópias nativas locais também está disponível no painel.
+            </p>
             <p class="muted">
               O backup é um arquivo JSON com checksum e contém toda a base operacional. Guarde-o em local
               protegido.

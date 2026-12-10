@@ -53,3 +53,17 @@ test('financial report separates accrual, settlement, CMV, expenses and cash tra
   assert.equal(r.missingCost, 1);
   assert.equal(r.products[0].qty, 2);
 });
+
+test('Fechamento cego exige contagem independente e grava diferenças por método', () => {
+  const s = initial();
+  s.settings.blindCashClose = true;
+  const shift = cmd(s, 'cash.open', { opening: 100 });
+  assert.equal(shift.blind, true);
+  assert.throws(() => cmd(s, 'cash.close', { counted: 100 }), /contagem/);
+  const closed = cmd(s, 'cash.close', {
+    counted: 90,
+    counts: { cash: 90, pix: 0, credit: 0, debit: 0, other: 0 },
+  });
+  assert.equal(closed.reconciliation.find((r) => r.method === 'cash').difference, -10);
+  assert.equal(closed.reconciliation.length, 5);
+});

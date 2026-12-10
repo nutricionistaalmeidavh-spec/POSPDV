@@ -27,7 +27,7 @@ async function refresh() {
 }
 function render() {
   if (!snapshot) return;
-  const cashier = snapshot.actor?.role === 'cashier';
+  const cashier = snapshot.actor?.role !== 'admin';
   $('new-account').disabled = cashier;
   $('service-panel').hidden = cashier;
   if (!cashier) renderService();
@@ -35,36 +35,41 @@ function render() {
   if (!cashier) renderPlanning();
   $('finance-advanced').hidden = cashier;
   if (!cashier) renderAdvancedFinance($('finance-advanced'), snapshot, refresh);
-  const open = snapshot.shifts.find((x) => x.closedAt == null),
+  const open = snapshot.shifts.find((x) =>
+      snapshot.multiCash ? x.id === snapshot.currentShiftId : x.closedAt == null,
+    ),
     summary = snapshot.shiftSummaries.find((x) => x.id === open?.id);
+  const blind = open?.blind === true && snapshot.actor?.role === 'cashier';
   const due = snapshot.accounts.filter((a) => !a.cancelled && balance(a) > 0);
   $('metrics').innerHTML =
     metric('Turno', open ? 'Aberto' : 'Fechado', true) +
-    metric('Dinheiro esperado', money(summary?.expected || 0)) +
+    metric('Dinheiro esperado', blind ? 'Oculto' : money(summary?.expected || 0)) +
     metric('A pagar', money(due.filter((a) => a.kind === 'payable').reduce((n, a) => n + balance(a), 0))) +
     metric(
       'A receber',
       money(due.filter((a) => a.kind === 'receivable').reduce((n, a) => n + balance(a), 0)),
     );
-  $('shift').innerHTML = open
-    ? '<p>Aberto em ' +
-      dt(open.openedAt) +
-      '</p><div class="summary-total">Dinheiro esperado <strong>' +
-      money(summary.expected) +
-      '</strong></div><div class="detail-line">Saldo inicial <b>' +
-      money(open.opening) +
-      '</b></div>' +
-      Object.entries(summary.payments)
-        .map(([k, v]) => '<div class="detail-line">' + methods[k] + '<b>' + money(v) + '</b></div>')
-        .join('') +
-      '<div class="detail-line">Suprimentos <b>' +
-      money(summary.supplies) +
-      '</b></div><div class="detail-line">Sangrias <b>' +
-      money(summary.withdrawals) +
-      '</b></div><div class="detail-line">Liquidações em dinheiro (líquido) <b>' +
-      money(summary.cashSettled) +
-      '</b></div>'
-    : '<p class="empty">Abra o turno antes de receber pagamentos.</p>';
+  $('shift').innerHTML = blind
+    ? '<p>Fechamento cego ativo. Informe os valores conferidos sem consultar o saldo esperado.</p>'
+    : open
+      ? '<p>Aberto em ' +
+        dt(open.openedAt) +
+        '</p><div class="summary-total">Dinheiro esperado <strong>' +
+        money(summary.expected) +
+        '</strong></div><div class="detail-line">Saldo inicial <b>' +
+        money(open.opening) +
+        '</b></div>' +
+        Object.entries(summary.payments)
+          .map(([k, v]) => '<div class="detail-line">' + methods[k] + '<b>' + money(v) + '</b></div>')
+          .join('') +
+        '<div class="detail-line">Suprimentos <b>' +
+        money(summary.supplies) +
+        '</b></div><div class="detail-line">Sangrias <b>' +
+        money(summary.withdrawals) +
+        '</b></div><div class="detail-line">Liquidações em dinheiro (líquido) <b>' +
+        money(summary.cashSettled) +
+        '</b></div>'
+      : '<p class="empty">Abra o turno antes de receber pagamentos.</p>';
   const actions = $('shift-actions');
   actions.replaceChildren();
   if (open)
@@ -72,7 +77,7 @@ function render() {
       button('Suprimento', () => cash('supply')),
       button('Sangria', () => cash('withdrawal')),
       button('Fechar caixa', () => cash('close'), 'primary'),
-      button('Contar cédulas e moedas', locked(closeByDenominations)),
+      ...(!open.blind ? [button('Contar cédulas e moedas', locked(closeByDenominations))] : []),
     );
   else actions.append(button('Abrir caixa', () => cash('open'), 'primary'));
   $('shifts').innerHTML = snapshot.shifts
@@ -85,7 +90,9 @@ function render() {
         '</td><td>' +
         dt(sh.closedAt) +
         '</td><td>' +
-        money(sh.expected ?? snapshot.shiftSummaries.find((x) => x.id === sh.id)?.expected ?? 0) +
+        (sh.blind && sh.closedAt == null && snapshot.actor?.role === 'cashier'
+          ? 'Oculto'
+          : money(sh.expected ?? snapshot.shiftSummaries.find((x) => x.id === sh.id)?.expected ?? 0)) +
         '</td><td>' +
         (sh.counted == null ? '—' : money(sh.counted)) +
         '</td><td>' +
@@ -93,6 +100,23 @@ function render() {
         '</td></tr>',
     )
     .join('');
+  $('cash-consolidated').hidden = !snapshot.allShiftSummaries;
+  $('cash-consolidated').replaceChildren();
+  if (snapshot.allShiftSummaries) {
+    const heading = document.createElement('h3');
+    heading.textContent = 'Consolidação gerencial dos caixas';
+    $('cash-consolidated').append(heading);
+    for (const sh of snapshot.allShiftSummaries) {
+      const row = document.createElement('p');
+      row.textContent =
+        (sh.operator || sh.terminalId) +
+        ' · ' +
+        (sh.closed ? 'Fechado' : 'Aberto') +
+        ' · Dinheiro esperado: ' +
+        money(sh.expected);
+      $('cash-consolidated').append(row);
+    }
+  }
   $('moves').innerHTML = snapshot.cashMoves
     .slice()
     .reverse()
@@ -436,22 +460,48 @@ function cash(kind) {
   $('reason-field').hidden = !movement && kind !== 'close';
   f.elements.reason.required = movement;
   f.elements.amount.min = movement ? '.01' : '0';
+  const blind =
+    kind === 'close' &&
+    snapshot.shifts.some(
+      (sh) => sh.closedAt == null && sh.blind && (!snapshot.multiCash || sh.id === snapshot.currentShiftId),
+    );
+  $('cash-counts').hidden = !blind;
+  for (const method of ['pix', 'credit', 'debit', 'other']) {
+    const input = f.elements['count-' + method];
+    input.disabled = !blind;
+    input.required = blind;
+  }
   $('cash-dialog').showModal();
 }
 $('cash-form').onsubmit = locked(async (e) => {
   const v = new FormData(e.target),
     n = cents(v.get('amount'));
-  await act(
+  const counts = $('cash-counts').hidden
+    ? undefined
+    : {
+        cash: n,
+        ...Object.fromEntries(
+          ['pix', 'credit', 'debit', 'other'].map((m) => [m, Math.round(Number(v.get('count-' + m)) * 100)]),
+        ),
+      };
+  const result = await act(
     mode === 'open' ? 'cash.open' : mode === 'close' ? 'cash.close' : 'cash.move',
     mode === 'open'
       ? { opening: n }
       : mode === 'close'
-        ? { counted: n, reason: v.get('reason') }
+        ? { counted: n, counts, reason: v.get('reason') }
         : { kind: mode, amount: n, reason: v.get('reason') },
   );
   $('cash-dialog').close();
   await refresh();
-  feedback('Caixa atualizado.');
+  feedback(
+    result?.reconciliation
+      ? 'Fechamento confirmado. ' +
+          result.reconciliation
+            .map((r) => methods[r.method] + ': diferença ' + money(r.difference))
+            .join(' · ')
+      : 'Caixa atualizado.',
+  );
 });
 const categories = {
   payable: {

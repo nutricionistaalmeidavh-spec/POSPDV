@@ -1,3 +1,5 @@
+import { terminalFor, openCashFor, withCashTerminal } from './cash-context.js';
+import { readNativeSnapshot, sqliteErrorMessage } from './sqlite-integrity.js';
 import { createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
 import { mkdirSync, createReadStream, statSync, readFileSync, existsSync } from 'node:fs';
@@ -63,6 +65,17 @@ if (authOffRequested && !testMode)
     '[POSPDV] POSPDV_LOCAL_AUTH=0 ignorado: o login só pode ser desligado com NODE_ENV=test. Login local ATIVO.',
   );
 const sessions = createSessions(store);
+const lanSessions = createSessions(store, { secure: true });
+const cashLanEnabled = () =>
+  localAuth &&
+  commercial.status().active &&
+  store.read().settings.multiCash === true &&
+  store.read().settings.cashLan === true;
+const lanCashier = (req) => {
+  if (!cashLanEnabled()) return null;
+  const user = lanSessions.get(req);
+  return user?.role === 'cashier' ? user : null;
+};
 const pairings = createPairings();
 let attempts = [];
 const tokens = commercialRequired ? [] : parseTokens(process.env.POSPDV_WAITERS),
@@ -104,6 +117,61 @@ const remoteFiles = new Set([
   '/nexus.css',
   '/realtime.js',
   '/pairing.js',
+]);
+// Exposição HTTPS opt-in: apenas frente de caixa e seu financeiro operacional.
+const cashLanPages = new Set([
+  '/',
+  '/login.html',
+  '/index.html',
+  '/financeiro.html',
+  '/mesas.html',
+  '/comandas.html',
+]);
+const cashLanApi = new Set([
+  '/api/state',
+  '/api/orders',
+  '/api/command',
+  '/api/hardware',
+  '/api/hardware/weight',
+  '/api/hardware/label',
+  '/api/hardware/print',
+  '/api/hardware/scale/status',
+  '/api/hardware/jobs',
+]);
+const cashLanAssets = new Set([
+  '/login.js',
+  '/modern-ui.js',
+  '/modern-ui.css',
+  '/operacao.css',
+  '/styles.css',
+  '/shell.css',
+  '/nexus.css',
+  '/cashier-quick.css',
+  '/finance-board.css',
+  '/app.js',
+  '/api.js',
+  '/ui.js',
+  '/ui-model.js',
+  '/realtime.js',
+  '/cashier-quick.js',
+  '/pix.js',
+  '/pix-dialog.js',
+  '/checkout-model.js',
+  '/checkout-ui.js',
+  '/financeiro.js',
+  '/finance-board.js',
+  '/finance-advanced-ui.js',
+  '/ofx.js',
+  '/recurrence-ui.js',
+  '/mesas.js',
+  '/comandas.js',
+  '/onboarding.js',
+  '/onboarding-model.js',
+  '/onboarding.css',
+  '/vendor/qrcode-generator.min.js',
+  '/returns-model.js',
+  '/barcode.js',
+  '/permissions.js',
 ]);
 const loopback = (a) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(a);
 const localHost = (h) => /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(h || '');
@@ -196,6 +264,9 @@ function handler(secure = false) {
         if (req.headers.origin ? req.headers.origin !== origin : !isJson(req))
           return json(res, 403, { error: 'Origem inválida' });
       }
+      const cashLan = secure && cashLanEnabled();
+      if (cashLan && path === '/api/commercial/status' && req.method === 'GET')
+        return json(res, 200, { active: true, required: false });
       if (local && path === '/api/commercial/status' && req.method === 'GET')
         return json(res, 200, commercial.status());
       if (local && path === '/api/commercial/activate' && req.method === 'POST' && commercialRequired) {
@@ -227,6 +298,7 @@ function handler(secure = false) {
         await commercial.verifyRecovery(p);
         store.command('user.password', { id: u.id, password: p.password });
         sessions.clear();
+        lanSessions.clear();
         changed();
         return json(res, 200, { recovered: true });
       }
@@ -271,6 +343,33 @@ function handler(secure = false) {
         }
         return json(res, 404, { error: 'Não encontrado' });
       }
+      if (cashLan && path.startsWith('/api/auth/')) {
+        if (path === '/api/auth/status' && req.method === 'GET') {
+          const u = lanCashier(req);
+          return json(res, 200, {
+            required: true,
+            setup: false,
+            remote: true,
+            user: u ? { id: u.id, name: u.name, role: u.role } : null,
+          });
+        }
+        if (path === '/api/auth/logout' && req.method === 'POST') {
+          lanSessions.logout(req, res);
+          return json(res, 200, { ok: true });
+        }
+        if (path === '/api/auth/login' && req.method === 'POST') {
+          attempts = attempts.filter((at) => Date.now() - at < 60000);
+          if (attempts.length >= 12) return json(res, 429, { error: 'Muitas tentativas; aguarde um minuto' });
+          attempts.push(Date.now());
+          const p = await body(req, 4096);
+          const u = verifyPassword(store.read(), p.username, p.password);
+          if (!u || u.role !== 'cashier')
+            return json(res, 401, { error: 'Login de caixa ou senha inválidos' });
+          lanSessions.issue(res, u);
+          return json(res, 200, { role: 'cashier' });
+        }
+        return json(res, 403, { error: 'Operação indisponível em terminal remoto' });
+      }
       if (local && path.startsWith('/api/auth/')) {
         if (path === '/api/auth/status' && req.method === 'GET') {
           const u = localAuth ? sessions.get(req) : { name: 'Administrador local', role: 'admin' };
@@ -305,6 +404,7 @@ function handler(secure = false) {
           const p = await body(req, 4096);
           const result = store.command('user.recoverLocal', p, (s, _a, d) => recoverLocal(s, d, Date.now()));
           sessions.clear();
+          lanSessions.clear();
           changed();
           return json(res, 200, result);
         }
@@ -321,13 +421,25 @@ function handler(secure = false) {
         }
         return json(res, 404, { error: 'Não encontrado' });
       }
-      if (!local && !remoteFiles.has(path))
+      if (
+        !local &&
+        !remoteFiles.has(path) &&
+        !(cashLan && (cashLanPages.has(path) || cashLanAssets.has(path) || cashLanApi.has(path)))
+      )
         return json(res, 403, { error: 'Área administrativa disponível apenas no caixa local' });
       const user = local
         ? localAuth
           ? sessions.get(req)
           : { name: 'Administrador local', role: 'admin' }
-        : null;
+        : cashLan
+          ? lanCashier(req)
+          : null;
+      if (cashLan && cashLanApi.has(path) && !user)
+        return json(res, 401, { error: 'Entre com uma conta de caixa' });
+      if (cashLan && cashLanPages.has(path) && path !== '/login.html' && !user) {
+        res.writeHead(302, { Location: '/login.html' });
+        return res.end();
+      }
       if (local && localAuth && !user) {
         if (path.startsWith('/api/')) return json(res, 401, { error: 'Entre no POSPDV' });
         if (path === '/' || (path.endsWith('.html') && path !== '/login.html')) {
@@ -335,10 +447,11 @@ function handler(secure = false) {
           return res.end();
         }
       }
-      if (local && user?.role === 'cashier') {
+      if ((local || cashLan) && ['cashier', 'manager'].includes(user?.role)) {
         if (
           (path === '/' || path.endsWith('.html')) &&
           !cashierPages.has(path) &&
+          !(user.role === 'manager' && path === '/relatorios.html') &&
           !(path === '/catalogo.html' && allowedGroup(user, 'catalog'))
         ) {
           res.writeHead(302, { Location: '/index.html' });
@@ -346,6 +459,9 @@ function handler(secure = false) {
         }
         if (
           path.startsWith('/api/') &&
+          !(
+            user.role === 'manager' && ['/api/report', '/api/report.pdf', '/api/report.xlsx'].includes(path)
+          ) &&
           ![
             '/api/state',
             '/api/orders',
@@ -412,11 +528,23 @@ function handler(secure = false) {
       if (path === '/api/state' && req.method === 'GET') {
         const s = store.read(),
           view =
-            user?.role === 'cashier'
-              ? cashierState(s)
+            user?.role !== 'admin'
+              ? cashierState(s, user)
               : { ...adminView(s), devices: publicDevices(s), users: publicUsers(s) };
         return json(res, 200, {
           ...view,
+          currentShiftId: openCashFor(s, terminalFor(s, user))?.id || null,
+          multiCash: s.settings?.multiCash === true,
+          ...(user.role !== 'cashier'
+            ? {
+                allShiftSummaries: shiftSummaries(s, s.shifts, store.shiftTotals()).map((summary) => ({
+                  ...summary,
+                  terminalId: s.shifts.find((sh) => sh.id === summary.id)?.terminalId || 'legacy',
+                  operator: s.shifts.find((sh) => sh.id === summary.id)?.openedBy || '',
+                  closed: s.shifts.find((sh) => sh.id === summary.id)?.closedAt != null,
+                })),
+              }
+            : {}),
           actor: {
             id: user.id || null,
             name: user.name,
@@ -429,7 +557,12 @@ function handler(secure = false) {
             user.role === 'admin'
               ? Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)]))
               : {},
-          shiftSummaries: shiftSummaries(s, view.shifts, store.shiftTotals()),
+          shiftSummaries: shiftSummaries(s, view.shifts, store.shiftTotals()).map((summary) =>
+            user.role === 'cashier' &&
+            view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
+              ? { id: summary.id, blind: true }
+              : summary,
+          ),
         });
       }
       if (path === '/api/command' && req.method === 'POST') {
@@ -437,12 +570,12 @@ function handler(secure = false) {
         if (!validCommand(p)) return json(res, 400, { error: 'Comando inválido' });
         if (['print.claim', 'print.finish', 'print.drawer', 'print.manual'].includes(p.action))
           return json(res, 403, { error: 'Utilize a operação de equipamento' });
-        if (user.role === 'cashier' && !cashierAllowed(p.action, user))
+        if (user.role !== 'admin' && !cashierAllowed(p.action, user))
           return json(res, 403, { error: 'Operação exclusiva do administrador' });
         const approval = p.data && typeof p.data === 'object' ? p.data.approval : undefined;
         if (p.data && typeof p.data === 'object') delete p.data.approval;
         let approvedBy = null;
-        if (user.role === 'cashier') {
+        if (user.role !== 'admin') {
           const need = approvalNeeded(store.read(), p.action, p.data);
           if (need) {
             if (!approval) return json(res, 403, { error: need, approval: true });
@@ -451,7 +584,7 @@ function handler(secure = false) {
               return json(res, 429, { error: 'Muitas tentativas; aguarde um minuto' });
             attempts.push(Date.now());
             const admin = verifyPassword(store.read(), approval.username, approval.password);
-            if (!admin || admin.role !== 'admin')
+            if (!admin || !['admin', 'manager'].includes(admin.role) || admin.id === user.id)
               return json(res, 403, {
                 error: 'Aprovação recusada: credencial de administrador inválida',
                 approval: true,
@@ -460,7 +593,9 @@ function handler(secure = false) {
           }
         }
         const result = store.command(p.action, p.data, (s, a, d) => {
-          const out = executeCommand(s, a, a === 'finance.servicePayout' ? { ...d, actor: user.name } : d);
+          const out = withCashTerminal(s, user, () =>
+            executeCommand(s, a, a === 'finance.servicePayout' ? { ...d, actor: user.name } : d),
+          );
           s.events.at(-1).actor = user.name;
           if (approvedBy) {
             s.events.at(-1).approvedBy = approvedBy;
@@ -472,6 +607,7 @@ function handler(secure = false) {
           if (a === 'order.pay') out.paidBy = user.name;
           return out;
         });
+        if (p.action === 'settings.multiCash') lanSessions.clear();
         changed();
         return json(res, 200, { result });
       }
@@ -542,18 +678,18 @@ function handler(secure = false) {
           return v != null && /^\d{1,9}$/.test(v) ? Number(v) : null;
         };
         const s = store.read();
-        const sh = s.shifts.find((x) => x.closedAt == null);
+        const sh = openCashFor(s, terminalFor(s, user));
         const r = store.searchOrders({
           q: url.searchParams.get('q') || '',
           status: url.searchParams.get('status') || 'all',
           limit: num('limit') ?? 30,
           before: num('before'),
           // Caixa enxerga só pedidos abertos e os do turno atual, como em /api/state.
-          shiftId: user?.role === 'cashier' ? (sh?.id ?? '') : null,
+          shiftId: user?.role !== 'admin' ? (sh?.id ?? '') : null,
         });
         const tables = new Map(s.tables.map((t) => [t.id, t.name]));
         const strip =
-          user?.role === 'cashier'
+          user?.role !== 'admin'
             ? (o) => ({
                 ...o,
                 items: o.items.map(({ cost, costKnown, consumption, recipeKnown, ...i }) => i),
@@ -605,8 +741,10 @@ function handler(secure = false) {
       }
       if (path === '/api/backup/automatic/file' && req.method === 'GET') {
         const name = url.searchParams.get('name') || '';
-        if (!backupStatus(dir).files.includes(name))
-          return json(res, 404, { error: 'Backup não encontrado' });
+        const status = backupStatus(dir);
+        if (status.nativeFiles.includes(name))
+          return download(res, readFileSync(join(dir, 'backups', name)), 'application/octet-stream', name);
+        if (!status.files.includes(name)) return json(res, 404, { error: 'Backup não encontrado' });
         return download(res, readFileSync(join(dir, 'backups', name), 'utf8'), 'application/json', name);
       }
       if (path === '/api/backup' && req.method === 'GET') {
@@ -615,6 +753,37 @@ function handler(secure = false) {
           throw new RuleError('Backup excede o limite de restauração');
         return download(res, data, 'application/json', 'POSPDV-backup.json');
       }
+      if (path === '/api/restore/native' && req.method === 'POST') {
+        if (!local || user?.role !== 'admin')
+          return json(res, 403, { error: 'Acesso exclusivo do administrador' });
+        const p = await body(req, 4096);
+        const files = backupStatus(dir).nativeFiles;
+        if (!files.includes(p.name)) throw new RuleError('Cópia SQLite não encontrada');
+        let value;
+        try {
+          value = readNativeSnapshot(join(dir, 'backups', p.name));
+        } catch (e) {
+          throw new RuleError(sqliteErrorMessage(e) || 'Cópia SQLite inválida ou incompatível: ' + e.message);
+        }
+        if (p.preview === true)
+          return json(res, 200, {
+            checksum: value.checksum,
+            products: value.state.products.length,
+            orders: value.state.orders.length,
+            accounts: value.state.accounts.length,
+          });
+        if (p.confirm !== 'RESTAURAR' || p.checksum !== value.checksum)
+          throw new RuleError('Confira novamente a cópia antes de restaurar');
+        if (store.read().shifts.some((sh) => sh.closedAt == null))
+          throw new RuleError('Feche todos os caixas antes de restaurar');
+        if (worker?.busy()) throw new RuleError('Aguarde o fim da impressão');
+        const result = store.restoreBackup(value);
+        pairings.clear();
+        sessions.clear();
+        lanSessions.clear();
+        changed();
+        return json(res, 200, { restored: true, recovery: result.recovery });
+      }
       if (path === '/api/restore' && req.method === 'POST') {
         const p = await body(req, BACKUP_LIMIT + 1024);
         if (p.confirm !== 'RESTAURAR') throw new RuleError('Confirmação obrigatória');
@@ -622,6 +791,7 @@ function handler(secure = false) {
         const result = store.restoreBackup(p.backup);
         pairings.clear();
         sessions.clear();
+        lanSessions.clear();
         changed();
         return json(res, 200, { restored: true, recovery: result.recovery });
       }
@@ -716,7 +886,7 @@ function handler(secure = false) {
       }
       if (path === '/api/hardware/jobs' && req.method === 'GET') {
         const s = store.read(),
-          ids = new Set(cashierState(s).orders.map((o) => o.id));
+          ids = new Set(cashierState(s, user).orders.map((o) => o.id));
         return json(res, 200, {
           jobs: s.printJobs
             .filter((j) => user.role === 'admin' || (j.printer.purpose === 'receipt' && ids.has(j.orderId)))
@@ -732,10 +902,7 @@ function handler(secure = false) {
       if (path === '/api/hardware/drawer' && req.method === 'POST') {
         const p = await body(req),
           s = store.read();
-        if (
-          user.role === 'cashier' &&
-          (!s.settings.drawerCashier || !s.shifts.some((x) => x.closedAt == null))
-        )
+        if (user.role !== 'admin' && (!s.settings.drawerCashier || !s.shifts.some((x) => x.closedAt == null)))
           return json(res, 403, { error: 'Abertura manual da gaveta não autorizada' });
         const printer =
           s.printers.find((x) => x.id === p.printerId && x.active && x.drawer) ||
@@ -748,12 +915,12 @@ function handler(secure = false) {
       if (path === '/api/hardware/print' && req.method === 'POST') {
         const p = await body(req);
         // Pedido antigo (fora da memória) volta temporariamente para permitir a reimpressão.
-        if (user.role !== 'cashier' && typeof p?.id === 'string') store.hydrate(p.id);
+        if (user.role === 'admin' && typeof p?.id === 'string') store.hydrate(p.id);
         const s = store.read(),
           o = s.orders.find((o) => o.id === p?.id);
-        if (!o || (user.role === 'cashier' && !cashierState(s).orders.some((x) => x.id === o.id)))
+        if (!o || (user.role !== 'admin' && !cashierState(s, user).orders.some((x) => x.id === o.id)))
           return json(res, 404, { error: 'Comanda não encontrada' });
-        if (user.role === 'cashier' && p.reprint)
+        if (user.role !== 'admin' && p.reprint)
           return json(res, 403, { error: 'Reimpressão exige administrador' });
         const printer =
           s.printers.find((x) => x.id === p.printerId && x.active && x.purpose === 'receipt') ||
@@ -799,7 +966,7 @@ function handler(secure = false) {
               ? e.status
               : 500,
           {
-            error: e instanceof RuleError || e.status ? e.message : 'Falha interna',
+            error: e instanceof RuleError || e.status ? e.message : sqliteErrorMessage(e) || 'Falha interna',
           },
         );
       else res.end();
@@ -812,6 +979,7 @@ if (commercialRequired) {
     await commercial.revalidate();
     if (!commercial.status().active) {
       sessions.clear();
+      lanSessions.clear();
       pairings.clear();
     }
     changed();
@@ -847,6 +1015,7 @@ if (cfg.enabled && cfg.cert && cfg.key) {
       verifyDevice,
       lan: true,
       secure: true,
+      authorizeCashier: (req) => !!lanCashier(req),
       allowAddress: privateAddress,
       initialRevision: store.revision(),
     }),

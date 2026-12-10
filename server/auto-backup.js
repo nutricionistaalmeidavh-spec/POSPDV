@@ -10,6 +10,8 @@ export function automaticBackup(store, dir, now = new Date(), manual = false) {
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const day = now.toISOString().slice(0, 10);
   const file = join(folder, 'POSPDV-' + day + '.json');
+  const sqlite = join(folder, 'POSPDV-' + day + '.sqlite');
+  if (!existsSync(sqlite)) store.nativeBackup(sqlite);
   if (existsSync(file)) return { created: false, day };
   const data = JSON.stringify(store.exportBackup());
   if (Buffer.byteLength(data) > BACKUP_LIMIT)
@@ -26,6 +28,13 @@ export function automaticBackup(store, dir, now = new Date(), manual = false) {
     .sort()
     .reverse();
   for (const name of files.slice(retention(settings))) rmSync(join(folder, name));
+  const native = readdirSync(folder)
+    .filter(
+      (name) => /^POSPDV-\d{4}-\d{2}-\d{2}\.sqlite$/.test(name) && lstatSync(join(folder, name)).isFile(),
+    )
+    .sort()
+    .reverse();
+  for (const name of native.slice(retention(settings))) rmSync(join(folder, name));
   return { created: true, day };
 }
 function retention(settings = {}) {
@@ -43,6 +52,15 @@ export function backupStatus(dir, settings = {}) {
         .reverse()
     : [];
   return {
+    nativeFiles: existsSync(folder)
+      ? readdirSync(folder)
+          .filter(
+            (name) =>
+              /^POSPDV-\d{4}-\d{2}-\d{2}\.sqlite$/.test(name) && lstatSync(join(folder, name)).isFile(),
+          )
+          .sort()
+          .reverse()
+      : [],
     latest: files[0] || null,
     count: files.length,
     retention: retention(settings),

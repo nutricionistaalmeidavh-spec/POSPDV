@@ -1,4 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
+import { checkIntegrity, checkedSnapshot } from './sqlite-integrity.js';
+import { migrateLegacyPurchases } from './purchase-migration.js';
 import { initial, execute } from './domain.js';
 import { upgrade } from './operations.js';
 import { backup, validateBackup } from './backup.js';
@@ -56,6 +58,13 @@ const str = (v) => (v == null ? null : String(v));
 
 export function createStore(path) {
   const db = new DatabaseSync(path);
+  try {
+    db.exec('PRAGMA busy_timeout=5000');
+    checkIntegrity(db);
+  } catch (e) {
+    db.close();
+    throw e;
+  }
   // P16 gravava pedidos por posição (idx). Converte para chave por id antes de criar o esquema atual.
   const oldOrders = db.prepare("SELECT 1 FROM pragma_table_info('orders') WHERE name = 'idx'").get();
   if (oldOrders) {
@@ -103,7 +112,7 @@ export function createStore(path) {
     ordCount: db.prepare('SELECT COUNT(*) n FROM orders'),
     ordHot: db.prepare(
       `SELECT payload FROM orders
-       WHERE status = 'open' OR shift_id = ? OR closed_at >= ?
+       WHERE status = 'open' OR shift_id IN (SELECT value FROM json_each(?)) OR closed_at >= ?
           OR json_extract(payload, '$.delivery.status') IN ('received','preparing','ready','out')
        ORDER BY number`,
     ),
@@ -212,9 +221,9 @@ export function createStore(path) {
   });
 
   const HOT_MS = 48 * 3600000;
-  const openShiftOf = (s) => s.shifts?.find((x) => x.closedAt == null)?.id ?? '';
+  const openShiftIds = (s) => (s.shifts || []).filter((x) => x.closedAt == null).map((x) => x.id);
   const hotOrders = (s, now = Date.now()) =>
-    q.ordHot.all(openShiftOf(s), now - HOT_MS).map((r) => JSON.parse(r.payload));
+    q.ordHot.all(JSON.stringify(openShiftIds(s)), now - HOT_MS).map((r) => JSON.parse(r.payload));
   const load = () => {
     const s = {};
     colls = new Set(JSON.parse(q.metaGet.get('__collections')?.payload || '[]'));
@@ -225,6 +234,9 @@ export function createStore(path) {
     return upgrade(s);
   };
   let state = load();
+  tx(() => {
+    for (const name of migrateLegacyPurchases(state)) writeCollection(name, state[name]);
+  });
 
   // Rastreamento de mudanças: Proxies persistentes (criados uma vez por objeto) registram, durante um
   // comando, quais registros foram tocados. Fora de um comando não há rastreamento.
@@ -483,14 +495,14 @@ export function createStore(path) {
   // sem entrega em andamento. Roda ao abrir e periodicamente; não altera o banco.
   let sinceEvict = 0;
   const evict = (now = Date.now()) => {
-    const shift = openShiftOf(state);
+    const shifts = new Set(openShiftIds(state));
     const activeTickets = new Set(
       state.tickets.filter((t) => !['delivered', 'cancelled'].includes(t.status)).map((t) => t.orderId),
     );
     const keep = state.orders.filter(
       (o) =>
         o.status === 'open' ||
-        (shift && o.shiftId === shift) ||
+        shifts.has(o.shiftId) ||
         (o.paidAt ?? o.cancelledAt ?? o.closedAt ?? 0) >= now - HOT_MS ||
         ['received', 'preparing', 'ready', 'out'].includes(o.delivery?.status) ||
         activeTickets.has(o.id),
@@ -542,19 +554,23 @@ export function createStore(path) {
       return true;
     },
     revision: () => state.events.length,
+    checkIntegrity: () => checkIntegrity(db),
+    nativeBackup: (target) => checkedSnapshot(db, target),
     exportBackup: () => backup({ ...clone(), orders: q.ordAll.all().map(parse) }),
     restoreBackup(value) {
       const next = upgrade(validateBackup(value));
-      return tx(() => {
+      migrateLegacyPurchases(next);
+      const result = tx(() => {
         const previous = backup({ ...clone(), orders: q.ordAll.all().map(parse) });
         const recovery = join(dirname(path), 'recovery-' + randomUUID() + '.json');
         writeFileSync(recovery, JSON.stringify(previous), { flag: 'wx', mode: 0o600 });
         writeAll(next);
-        state = load();
-        caches = new Map();
-        proxy = rootProxy(state);
         return { recovery };
       });
+      state = load();
+      caches = new Map();
+      proxy = rootProxy(state);
+      return result;
     },
     command(action, data, handler = execute) {
       if (action === 'order.return' && !state.orders.some((o) => o.id === data?.id)) {
@@ -568,18 +584,23 @@ export function createStore(path) {
         }
       }
       dirty = newDirty();
-      db.exec('BEGIN IMMEDIATE');
+      let begun = false;
       try {
+        db.exec('BEGIN IMMEDIATE');
+        begun = true;
         upgrade(proxy);
         const result = handler(proxy, action, data);
         persist();
         db.exec('COMMIT');
+        begun = false;
         if (++sinceEvict >= 500) evict();
         // O resultado devolvido é uma cópia desacoplada do estado vivo.
         return result === undefined ? result : JSON.parse(JSON.stringify(result));
       } catch (e) {
-        db.exec('ROLLBACK');
-        revert();
+        if (begun) {
+          db.exec('ROLLBACK');
+          revert();
+        }
         throw e;
       } finally {
         dirty = null;

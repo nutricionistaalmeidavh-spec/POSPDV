@@ -1,6 +1,7 @@
 import { randomUUID, randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { permissionGroups, validPermissions, allowedGroup } from '../src/permissions.js';
 import { RuleError } from './domain.js';
+import { openCashFor, terminalFor } from './cash-context.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
 };
@@ -53,7 +54,7 @@ export function userOperation(s, a, p, now) {
     check(
       validUser(username) &&
         validPassword(p.password) &&
-        ['admin', 'cashier'].includes(p.role) &&
+        ['admin', 'manager', 'cashier'].includes(p.role) &&
         typeof p.name === 'string' &&
         p.name.trim() &&
         p.name.length <= 120,
@@ -82,7 +83,7 @@ export function userOperation(s, a, p, now) {
     return { id: u.id, code };
   } else if (a === 'user.permissions') {
     check(
-      u.role === 'cashier' && (p.permissions === null || validPermissions(p.permissions)),
+      ['cashier', 'manager'].includes(u.role) && (p.permissions === null || validPermissions(p.permissions)),
       'Permissões inválidas',
     );
     if (p.permissions === null) delete u.permissions;
@@ -95,11 +96,18 @@ export function userOperation(s, a, p, now) {
     delete u.recoveryHash;
     u.credentialVersion++;
   } else if (a === 'user.catalogPermission') {
-    check(u.role === 'cashier' && typeof p.allowed === 'boolean', 'Permissão de catálogo inválida');
+    check(
+      ['cashier', 'manager'].includes(u.role) && typeof p.allowed === 'boolean',
+      'Permissão de catálogo inválida',
+    );
     u.catalogAllowed = p.allowed;
     if (Array.isArray(u.permissions))
       u.permissions = [...u.permissions.filter((k) => k !== 'catalog'), ...(p.allowed ? ['catalog'] : [])];
   } else if (a === 'user.disable') {
+    check(
+      !s.shifts.some((sh) => sh.closedAt == null && sh.operatorId === u.id && sh.terminalId !== 'legacy'),
+      'Feche o caixa deste operador antes de desativá-lo',
+    );
     check(
       u.role !== 'admin' || s.users.filter((x) => x.active && x.role === 'admin').length > 1,
       'Não é possível revogar o último administrador',
@@ -149,8 +157,8 @@ export const cashierAllowed = (a, user) => {
   const group = Object.entries(permissionGroups).find(([, actions]) => actions.includes(a))?.[0];
   return !!group && allowedGroup(user, group);
 };
-export function cashierState(s) {
-  const sh = s.shifts.find((x) => x.closedAt == null);
+export function cashierState(s, user) {
+  const sh = openCashFor(s, terminalFor(s, user));
   const orders = s.orders
     .filter((o) => o.status === 'open' || (sh && o.shiftId === sh.id))
     .map((o) => ({ ...o, items: o.items.map(({ cost, costKnown, consumption, recipeKnown, ...i }) => i) }));
@@ -177,7 +185,7 @@ export function cashierState(s) {
     },
   };
 }
-export function createSessions(store) {
+export function createSessions(store, { secure = false } = {}) {
   const sessions = new Map();
   const lifetime = 12 * 3600000;
   const cookie = (req) =>
@@ -209,12 +217,18 @@ export function createSessions(store) {
       sessions.set(token, { id: u.id, version: u.credentialVersion, expires: now + lifetime });
       res.setHeader(
         'Set-Cookie',
-        'pos_session=' + token + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200',
+        'pos_session=' +
+          token +
+          '; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200' +
+          (secure ? '; Secure' : ''),
       );
     },
     logout(req, res) {
       sessions.delete(cookie(req));
-      res.setHeader('Set-Cookie', 'pos_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');
+      res.setHeader(
+        'Set-Cookie',
+        'pos_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' + (secure ? '; Secure' : ''),
+      );
     },
     clear() {
       sessions.clear();

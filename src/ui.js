@@ -22,7 +22,7 @@ const statusText = () => (liveMode === 'live' ? 'Conectado • tempo real' : 'Co
 export async function load() {
   try {
     const s = await state();
-    if (s.actor?.role === 'cashier') {
+    if (s.actor?.role !== 'admin') {
       for (const a of document.querySelectorAll('.side a'))
         if (
           [
@@ -34,12 +34,13 @@ export async function load() {
             'configuracoes.html',
             'garcom.html',
           ].includes(a.getAttribute('href')) &&
-          !(a.getAttribute('href') === 'catalogo.html' && s.actor.catalogAllowed)
+          !(a.getAttribute('href') === 'catalogo.html' && s.actor.catalogAllowed) &&
+          !(s.actor.role === 'manager' && a.getAttribute('href') === 'relatorios.html')
         )
           a.hidden = true;
     }
     $('connection').textContent = statusText();
-    if (s.actor?.role !== 'cashier') certificateBanner();
+    if (s.actor?.role === 'admin') certificateBanner();
     return s;
   } catch (e) {
     $('connection').textContent = 'Sem conexão';

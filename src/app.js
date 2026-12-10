@@ -31,12 +31,12 @@ function renderQuickActions() {
     root.append(b);
   }
   $('undo-remove').disabled = !order?.lastRemovedId;
-  $('quick-product').hidden = data.actor?.role === 'cashier' && !data.actor.catalogAllowed;
+  $('quick-product').hidden = data.actor?.role !== 'admin' && !data.actor.catalogAllowed;
   $('quick-customer').disabled = !caixaAberto || !!order?.delivery;
 }
 function render() {
   $('atendente').textContent = data?.actor?.name || 'ADMIN';
-  if (data?.actor?.role === 'cashier') {
+  if (data?.actor && data.actor.role !== 'admin') {
     for (const b of document.querySelectorAll('.nav button'))
       if (
         ['Produtos', 'Estoque', 'BI'].includes(b.textContent.trim()) &&
@@ -55,11 +55,14 @@ function render() {
           'configuracoes.html',
           'garcom.html',
         ].includes(a.getAttribute('href')) &&
-        !(a.getAttribute('href') === 'catalogo.html' && data.actor.catalogAllowed)
+        !(a.getAttribute('href') === 'catalogo.html' && data.actor.catalogAllowed) &&
+        !(data.actor.role === 'manager' && a.getAttribute('href') === 'relatorios.html')
       )
         a.hidden = true;
   }
-  const shift = data?.shifts?.find((x) => x.closedAt == null);
+  const shift = data?.shifts?.find((x) =>
+    data.multiCash ? x.id === data.currentShiftId : x.closedAt == null,
+  );
   caixaAberto = !!shift;
   $('cash-text').textContent = shift ? 'CAIXA ABERTO' : 'CAIXA FECHADO';
   $('cash-state').classList.toggle('closed', !shift);

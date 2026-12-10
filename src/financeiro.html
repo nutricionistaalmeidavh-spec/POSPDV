@@ -157,6 +157,7 @@
           <h3>Kanban de contas</h3>
           <div id="finance-board" class="finance-board"></div>
         </section>
+        <section class="panel" id="cash-consolidated" hidden></section>
         <dialog id="cash-dialog">
           <form id="cash-form">
             <h2 id="cash-title"></h2>
@@ -165,6 +166,27 @@
             ><label id="reason-field" class="field"
               >Motivo<textarea name="reason" maxlength="500"></textarea>
             </label>
+            <fieldset id="cash-counts" hidden>
+              <legend>Conferência por forma de pagamento</legend>
+              <p class="muted">
+                Informe o líquido de cada forma, descontando estornos e saídas. Use zero quando não houver
+                movimento.
+              </p>
+              <div class="formrow">
+                <label class="field"
+                  >Pix (R$)<input name="count-pix" type="number" step=".01" disabled
+                /></label>
+                <label class="field"
+                  >Crédito (R$)<input name="count-credit" type="number" step=".01" disabled
+                /></label>
+                <label class="field"
+                  >Débito (R$)<input name="count-debit" type="number" step=".01" disabled
+                /></label>
+                <label class="field"
+                  >Outro (R$)<input name="count-other" type="number" step=".01" disabled
+                /></label>
+              </div>
+            </fieldset>
             <div class="actions" style="margin-top: 12px">
               <button class="btn primary">Confirmar</button
               ><button class="btn" type="button" data-close="cash-dialog">Cancelar</button>
