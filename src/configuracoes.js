@@ -248,14 +248,22 @@ json('/api/backup/status')
   });
 
 $('pair-link').onclick = locked(async () => {
-  const result = await json('/api/pairing/create', { token: $('token').value, address: $('pair-address').value });
+  const result = await json('/api/pairing/create', {
+    token: $('token').value,
+    address: $('pair-address').value,
+  });
   const output = $('pair-result');
   output.hidden = false;
   const field = document.createElement('input');
   field.readOnly = true;
   field.value = result.url;
   field.style.width = '100%';
-  output.replaceChildren(document.createTextNode('Link de uso único, válido por cinco minutos. Abra no dispositivo com o certificado instalado.'), field);
+  output.replaceChildren(
+    document.createTextNode(
+      'Link de uso único, válido por cinco minutos. Abra no dispositivo com o certificado instalado.',
+    ),
+    field,
+  );
   try {
     await navigator.clipboard.writeText(result.url);
     feedback('Link de pareamento copiado.');

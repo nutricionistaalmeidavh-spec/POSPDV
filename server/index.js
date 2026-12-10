@@ -321,7 +321,10 @@ function handler(secure = false) {
           throw new RuleError('Ative a rede HTTPS e selecione um endereço local válido');
         const code = pairings.issue(p.token, device.role);
         const page = device.role === 'waiter' ? 'garcom.html' : 'cozinha-remota.html';
-        return json(res, 200, { url: 'https://' + p.address + ':' + remote.address().port + '/' + page + '#pair=' + code, expiresIn: 300 });
+        return json(res, 200, {
+          url: 'https://' + p.address + ':' + remote.address().port + '/' + page + '#pair=' + code,
+          expiresIn: 300,
+        });
       }
       if (path === '/api/state' && req.method === 'GET') {
         const s = store.read(),

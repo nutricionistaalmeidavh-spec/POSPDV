@@ -8,7 +8,8 @@ export function createPairings({ now = Date.now, ttl = 5 * 60 * 1000, limit = 10
     issue(token, role) {
       prune();
       if (pending.size >= limit) throw Error('Muitos pareamentos pendentes; aguarde a expiração');
-      if (!['waiter', 'kitchen'].includes(role) || typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw Error('Credencial inválida');
+      if (!['waiter', 'kitchen'].includes(role) || typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token))
+        throw Error('Credencial inválida');
       const code = randomBytes(32).toString('hex');
       pending.set(code, { token, role, expires: now() + ttl });
       return code;
@@ -21,6 +22,8 @@ export function createPairings({ now = Date.now, ttl = 5 * 60 * 1000, limit = 10
       if (!verify(item.token, item.role)) return null;
       return item.token;
     },
-    clear() { pending.clear(); },
+    clear() {
+      pending.clear();
+    },
   };
 }

@@ -7,12 +7,27 @@ test('pairing is scoped, one-time, expires and respects revocation', () => {
   const token = 'a'.repeat(64);
   const code = p.issue(token, 'waiter');
   assert.notEqual(code, token);
-  assert.equal(p.consume(code, 'kitchen', () => true), null);
-  assert.equal(p.consume(code, 'waiter', () => true), token);
-  assert.equal(p.consume(code, 'waiter', () => true), null);
+  assert.equal(
+    p.consume(code, 'kitchen', () => true),
+    null,
+  );
+  assert.equal(
+    p.consume(code, 'waiter', () => true),
+    token,
+  );
+  assert.equal(
+    p.consume(code, 'waiter', () => true),
+    null,
+  );
   const expired = p.issue(token, 'waiter');
   now += 501;
-  assert.equal(p.consume(expired, 'waiter', () => true), null);
+  assert.equal(
+    p.consume(expired, 'waiter', () => true),
+    null,
+  );
   const revoked = p.issue(token, 'waiter');
-  assert.equal(p.consume(revoked, 'waiter', () => false), null);
+  assert.equal(
+    p.consume(revoked, 'waiter', () => false),
+    null,
+  );
 });

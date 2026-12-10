@@ -11,14 +11,26 @@ test('updater only accepts exact release assets and verified installer bytes', a
   const sha = createHash('sha256').update(data).digest('hex');
   const name = 'POSPDV-Setup-0.3.0.exe';
   const base = 'https://github.com/nutricionistaalmeidavh-spec/POSPDV/releases/download/v0.3.0/';
-  const release = { tag_name: 'v0.3.0', assets: [{ name, size: data.length, browser_download_url: base + name }, { name: 'SHA256SUMS.txt', browser_download_url: base + 'SHA256SUMS.txt' }] };
+  const release = {
+    tag_name: 'v0.3.0',
+    assets: [
+      { name, size: data.length, browser_download_url: base + name },
+      { name: 'SHA256SUMS.txt', browser_download_url: base + 'SHA256SUMS.txt' },
+    ],
+  };
   try {
     const fetcher = async (url) => new Response(url.endsWith('.txt') ? sha + '  ' + name + '\n' : data);
     const file = await update.downloadVerified(release, dir, fetcher);
     assert.deepEqual(readFileSync(file.file), data);
     assert.equal(await update.verifyFile(file.file, sha), true);
     const before = readdirSync(dir).length;
-    await assert.rejects(update.downloadVerified(release, dir, async (url) => new Response(url.endsWith('.txt') ? '0'.repeat(64) + '  ' + name : data)));
+    await assert.rejects(
+      update.downloadVerified(
+        release,
+        dir,
+        async (url) => new Response(url.endsWith('.txt') ? '0'.repeat(64) + '  ' + name : data),
+      ),
+    );
     assert.equal(readdirSync(dir).length, before);
     assert.throws(() => update.assetsFor({ ...release, prerelease: true }));
   } finally {

@@ -57,13 +57,15 @@ async function update(manual = false) {
     const confirmed = await dialog.showMessageBox(win, {
       type: 'info',
       message: 'Instalador verificado. Instalar agora?',
-      detail: 'Conclua as vendas em andamento e faça um backup antes de continuar. O POSPDV será fechado; a pasta de dados será preservada.',
+      detail:
+        'Conclua as vendas em andamento e faça um backup antes de continuar. O POSPDV será fechado; a pasta de dados será preservada.',
       buttons: ['Agora não', 'Instalar agora'],
       defaultId: 0,
       cancelId: 0,
     });
     if (confirmed.response !== 1) return;
-    if (!(await verifyFile(downloaded.file, downloaded.sha256))) throw Error('O instalador foi alterado após a verificação');
+    if (!(await verifyFile(downloaded.file, downloaded.sha256)))
+      throw Error('O instalador foi alterado após a verificação');
     const installer = spawn(downloaded.file, [], { detached: true, stdio: 'ignore', windowsHide: false });
     await once(installer, 'spawn');
     installer.unref();
