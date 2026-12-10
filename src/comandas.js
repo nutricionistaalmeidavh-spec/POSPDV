@@ -1,6 +1,8 @@
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
 import { searchOrders } from './api.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
+const outstanding = (o) => o.total - o.payments.reduce((n, p) => n + p.amount, 0);
+let paymentRequest, paymentItems = null;
 let snapshot,
   selected = null,
   payOrder = null,
@@ -175,13 +177,36 @@ function detail(o) {
           ),
         );
     }
+    if (['Mesa', 'Comanda'].includes(o.channel)) {
+      a.append(
+        button('Dividir por pessoa', locked(async () => {
+          const raw = prompt('Quantas pessoas vão dividir o saldo?');
+          if (!raw) return;
+          const n = Number(raw);
+          if (!Number.isInteger(n) || n < 2 || n > 50) throw Error('Informe de 2 a 50 pessoas');
+          await payment(o, Math.ceil(outstanding(o) / n));
+        })),
+        button('Pagar por itens', locked(async () => {
+          if (o.payments.length && o.paymentMode !== 'items') throw Error('Pagamento por valor já iniciado');
+          const choices = o.items.filter((i) => !(o.paidItemIds || []).includes(i.id));
+          const raw = prompt(choices.map((i, n) => (n + 1) + ' — ' + i.name + ' × ' + i.qty).join('\n') +
+            '\nInforme os números dos itens (separados por vírgula):');
+          if (!raw) return;
+          const indexes = raw.split(',').map((v) => Number(v.trim()) - 1);
+          if (indexes.some((i) => !Number.isInteger(i) || !choices[i]) || new Set(indexes).size !== indexes.length)
+            throw Error('Seleção inválida');
+          const ids = indexes.map((i) => choices[i].id);
+          await payment(o, null, ids);
+        })),
+      );
+    }
     d.append(a);
     if (['Mesa', 'Comanda'].includes(o.channel)) {
       const candidates = snapshot.orders.filter(
         (x) => x.id !== o.id && x.status === 'open' && ['Mesa', 'Comanda'].includes(x.channel),
       );
       const pending = o.items.filter((i) => !i.sent);
-      if (candidates.length && pending.length) {
+      if (candidates.length && pending.length && !o.payments.length) {
         const section = document.createElement('div');
         section.className = 'panel';
         const title = document.createElement('h3');
@@ -323,17 +348,19 @@ function lines() {
 }
 function balance() {
   try {
-    const rest = payOrder.total - lines().reduce((s, p) => s + p.amount, 0);
+    const sum = lines().reduce((s, p) => s + p.amount, 0);
+    const rest = outstanding(payOrder) - sum;
     $('remaining').textContent =
       rest === 0 ? 'Valor completo' : (rest > 0 ? 'Falta: ' : 'Excesso: ') + money(Math.abs(rest));
-    $('pay-submit').disabled = rest !== 0 || !$('payments').children.length;
+    $('pay-submit').disabled = rest < 0 || sum <= 0 || !$('payments').children.length;
   } catch {
     $('remaining').textContent = 'Informe valores válidos.';
     $('pay-submit').disabled = true;
   }
 }
-async function payment(o) {
+async function payment(o, suggested = null, ids = null) {
   if (
+    !o.payments.length &&
     o.serviceEnabled &&
     o.serviceFee &&
     !confirm('Cliente aceita a taxa de serviço de ' + money(o.serviceFee) + '?')
@@ -344,9 +371,21 @@ async function payment(o) {
     if (!o || o.status !== 'open') throw Error('Comanda indisponível');
   }
   payOrder = o;
-  $('pay-total').textContent = 'Comanda #' + o.number + ' — ' + money(o.total);
+  paymentRequest = crypto.randomUUID();
+  paymentItems = ids;
+  if (ids) {
+    let accumulated = 0;
+    suggested = 0;
+    for (const i of o.items) {
+      const before = accumulated;
+      accumulated += i.total;
+      if (ids.includes(i.id))
+        suggested += Math.round(accumulated * o.total / o.subtotal) - Math.round(before * o.total / o.subtotal);
+    }
+  }
+  $('pay-total').textContent = 'Comanda #' + o.number + ' — saldo ' + money(outstanding(o));
   $('payments').replaceChildren();
-  payRow(o.total);
+  payRow(suggested ?? outstanding(o));
   $('pay-dialog').showModal();
 }
 $('new-form').elements.channel.onchange = channel;
@@ -370,7 +409,16 @@ $('new-form').onsubmit = locked(async (e) => {
 });
 $('pay-form').onsubmit = locked(async (e) => {
   e.preventDefault();
-  await act('order.pay', { id: payOrder.id, payments: lines() });
+  const payments = lines();
+  const partial = payments.reduce((n, p) => n + p.amount, 0) < outstanding(payOrder);
+  if (partial && !confirm('Registrar pagamento parcial? A comanda ficará aberta até quitar o saldo.')) return;
+  await act('order.pay', {
+    id: payOrder.id,
+    payments,
+    partial,
+    requestId: paymentRequest,
+    ...(paymentItems ? { itemIds: paymentItems } : {}),
+  });
   $('pay-dialog').close();
   await refresh();
   feedback('Pagamento registrado.');

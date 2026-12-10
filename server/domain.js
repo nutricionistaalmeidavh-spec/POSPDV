@@ -120,6 +120,9 @@ export function board(s, now = Date.now(), limit = 360000) {
 export function execute(s, action, p = {}, now = Date.now()) {
   upgrade(s);
   let out;
+  const paying = s.orders.find((o) => o.id === p.id && o.status === 'open' && o.payments.length);
+  if (paying && action.startsWith('order.') && !['order.pay', 'order.requestClose', 'order.send'].includes(action))
+    throw new RuleError('Finalize o pagamento parcial antes de alterar a comanda');
   switch (action) {
     case 'product.save': {
       ok(txt(p.name), 'Informe o nome do produto (até 120 caracteres)');
@@ -352,6 +355,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         target = open(s, p.to),
         item = find(source.items, 'id', p.itemId);
       ok(source !== target, 'Selecione outra comanda');
+      ok(!target.payments.length, 'Destino possui pagamento parcial');
       ok(!item.sent, 'Item já enviado à cozinha; transferência requer revisão da produção');
       ok(
         ['Mesa', 'Comanda'].includes(source.channel) && ['Mesa', 'Comanda'].includes(target.channel),
@@ -434,25 +438,67 @@ export function execute(s, action, p = {}, now = Date.now()) {
       break;
     }
     case 'order.pay': {
+      const existing = find(s.orders, 'id', p.id);
+      const request = p.requestId;
+      const signature = JSON.stringify({ payments: p.payments, itemIds: p.itemIds || null, partial: p.partial === true });
+      if (request != null) {
+        ok(typeof request === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(request), 'Identificador inválido');
+        const prior = existing.paymentRequests?.find((x) => x.id === request);
+        if (prior) {
+          ok(prior.signature === signature, 'Reenvio de pagamento divergente');
+          return existing;
+        }
+      }
       const o = open(s, p.id);
+      const paid = o.payments.reduce((n, x) => n + x.amount, 0);
+      const remaining = o.total - paid;
       ok(
         o.items.length && Array.isArray(p.payments) && p.payments.length > 0 && p.payments.length <= 20,
         'Pagamento inválido',
       );
       ok(
-        p.payments.every(
-          (x) => ['cash', 'pix', 'credit', 'debit', 'other'].includes(x.method) && int(x.amount),
-        ) && p.payments.reduce((v, x) => v + x.amount, 0) === o.total,
-        'Pagamento deve corresponder ao total',
+        p.payments.every((x) => ['cash', 'pix', 'credit', 'debit', 'other'].includes(x.method) && int(x.amount)),
+        'Pagamento inválido',
       );
+      const incoming = p.payments.reduce((v, x) => v + x.amount, 0);
+      const partial = incoming < remaining;
+      ok(incoming <= remaining && (!partial || (p.partial === true && incoming > 0 && request)),
+        'Pagamento deve corresponder ao saldo ou ser parcial autorizado');
+      ok(!partial || ['Mesa', 'Comanda'].includes(o.channel), 'Pagamento parcial apenas em mesas e comandas');
+      let itemIds = [];
+      if (p.itemIds != null) {
+        ok(Array.isArray(p.itemIds) && p.itemIds.length && new Set(p.itemIds).size === p.itemIds.length && request,
+          'Seleção de itens inválida');
+        ok(!paid || o.paymentMode === 'items', 'Não misture divisão por valor e por itens');
+        const previous = new Set(o.paidItemIds || []);
+        ok(p.itemIds.every((id) => !previous.has(id) && o.items.some((i) => i.id === id)), 'Item já pago ou inexistente');
+        let accumulated = 0;
+        let expected = 0;
+        for (const i of o.items) {
+          const before = accumulated;
+          accumulated += i.total;
+          if (p.itemIds.includes(i.id))
+            expected += Math.round(accumulated * o.total / o.subtotal) - Math.round(before * o.total / o.subtotal);
+        }
+        ok(o.subtotal > 0 && expected === incoming, 'Valor dos itens selecionados mudou');
+        itemIds = p.itemIds;
+      } else ok(o.paymentMode !== 'items' || !partial, 'Selecione os itens ou liquide todo o saldo');
       const shift = requireShift(s);
+      ok(!o.shiftId || o.shiftId === shift.id, 'Pagamento parcial pertence a outro turno');
       dispatch(s, o, now);
       o.shiftId = shift.id;
-      o.payments = p.payments;
-      o.status = 'paid';
-      o.paidAt = now;
-      allocateService(s, o, now);
-      enqueueReceipt(s, o, now);
+      o.payments = [...o.payments, ...p.payments.map((x) => ({ method: x.method, amount: x.amount }))];
+      if (request) o.paymentRequests = [...(o.paymentRequests || []), { id: request, signature, at: now }];
+      if (itemIds.length) {
+        o.paymentMode = 'items';
+        o.paidItemIds = [...(o.paidItemIds || []), ...itemIds];
+      } else if (partial) o.paymentMode = 'value';
+      if (!partial) {
+        o.status = 'paid';
+        o.paidAt = now;
+        allocateService(s, o, now);
+        enqueueReceipt(s, o, now);
+      }
       out = o;
       break;
     }
@@ -489,6 +535,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const a = active(s, p.from),
         b = active(s, p.to);
       ok(a && b && a !== b, 'União inválida');
+      ok(!a.payments.length && !b.payments.length, 'Comanda com pagamento parcial');
       ok(int(a.subtotal + b.subtotal), 'Valor fora do limite');
       ok(
         !a.waiter || !b.waiter || (a.waiter === b.waiter && a.waiterId === b.waiterId),
