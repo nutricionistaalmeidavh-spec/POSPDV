@@ -385,7 +385,7 @@ function handler(secure = false) {
           }
         }
         const result = store.command(p.action, p.data, (s, a, d) => {
-          const out = executeCommand(s, a, d);
+          const out = executeCommand(s, a, a === 'finance.servicePayout' ? { ...d, actor: user.name } : d);
           s.events.at(-1).actor = user.name;
           if (approvedBy) {
             s.events.at(-1).approvedBy = approvedBy;
