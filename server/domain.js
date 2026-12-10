@@ -37,7 +37,8 @@ const total = (o) => {
   o.subtotal = o.items.reduce((v, i) => v + i.total, 0);
   ok(int(o.subtotal), 'Valor fora do limite');
   ok(o.discount <= o.subtotal, 'Desconto superior ao subtotal');
-  o.total = o.subtotal - o.discount + (o.delivery?.fee || 0);
+  o.serviceFee = o.waiter && o.serviceEnabled ? Math.round(((o.subtotal - o.discount) * o.serviceBps) / 10000) : 0;
+  o.total = o.subtotal - o.discount + (o.delivery?.fee || 0) + o.serviceFee;
   ok(int(o.total), 'Valor fora do limite');
 };
 function dispatch(s, o, now) {
@@ -362,6 +363,31 @@ export function execute(s, action, p = {}, now = Date.now()) {
       out = o;
       break;
     }
+    case 'order.waiter': {
+      const o = open(s, p.id);
+      ok(['Mesa', 'Comanda'].includes(o.channel) || o.card, 'Vincule apenas mesas ou comandas');
+      const d = p.waiterId == null ? null : find(s.devices, 'id', p.waiterId);
+      ok(!d || (d.active && d.role === 'waiter'), 'Garçom indisponível');
+      const previous = o.waiter || null;
+      o.waiter = d?.name || null;
+      o.waiterId = d?.id || null;
+      if (!previous || !d) {
+        o.serviceBps = d ? (s.settings.serviceBps ?? 0) : 0;
+        o.serviceEnabled = o.serviceBps > 0;
+      }
+      total(o);
+      out = o;
+      break;
+    }
+    case 'order.service': {
+      const o = open(s, p.id);
+      ok(o.waiter && typeof p.enabled === 'boolean', 'Vincule um garçom e informe a opção');
+      ok(!p.enabled || o.serviceBps > 0, 'Configure a taxa de serviço');
+      o.serviceEnabled = p.enabled;
+      total(o);
+      out = o;
+      break;
+    }
     case 'order.discount': {
       const o = open(s, p.id);
       ok(int(p.amount, 0, o.subtotal), 'Desconto inválido');
@@ -435,6 +461,21 @@ export function execute(s, action, p = {}, now = Date.now()) {
         b = active(s, p.to);
       ok(a && b && a !== b, 'União inválida');
       ok(int(a.subtotal + b.subtotal), 'Valor fora do limite');
+      ok(
+        !a.waiter || !b.waiter || (a.waiter === b.waiter && a.waiterId === b.waiterId),
+        'Transfira o responsável para o mesmo garçom antes de unir mesas',
+      );
+      if (!b.waiter && a.waiter) {
+        b.waiter = a.waiter;
+        b.waiterId = a.waiterId;
+        b.serviceBps = a.serviceBps;
+        b.serviceEnabled = a.serviceEnabled;
+      } else if (a.waiter && b.waiter) {
+        ok(
+          a.serviceBps === b.serviceBps && a.serviceEnabled === b.serviceEnabled,
+          'Iguale as opções de taxa de serviço antes de unir mesas',
+        );
+      }
       b.items.push(...a.items);
       b.discount += a.discount;
       total(b);
@@ -476,6 +517,12 @@ export function execute(s, action, p = {}, now = Date.now()) {
                 ? deviceOperation(s, action, p, now)
                 : operation(s, action, p, now);
   }
-  s.events.push({ action, at: now, entity: out.id || out.code });
+  s.events.push({
+    action,
+    at: now,
+    entity: out.id || out.code,
+    ...(action === 'order.waiter' ? { waiter: out.waiter, waiterId: out.waiterId } : {}),
+    ...(action === 'order.service' ? { enabled: out.serviceEnabled, serviceFee: out.serviceFee } : {}),
+  });
   return out;
 }
