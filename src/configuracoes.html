@@ -193,6 +193,13 @@
               protegido.
             </p>
             <a class="btn primary" href="/api/backup">Baixar backup</a>
+            <form id="auto-backup-form" class="group">
+              <label><input type="checkbox" name="enabled" checked /> Backup automático diário (aplicativo aberto)</label>
+              <label class="field">Quantidade de cópias a manter<input name="retention" type="number" min="7" max="90" value="14" required /></label>
+              <button class="btn primary">Salvar política</button>
+              <button class="btn" id="backup-now" type="button">Criar cópia de hoje</button>
+            </form>
+            <div id="backup-history"></div>
             <form id="restore-form" style="margin-top: 18px">
               <label class="field"
                 >Arquivo de backup<input name="file" type="file" accept=".json" required /></label
@@ -230,6 +237,30 @@
               <button class="btn primary">Salvar equipamentos</button>
             </form>
             <p><a class="btn" href="equipamentos.html">Testes de impressão e balança</a></p>
+          </section>
+        </div>
+        <div class="layout">
+          <section class="panel">
+            <h2>Identidade do estabelecimento</h2>
+            <form id="business-form">
+              <label class="field">Nome<input name="name" maxlength="80" required /></label>
+              <label class="field">Telefone<input name="phone" maxlength="40" /></label>
+              <label class="field">Endereço<input name="address" maxlength="200" /></label>
+              <label class="field">Tema<select name="theme"><option value="orange">Laranja POSPDV</option><option value="amber">Âmbar</option><option value="terracotta">Terracota</option></select></label>
+              <img id="business-logo" alt="Logo do estabelecimento" width="84" hidden />
+              <label class="field">Logo (PNG, JPG ou WebP)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+              <button class="btn" id="remove-logo" type="button">Remover logo</button>
+              <button class="btn primary">Salvar identidade</button>
+            </form>
+          </section>
+          <section class="panel">
+            <h2>Custos variáveis e BI</h2>
+            <form id="analytics-form">
+              <label><input type="checkbox" name="enabled" /> Considerar percentual adicional estimado</label>
+              <label class="field">Custos variáveis adicionais (%)<input name="percent" type="number" min="0" max="100" step="0.01" value="0" /></label>
+              <p class="muted">Inclua taxas, embalagem e comissões que não estejam no CMV. A engenharia do cardápio aplica este percentual à receita após descontos; é estimativa, não lucro contábil.</p>
+              <button class="btn primary">Salvar critérios</button>
+            </form>
           </section>
         </div>
         <dialog id="setup-dialog">

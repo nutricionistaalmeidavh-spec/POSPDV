@@ -285,3 +285,30 @@ function cards() {
 sidebar();
 contextualHelp();
 cards();
+
+function applyBusiness(business) {
+  if (!business) return;
+  document.documentElement.dataset.businessTheme = ['orange', 'amber', 'terracotta'].includes(business.theme) ? business.theme : 'orange';
+  const shop = document.getElementById('loja');
+  if (shop && business.name) shop.textContent = business.name;
+  const brand = document.querySelector('.brand, .logo');
+  if (!brand) return;
+  brand.title = business.name || 'POSPDV';
+  let img = brand.querySelector('.business-brand-logo');
+  const symbol = brand.querySelector('svg');
+  if (business.logo && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(business.logo)) {
+    if (!img) {
+      img = document.createElement('img');
+      img.className = 'business-brand-logo';
+      brand.prepend(img);
+    }
+    img.src = business.logo;
+    img.alt = business.name || 'Logo';
+    if (symbol) symbol.style.display = 'none';
+  } else {
+    img?.remove();
+    if (symbol) symbol.style.display = '';
+  }
+}
+document.addEventListener('pospdv-business', (e) => applyBusiness(e.detail));
+if (document.querySelector('.shell, .app')) fetch('/api/auth/status').then((r) => r.json()).then((s) => applyBusiness(s.business)).catch(() => {});

@@ -350,3 +350,45 @@
 #setup-content .group p {
   margin-top: 0;
 }
+
+.lan-qr {
+  display: block;
+  width: 180px;
+  height: 180px;
+  image-rendering: pixelated;
+  max-width: 100%;
+  margin: 10px auto;
+}
+.business-brand-logo {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+#backup-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+:root[data-business-theme='amber'] {
+  --or: #b76a03;
+  --orange: #b76a03;
+}
+:root[data-business-theme='terracotta'] {
+  --or: #b64b30;
+  --orange: #b64b30;
+}
+:root[data-business-theme='amber'] .page-head,
+:root[data-business-theme='amber'] .btn.primary,
+:root[data-business-theme='amber'] .side a.on,
+:root[data-business-theme='amber'] .pdv-sidebar a.on {
+  background: #b76a03;
+}
+:root[data-business-theme='terracotta'] .page-head,
+:root[data-business-theme='terracotta'] .btn.primary,
+:root[data-business-theme='terracotta'] .side a.on,
+:root[data-business-theme='terracotta'] .pdv-sidebar a.on {
+  background: #b64b30;
+}

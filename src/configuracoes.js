@@ -1,3 +1,4 @@
+import qrcode from './vendor/qrcode-generator.min.js';
 import { $, load, act, feedback, button, locked, escape } from './ui.js';
 async function json(path, data) {
   const r = await fetch(
@@ -305,7 +306,7 @@ async function renderSetup() {
               text.focus();
             }
           });
-          line.append(text, copy);
+          line.append(text, qrImage(url), copy);
           content.append(line);
         }
       const cert = document.createElement('a');
@@ -360,3 +361,93 @@ $('setup-next').onclick = locked(async () => {
     await renderSetup();
   }
 });
+
+function qrImage(url) {
+  const qr = qrcode(0, 'M');
+  qr.addData(url);
+  qr.make();
+  const img = document.createElement('img');
+  img.className = 'lan-qr';
+  img.alt = 'QR Code para abrir ' + url;
+  img.src = qr.createDataURL(5, 20);
+  return img;
+}
+let logo = '';
+function showLogo() {
+  $('business-logo').hidden = !logo;
+  if (logo) $('business-logo').src = logo;
+  else $('business-logo').removeAttribute('src');
+}
+async function backupHistory() {
+  const status = await json('/api/backup/automatic');
+  const root = $('backup-history');
+  root.replaceChildren();
+  if (status.lastError) {
+    const error = document.createElement('p');
+    error.setAttribute('role', 'alert');
+    error.textContent = status.lastError;
+    root.append(error);
+  }
+  for (const name of status.files) {
+    const a = document.createElement('a');
+    a.href = '/api/backup/automatic/file?name=' + encodeURIComponent(name);
+    a.className = 'btn';
+    a.textContent = name.slice(5, 15);
+    root.append(a);
+  }
+  if (!status.files.length) root.append('Nenhuma cópia automática registrada.');
+}
+async function extraSettings() {
+  const s = await load(), settings = s.settings || {}, business = settings.business || {};
+  const f = $('business-form').elements;
+  f.name.value = business.name || 'Matriz';
+  f.phone.value = business.phone || '';
+  f.address.value = business.address || '';
+  f.theme.value = business.theme || 'orange';
+  logo = business.logo || '';
+  showLogo();
+  $('auto-backup-form').elements.enabled.checked = settings.autoBackup !== false;
+  $('auto-backup-form').elements.retention.value = settings.backupRetention || 14;
+  $('analytics-form').elements.enabled.checked = settings.variableBps != null;
+  $('analytics-form').elements.percent.value = (settings.variableBps || 0) / 100;
+  await backupHistory();
+}
+$('business-form').elements.logo.onchange = locked(async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5000000) throw Error('Selecione uma imagem de até 5 MB');
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 180 / Math.max(bitmap.width, bitmap.height));
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  logo = canvas.toDataURL('image/webp', 0.72);
+  if (logo.length > 45000) { logo = ''; throw Error('Imagem muito complexa; tente outra.'); }
+  showLogo();
+});
+$('remove-logo').onclick = () => { logo = ''; $('business-form').elements.logo.value = ''; showLogo(); };
+$('business-form').onsubmit = locked(async (e) => {
+  const f = e.target.elements;
+  const business = await act('settings.business', { name: f.name.value, phone: f.phone.value, address: f.address.value, logo, theme: f.theme.value });
+  document.dispatchEvent(new CustomEvent('pospdv-business', { detail: business }));
+  feedback('Identidade salva.');
+});
+$('analytics-form').onsubmit = locked(async (e) => {
+  const f = e.target.elements;
+  await act('settings.analytics', { variableBps: f.enabled.checked ? Math.round(Number(f.percent.value) * 100) : null });
+  feedback('Critérios de BI salvos.');
+});
+$('auto-backup-form').onsubmit = locked(async (e) => {
+  const f = e.target.elements;
+  await act('settings.backup', { autoBackup: f.enabled.checked, backupRetention: Number(f.retention.value) });
+  await backupHistory();
+  feedback('Política de backup salva.');
+});
+$('backup-now').onclick = locked(async () => {
+  await json('/api/backup/automatic', {});
+  await backupHistory();
+  feedback('Histórico atualizado. Se o backup automático estiver desligado, use Baixar backup.');
+});
+extraSettings().catch((e) => feedback(e.message, true));

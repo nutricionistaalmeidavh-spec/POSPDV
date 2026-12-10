@@ -44,6 +44,23 @@ export function deviceCommand(s, a, p, device, now = Date.now()) {
   return v;
 }
 export function deviceOperation(s, a, p, now) {
+  if (a === 'settings.business') {
+    check(typeof p.name === 'string' && p.name.trim().length > 0 && p.name.length <= 80 && typeof p.phone === 'string' && p.phone.length <= 40 && typeof p.address === 'string' && p.address.length <= 200, 'Dados do estabelecimento inválidos');
+    check(typeof p.logo === 'string' && (p.logo === '' || (p.logo.length <= 45000 && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.logo))), 'Logo inválido ou acima do limite');
+    check(['orange', 'amber', 'terracotta'].includes(p.theme), 'Tema inválido');
+    s.settings = { ...s.settings, business: { name: p.name.trim(), phone: p.phone.trim(), address: p.address.trim(), logo: p.logo, theme: p.theme } };
+    return s.settings.business;
+  }
+  if (a === 'settings.analytics') {
+    check(p.variableBps === null || (Number.isInteger(p.variableBps) && p.variableBps >= 0 && p.variableBps <= 10000), 'Percentual inválido');
+    s.settings = { ...s.settings, variableBps: p.variableBps };
+    return { variableBps: p.variableBps };
+  }
+  if (a === 'settings.backup') {
+    check(typeof p.autoBackup === 'boolean' && Number.isInteger(p.backupRetention) && p.backupRetention >= 7 && p.backupRetention <= 90, 'Política de backup inválida');
+    s.settings = { ...s.settings, autoBackup: p.autoBackup, backupRetention: p.backupRetention };
+    return { autoBackup: p.autoBackup, backupRetention: p.backupRetention };
+  }
   if (a === 'settings.save') {
     check(
       typeof p.printerIp === 'string' &&

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
-import { mkdirSync, createReadStream, statSync } from 'node:fs';
+import { mkdirSync, createReadStream, statSync, readFileSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './store.js';
@@ -15,7 +15,8 @@ import { scaleExport } from './peripherals/exports.js';
 import { createRealtime } from './realtime.js';
 import { authenticateDevice, deviceState, deviceCommand, publicDevices } from './devices.js';
 import { report, shiftSummary } from './finance.js';
-import { pdf, spreadsheet } from './reports.js';
+import { pdf, spreadsheet, selectedSections } from './reports.js';
+import { automaticBackup } from './automatic-backup.js';
 import { lanConfig, publicLan, saveLan, privateAddress } from './lan.js';
 import {
   createSessions,
@@ -29,6 +30,7 @@ const root = fileURLToPath(new URL('../src/', import.meta.url)),
   dir = process.env.POSPDV_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url));
 mkdirSync(dir, { recursive: true });
 const store = createStore(resolve(dir, 'pos.sqlite'));
+const autoBackup = automaticBackup(dir, store);
 // Login local só pode ser desligado em execução de teste (NODE_ENV=test). Fora disso é ignorado.
 const authOffRequested = process.env.POSPDV_LOCAL_AUTH === '0';
 const testMode = process.env.NODE_ENV === 'test';
@@ -198,6 +200,7 @@ function handler(secure = false) {
             required: localAuth,
             setup: localAuth && !store.read().users.length,
             user: u ? { name: u.name, role: u.role } : null,
+            business: u ? store.read().settings?.business || {} : {},
           });
         }
         if (!localAuth) return json(res, 403, { error: 'Autenticação local desativada nesta execução' });
@@ -321,23 +324,35 @@ function handler(secure = false) {
           return out;
         });
         changed();
+        if (p.action === 'settings.backup') autoBackup.tick();
         return json(res, 200, { result });
       }
       if (path === '/api/report' && req.method === 'GET') return json(res, 200, reportFor(store.read(), url));
       if (path === '/api/report.pdf' && req.method === 'GET')
         return download(
           res,
-          await pdf(reportFor(store.read(), url)),
+          await pdf(reportFor(store.read(), url), selectedSections(url.searchParams.get('sections'))),
           'application/pdf',
           'POSPDV-relatorio.pdf',
         );
       if (path === '/api/report.xlsx' && req.method === 'GET')
         return download(
           res,
-          await spreadsheet(reportFor(store.read(), url)),
+          await spreadsheet(reportFor(store.read(), url), selectedSections(url.searchParams.get('sections'))),
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'POSPDV-relatorio.xlsx',
         );
+      if (path === '/api/backup/automatic' && req.method === 'GET') return json(res, 200, autoBackup.status());
+      if (path === '/api/backup/automatic' && req.method === 'POST') {
+        autoBackup.run();
+        return json(res, 200, autoBackup.status());
+      }
+      if (path === '/api/backup/automatic/file' && req.method === 'GET') {
+        const name = url.searchParams.get('name') || '';
+        const file = autoBackup.path(name);
+        if (!file) return json(res, 404, { error: 'Backup não encontrado' });
+        return download(res, readFileSync(file, 'utf8'), 'application/json', name);
+      }
       if (path === '/api/backup' && req.method === 'GET')
         return download(res, JSON.stringify(store.exportBackup()), 'application/json', 'POSPDV-backup.json');
       if (path === '/api/restore' && req.method === 'POST') {
@@ -545,12 +560,16 @@ if (cfg.enabled && cfg.cert && cfg.key) {
   remote.on('error', (e) => console.error('LAN TLS:', e.message));
   remote.listen(cfg.port, '0.0.0.0');
 }
+autoBackup.tick();
+const backupTimer = setInterval(() => autoBackup.tick(), 60 * 60 * 1000);
+backupTimer.unref();
 worker = queueWorker(store, notify);
 worker.kick().catch((e) => console.error('Fila:', e.message));
 server.listen(Number(process.env.PORT || 3210), '127.0.0.1', () =>
   console.log('POSPDV: http://127.0.0.1:' + server.address().port),
 );
 function shutdown() {
+  clearInterval(backupTimer);
   worker?.stop();
   scaleManager.disconnect().catch(() => {});
   hubs.forEach((h) => h.close());

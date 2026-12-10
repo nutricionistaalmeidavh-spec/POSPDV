@@ -195,9 +195,15 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     channels[o.channel] = (channels[o.channel] || 0) + o.total;
     hours[Number(hourFormat.format(new Date(o.paidAt)))] += o.total;
     for (const p of o.payments) payments[p.method] += p.amount;
+    let allocated = 0;
     for (const i of o.items) {
+      const cumulative = allocated + i.total;
+      const discount = o.subtotal ? Math.round(o.discount * cumulative / o.subtotal) - Math.round(o.discount * allocated / o.subtotal) : 0;
+      allocated = cumulative;
       let x = map.get(i.code) || { code: i.code, name: i.name, qty: 0, revenue: 0, cost: 0, missingCost: 0 };
       x.qty += i.qty;
+      x.netRevenue = (x.netRevenue || 0) + i.total - discount;
+      x.saleUnit = i.saleUnit || s.products?.find((p) => p.code === i.code)?.saleUnit || 'un';
       x.revenue += i.total;
       x.cost += i.cost || 0;
       if (i.costKnown !== true) x.missingCost++;
@@ -259,6 +265,8 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     cashOut,
     orders: paid.length,
     ticket: paid.length ? Math.round(revenue / paid.length) : 0,
+    variableBps: s.settings?.variableBps ?? null,
+    business: s.settings?.business || {},
     products: [...map.values()].sort((a, b) => b.revenue - a.revenue),
     channels,
     hours,
