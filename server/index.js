@@ -258,7 +258,9 @@ function handler(secure = false) {
           return json(res, 200, {
             required: localAuth,
             setup: localAuth && !store.read().users.length,
-            user: u ? { name: u.name, role: u.role } : null,
+            user: u
+              ? { id: u.id, name: u.name, role: u.role, catalogAllowed: u.catalogAllowed === true }
+              : null,
             business: u ? store.read().settings?.business || {} : {},
           });
         }
