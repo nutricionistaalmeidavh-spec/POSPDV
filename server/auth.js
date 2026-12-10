@@ -117,7 +117,9 @@ export function cashierState(s) {
     shifts: sh ? [sh] : [],
     cashMoves: sh ? s.cashMoves.filter((m) => m.shiftId === sh.id) : [],
     accounts: [],
-    devices: s.devices.filter((d) => d.active && d.role === 'waiter').map(({ id, name, role }) => ({ id, name, role, active: true })),
+    devices: s.devices
+      .filter((d) => d.active && d.role === 'waiter')
+      .map(({ id, name, role }) => ({ id, name, role, active: true })),
     users: [],
     settings: { business: s.settings?.business || {} },
   };
