@@ -19,7 +19,8 @@ import { createRealtime } from './realtime.js';
 import { authenticateDevice, deviceState, deviceCommand, publicDevices } from './devices.js';
 import { report } from './finance.js';
 import { adminView, shiftSummaries } from './views.js';
-import { pdf, spreadsheet, selectedSections } from './reports.js';
+import { pdf, spreadsheet, selectedSections, serviceReceipt } from './reports.js';
+import { servicePayouts } from './service.js';
 import { lanConfig, publicLan, saveLan, privateAddress } from './lan.js';
 import {
   createSessions,
@@ -431,6 +432,13 @@ function handler(secure = false) {
           })),
           next: r.next,
         });
+      }
+      if (path === '/api/service/receipt.pdf' && req.method === 'GET') {
+        if (!local || user?.role !== 'admin') return json(res, 403, { error: 'Acesso exclusivo do administrador' });
+        const s = store.read();
+        const p = servicePayouts(s.accounts).find((x) => x.id === url.searchParams.get('id'));
+        if (!p) return json(res, 404, { error: 'Repasse não encontrado' });
+        return download(res, await serviceReceipt(p, s.settings.business), 'application/pdf', 'repasse-' + p.id + '.pdf');
       }
       if (path === '/api/report' && req.method === 'GET') return json(res, 200, reportFor(store.read(), url));
       if (path === '/api/report.pdf' && req.method === 'GET')
