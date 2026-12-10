@@ -15,6 +15,7 @@ const qfmt = (n) =>
   n.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 3, maximumFractionDigits: 3 });
 const favoriteKey = () => 'pospdv-favorites:' + (data?.actor?.id || data?.actor?.name || 'local');
 function renderQuickActions() {
+  if (!data) return;
   const root = $('favorite-products');
   root.replaceChildren();
   for (const code of readFavorites(localStorage, favoriteKey())) {

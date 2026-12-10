@@ -156,6 +156,8 @@ export function validateBackup(b) {
     );
   }
   const next = structuredClone(s);
+  next.undoItems = [];
+  for (const o of next.orders || []) delete o.lastRemovedId;
   for (const j of next.printJobs || [])
     if (['pending', 'sending'].includes(j.status)) {
       j.status = 'uncertain';

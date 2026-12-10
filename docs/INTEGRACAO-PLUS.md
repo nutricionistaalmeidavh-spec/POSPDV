@@ -1,7 +1,9 @@
 # Integração seletiva PDV Plus
 
-Primeira entrega: Pix estático local (caixa e comandas), configuração administrativa e contas mensais recorrentes com proteção de reenvio. Sem cobrança automática ou dependências pagas. O QR Code não prova recebimento; o operador verifica no banco. O financeiro cria contas futuras, sem liquidação.
+Esta branch inclui Pix estático local, recorrências de contas, Kanban financeiro, previsão de saldos a receber/pagar, filtro favorito local, até oito produtos favoritos por operador, cadastro rápido com permissões e desfazer a última remoção antes de envio à cozinha.
 
-Restante do escopo solicitado: favoritos, desfazer remoção, cadastro rápido, fiado, rateio por produto, taxas/juros, promoções automáticas, Kanban, previsão, filtros e gestão de compras/fornecedores. Essas funcionalidades não fazem parte desta primeira entrega.
+O QR Code não prova recebimento; operador verifica no banco. A previsão considera contas pendentes e não representa saldo bancário. Sem cobrança automática nem dependência paga.
 
-Validar formatação, testes Node, Chromium e compatibilidade com PR de taxa de serviço antes do merge.
+Compras e fornecedores: PR separado. Pendentes nesta integração: fiado, rateio por produto, promoções automáticas, taxas e juros.
+
+Validar formatação, testes Node, Chromium e compatibilidade com PR de taxa de serviço e de tour antes do merge.

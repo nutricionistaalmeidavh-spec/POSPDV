@@ -381,19 +381,21 @@ export function execute(s, action, p = {}, now = Date.now()) {
         o.customerId = customer.id;
       } else {
         ok(typeof p.customer === 'string' && p.customer.length <= 120, 'Cliente inválido');
-        o.customer = p.customer.trim();
-        o.customerId = null;
+        const name = p.customer.trim();
+        let customerId = null;
         if (p.phone != null && p.phone !== '') {
-          ok(!o.delivery && txt(o.customer), 'Informe o nome do cliente');
+          ok(!o.delivery && txt(name), 'Informe o nome do cliente');
           ok(typeof p.phone === 'string' && /^[+0-9 ().-]{8,40}$/.test(p.phone), 'Telefone inválido');
           const phone = p.phone.replace(/\D/g, '');
           ok(phone.length >= 8 && phone.length <= 15, 'Telefone inválido');
           const previous = s.customers.find((v) => v.phone?.replace(/\D/g, '') === phone);
-          ok(!previous || previous.name === o.customer, 'Telefone já cadastrado; selecione o cliente existente');
-          const customer = previous || { id: id(), name: o.customer, phone, address: '' };
+          ok(!previous || previous.name === name, 'Telefone já cadastrado; selecione o cliente existente');
+          const customer = previous || { id: id(), name, phone, address: '' };
           if (!previous) s.customers.push(customer);
-          o.customerId = customer.id;
+          customerId = customer.id;
         }
+        o.customer = name;
+        o.customerId = customerId;
       }
       out = o;
       break;

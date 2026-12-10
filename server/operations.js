@@ -261,7 +261,8 @@ export function operation(s, a, p, now) {
         updatedAt: now,
       };
       o.total = o.subtotal - o.discount + fee;
-      const customer = s.customers.find((c) => p.phone && c.phone === p.phone);
+      o.customerId = null;
+      const customer = s.customers.find((c) => p.phone && c.phone?.replace(/\D/g, '') === p.phone.replace(/\D/g, ''));
       if (p.phone) {
         const v = {
           id: customer?.id || randomUUID(),
