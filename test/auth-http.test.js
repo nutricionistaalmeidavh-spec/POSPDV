@@ -72,6 +72,27 @@ test('first access, local login, cashier permissions and session revocation', as
   const cashier = login.headers.get('set-cookie').split(';')[0];
   assert.equal((await get('/api/report?from=2026-01-01&to=2026-12-31', cashier)).status, 403);
   assert.equal((await post('/api/command', { action: 'user.create', data: {} }, cashier)).status, 403);
+  const save = (cookie, data) => post('/api/command', { action: 'product.save', data }, cookie);
+  const photo = 'data:image/jpeg;base64,' + 'A'.repeat(120000);
+  const created = await save(admin, { name: 'Café', price: 500, image: photo, stockQty: 5 });
+  assert.equal(created.status, 200);
+  const product = (await created.json()).result;
+  assert.ok(product.code);
+  assert.equal(product.active, true);
+  assert.equal(product.stockQty, 5);
+  assert.equal(product.image, photo);
+  assert.equal((await save(cashier, { name: 'Negado', price: 100 })).status, 403);
+  const permission = await post(
+    '/api/command',
+    { action: 'user.catalogPermission', data: { id: user.id, allowed: true } },
+    admin,
+  );
+  assert.equal(permission.status, 200);
+  assert.equal((await save(cashier, { name: 'Suco', price: 700 })).status, 200);
+  assert.equal(
+    (await post('/api/command', { action: 'user.catalogPermission', data: { id: user.id, allowed: true } }, cashier)).status,
+    403,
+  );
   const state = await (await get('/api/state', cashier)).json();
   assert.equal(state.actor.role, 'cashier');
   assert.equal(state.events, undefined);
