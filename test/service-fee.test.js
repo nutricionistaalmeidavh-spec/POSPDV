@@ -64,7 +64,10 @@ test('rateio coletivo conserva centavos e repasse parcial não vira despesa oper
   cmd(s, 'order.pay', { id: o.id, payments: [{ method: 'cash', amount: 1101 }] });
   const accounts = s.accounts.filter((x) => x.category === 'service');
   assert.equal(accounts.length, 2);
-  assert.equal(accounts.reduce((n, x) => n + x.amount, 0), 101);
+  assert.equal(
+    accounts.reduce((n, x) => n + x.amount, 0),
+    101,
+  );
   const recipient = accounts.find((x) => x.service.recipientId === b.id);
   const payout = cmd(s, 'finance.servicePayout', {
     recipientId: b.id,

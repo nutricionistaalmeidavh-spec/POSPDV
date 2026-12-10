@@ -97,7 +97,9 @@
         </div>
         <section class="panel" id="service-panel" hidden>
           <h2>Gorjetas e repasses</h2>
-          <p class="muted">Valores recebidos, repassados e a repassar. Repasses em dinheiro movimentam o caixa.</p>
+          <p class="muted">
+            Valores recebidos, repassados e a repassar. Repasses em dinheiro movimentam o caixa.
+          </p>
           <div id="service-metrics" class="metrics"></div>
           <div id="service-balances"></div>
           <h3>Histórico de repasses</h3>
@@ -114,9 +116,12 @@
               >Meio<select name="method">
                 <option value="pix">Pix</option>
                 <option value="cash">Dinheiro</option>
-                <option value="other">Outro</option></select
-              ></label>
-            <label class="field">Referência / observação<input name="reason" maxlength="500" required /></label>
+                <option value="other">Outro</option>
+              </select></label
+            >
+            <label class="field"
+              >Referência / observação<input name="reason" maxlength="500" required
+            /></label>
             <div class="actions">
               <button class="btn primary">Confirmar repasse</button>
               <button type="button" class="btn" data-close="service-dialog">Cancelar</button>

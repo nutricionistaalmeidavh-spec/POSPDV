@@ -114,7 +114,9 @@ export function payoutService(s, p, now, shift, expected) {
     const previous = servicePayouts(s.accounts).find((x) => x.id === p.requestId);
     if (previous) {
       check(
-        previous.recipientId === p.recipientId && previous.amount === p.amount && previous.method === p.method,
+        previous.recipientId === p.recipientId &&
+          previous.amount === p.amount &&
+          previous.method === p.method,
         'Repasse já registrado com outros dados',
       );
       return previous;
@@ -125,7 +127,8 @@ export function payoutService(s, p, now, shift, expected) {
     .filter((a) => balance(a) > 0)
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
   check(sum(accounts, balance) >= p.amount, 'Repasse acima do saldo disponível');
-  if (p.method === 'cash') check(shift && expected >= p.amount, 'Caixa fechado ou saldo em dinheiro insuficiente');
+  if (p.method === 'cash')
+    check(shift && expected >= p.amount, 'Caixa fechado ou saldo em dinheiro insuficiente');
   const id = p.requestId || randomUUID();
   let remaining = p.amount;
   for (const a of accounts) {

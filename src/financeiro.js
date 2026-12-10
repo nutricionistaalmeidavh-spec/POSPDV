@@ -181,7 +181,10 @@ function renderService() {
     div.className = 'detail-line';
     const label = document.createElement('span');
     label.textContent = dt(p.at) + ' · ' + p.recipient + ' · ' + money(p.amount) + ' · ' + methods[p.method];
-    div.append(label, button('Comprovante', () => downloadReceipt(p)));
+    div.append(
+      label,
+      button('Comprovante', () => downloadReceipt(p)),
+    );
     $('service-payouts').append(div);
   }
   if (!payouts.size) $('service-payouts').textContent = 'Nenhum repasse registrado.';

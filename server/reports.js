@@ -295,7 +295,10 @@ export function serviceReceipt(p, business = {}) {
     doc.on('error', reject);
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.fillColor('#B7470A').fontSize(22).text('POSPDV | Comprovante de repasse');
-    doc.fillColor('#333').fontSize(11).text(business.name || 'Estabelecimento');
+    doc
+      .fillColor('#333')
+      .fontSize(11)
+      .text(business.name || 'Estabelecimento');
     doc.text('Taxa de serviço • comprovante não fiscal').moveDown();
     doc.text('Identificador: ' + p.id);
     doc.text('Recebedor: ' + p.recipient);
@@ -303,7 +306,10 @@ export function serviceReceipt(p, business = {}) {
     doc.text('Meio: ' + ({ pix: 'Pix', cash: 'Dinheiro', other: 'Outro' }[p.method] || p.method));
     doc.text('Responsável: ' + (p.actor || '—'));
     doc.text('Referência: ' + p.reason);
-    doc.moveDown().fontSize(18).text('Valor: ' + brl(p.amount));
+    doc
+      .moveDown()
+      .fontSize(18)
+      .text('Valor: ' + brl(p.amount));
     doc.moveDown().fontSize(11).text('Comandas liquidadas (total ou parcial):');
     for (const o of p.orders) doc.text('#' + o.number + ' — ' + brl(o.amount));
     doc.moveDown(2).text('Assinatura do recebedor: __________________________');
