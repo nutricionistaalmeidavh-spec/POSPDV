@@ -335,3 +335,18 @@
 #product-sort {
   margin-bottom: 10px;
 }
+
+.setup-overview {
+  border-left: 4px solid #f26b1d;
+  margin-bottom: 16px;
+}
+.setup-overview h2 {
+  margin: 0 0 8px;
+}
+#setup-content {
+  overflow-wrap: anywhere;
+  margin-bottom: 16px;
+}
+#setup-content .group p {
+  margin-top: 0;
+}

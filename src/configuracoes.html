@@ -46,6 +46,7 @@
           </div>
         </header>
         <p id="feedback" role="status" hidden></p>
+        <section class="panel setup-overview"><h2>Configuração guiada</h2><p id="setup-status" role="status">Verificando configuração…</p><div class="actions"><button type="button" class="btn primary" id="setup-network">Conectar garçom ou cozinha</button><button type="button" class="btn" id="setup-hardware">Configurar equipamentos</button></div></section>
         <section class="panel" style="margin-bottom: 14px">
           <h2>Usuários locais</h2>
           <form id="user-form">
@@ -120,7 +121,7 @@
             </p>
           </section>
           <section class="panel">
-            <h2>Rede local HTTPS/WSS</h2>
+            <h2>Rede local HTTPS/WSS</h2><p class="muted">Conecte tablets e terminais à mesma rede Wi-Fi do caixa.</p>
             <form id="lan-form">
               <label class="field"
                 >Rede<select name="enabled">
@@ -222,6 +223,7 @@
             <p><a class="btn" href="equipamentos.html">Testes de impressão e balança</a></p>
           </section>
         </div>
+        <dialog id="setup-dialog"><h2 id="setup-title">Assistente de configuração</h2><div id="setup-content"></div><div class="actions"><button type="button" class="btn" id="setup-back">Voltar</button><button type="button" class="btn primary" id="setup-next">Avançar</button><button type="button" class="btn" id="setup-close">Fechar</button></div></dialog>
         <dialog id="password-dialog">
           <form id="password-form">
             <h2>Alterar senha</h2>

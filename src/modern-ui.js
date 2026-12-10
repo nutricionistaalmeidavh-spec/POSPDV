@@ -177,11 +177,12 @@ function help(text) {
   return wrapper;
 }
 function contextualHelp() {
-  const candidates = document.querySelectorAll('.page-head p, .head p, p.muted, #login > p');
+  const candidates = document.querySelectorAll('.page-head p, .head p, p.muted, #login > p, p.hint, .panel > p:not([id])');
   for (const p of candidates) {
     if (p.id || p.hidden || p.querySelector('a,button,input,select') || p.closest('#cert-alert,#restore-form,dialog,[role="alert"]')) continue;
     const text = p.textContent.trim().replace(/\s+/g, ' ');
     if (!text || /atenção|vencid|nunca|não abra|substitu|restaura|irreversível|obrigatóri/i.test(text)) continue;
+    if (p.matches('.empty, .danger-text, .error') || p.closest('.setup-overview')) continue;
     const container = p.closest('.page-head,.head,.panel');
     const heading = container?.querySelector('h1,h2,h3');
     if (!heading) continue;
@@ -199,7 +200,7 @@ function contextualHelp() {
 function cards() {
   const current = location.pathname.split('/').pop();
   if (!['configuracoes.html', 'relatorios.html'].includes(current)) return;
-  for (const [i, panel] of [...document.querySelectorAll('.main section.panel')].entries()) {
+  for (const [i, panel] of [...document.querySelectorAll('.main section.panel:not(.setup-overview)')].entries()) {
     const heading = panel.querySelector(':scope > h2');
     if (!heading) continue;
     const title = heading.textContent.trim();

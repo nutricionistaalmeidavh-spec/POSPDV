@@ -94,6 +94,7 @@ async function lan() {
           c.certificate.daysLeft +
           ' dias)'
       : 'Sem certificado');
+  $('setup-status').textContent = c.running ? 'Rede local em execução. Cadastre os dispositivos que deseja conectar.' : c.enabled ? 'Rede configurada. Reinicie o POSPDV para ativar.' : 'Rede desativada. Use o assistente para conectar dispositivos.';
   const cert = c.certificate,
     alertBox = $('cert-alert');
   alertBox.hidden = !(cert && (cert.expired || cert.expiringSoon));
@@ -192,7 +193,7 @@ function renderUsers(users) {
     row.className = 'detail-line';
     const label = document.createElement('span');
     label.textContent =
-      u.name + ' · ' + u.username + ' · ' + u.role + ' · ' + (u.active ? 'Ativo' : 'Revogado');
+      u.name + ' · ' + u.username + ' · ' + (u.role === 'admin' ? 'Administrador' : 'Caixa') + ' · ' + (u.active ? 'Ativo' : 'Revogado');
     const a = document.createElement('div');
     a.className = 'actions';
     a.append(
@@ -229,4 +230,87 @@ $('password-form').onsubmit = locked(async (e) => {
   $('password-dialog').close();
   await devices();
   feedback('Senha alterada.');
+});
+
+let setupStep = 0, setupMode = 'network';
+const setup = $('setup-dialog');
+function openSection(id) {
+  const form = $(id);
+  const panel = form.closest('.collapsible-panel');
+  if (panel?.querySelector('.collapse-body')?.hidden) panel.querySelector('.collapse-toggle').click();
+  form.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  form.querySelector('input:not([type="hidden"]),select,button')?.focus();
+}
+async function renderSetup() {
+  $('setup-back').disabled = setupStep === 0;
+  $('setup-next').textContent = setupStep === 2 ? 'Concluir' : 'Avançar';
+  $('setup-title').textContent = (setupMode === 'network' ? 'Conectar dispositivo' : 'Configurar equipamento') + ' · ' + (setupStep + 1) + '/3';
+  const content = $('setup-content');
+  content.replaceChildren();
+  const p = document.createElement('p');
+  content.append(p);
+  if (setupMode === 'network') {
+    const c = await json('/api/lan');
+    if (setupStep === 0) {
+      p.textContent = c.running ? 'Rede local ativa. Confirme que o aparelho está no mesmo Wi-Fi.' : 'Ative a rede e gere o certificado se ainda não houver um. Reinicie o aplicativo após salvar.';
+      content.append(button('Abrir configuração de rede', () => { setup.close(); openSection('lan-form'); }));
+    } else if (setupStep === 1) {
+      p.textContent = 'Crie uma credencial individual para o garçom ou cozinha. Copie a credencial e guarde em local seguro; ela não é exibida novamente.';
+      content.append(button('Cadastrar terminal', () => { setup.close(); openSection('device-form'); }));
+    } else {
+      p.textContent = c.running ? 'Servidor HTTPS em execução. Instale o certificado público no aparelho e abra um dos endereços abaixo. A conexão no aparelho deve ser confirmada nele.' : 'O servidor HTTPS ainda não está em execução. Ative a rede, reinicie o POSPDV e volte ao assistente.';
+      for (const ip of c.addresses) for (const role of ['garcom.html', 'cozinha-remota.html']) {
+        const url = 'https://' + ip + ':' + c.port + '/' + role;
+        const line = document.createElement('div');
+        line.className = 'group';
+        const text = document.createElement('p');
+        text.textContent = url;
+        const copy = button('Copiar endereço', async () => {
+          try { await navigator.clipboard.writeText(url); copy.textContent = 'Copiado'; }
+          catch { text.tabIndex = 0; text.focus(); }
+        });
+        line.append(text, copy);
+        content.append(line);
+      }
+      const cert = document.createElement('a');
+      cert.href = '/api/lan/certificate';
+      cert.className = 'btn';
+      cert.textContent = 'Baixar certificado público';
+      if (c.hasCertificate) content.append(cert);
+    }
+  } else {
+    if (setupStep === 0) {
+      p.textContent = 'Conecte a impressora à rede local ou a balança à porta serial. Consulte o IP e a porta no equipamento.';
+    } else if (setupStep === 1) {
+      p.textContent = 'Informe os dados da impressora e da balança. O teste de impressão e leitura pode ser feito na tela de equipamentos.';
+      content.append(button('Abrir configuração', () => { setup.close(); openSection('hardware-form'); }));
+    } else {
+      p.textContent = 'Valide a impressão e o peso na tela de equipamentos, com o dispositivo físico conectado.';
+      const link = document.createElement('a');
+      link.className = 'btn primary';
+      link.href = 'equipamentos.html';
+      link.textContent = 'Abrir testes de equipamentos';
+      content.append(link);
+    }
+  }
+}
+function startSetup(mode) {
+  setupMode = mode;
+  setupStep = 0;
+  setup.showModal();
+  renderSetup().catch((e) => { $('setup-content').textContent = e.message; });
+}
+$('setup-network').onclick = () => startSetup('network');
+$('setup-hardware').onclick = () => startSetup('hardware');
+$('setup-close').onclick = () => setup.close();
+$('setup-back').onclick = locked(async () => {
+  setupStep = Math.max(0, setupStep - 1);
+  await renderSetup();
+});
+$('setup-next').onclick = locked(async () => {
+  if (setupStep === 2) setup.close();
+  else {
+    setupStep++;
+    await renderSetup();
+  }
 });
