@@ -61,9 +61,13 @@ export function waiterCommand(s, action, p, actor, now = Date.now(), waiterId = 
     out.waiterId = waiterId;
     out.serviceBps = s.settings.serviceBps ?? 0;
     out.serviceEnabled = out.serviceBps > 0;
+    out.serviceMode = s.settings.serviceMode || 'individual';
     out.serviceFee = 0;
   }
   s.events.at(-1).actor = actor;
-  if (action === 'order.add') out.items.at(-1).actor = actor;
+  if (action === 'order.add') {
+    out.items.at(-1).actor = actor;
+    out.items.at(-1).waiterId = waiterId;
+  }
   return out;
 }
