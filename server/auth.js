@@ -160,3 +160,20 @@ export function createSessions(store) {
     },
   };
 }
+
+// Ações do caixa que exigem aprovação de um administrador (PIN = login + senha do admin).
+export const DEFAULT_CASHIER_DISCOUNT_PCT = 10;
+export function approvalNeeded(s, action, data) {
+  const o = s.orders.find((x) => x.id === data?.id);
+  if (!o) return null;
+  if (action === 'order.discount') {
+    const pct = Number.isFinite(s.settings?.cashierDiscountPct)
+      ? s.settings.cashierDiscountPct
+      : DEFAULT_CASHIER_DISCOUNT_PCT;
+    if (Number.isSafeInteger(data.amount) && data.amount * 100 > o.subtotal * pct)
+      return 'Desconto acima de ' + pct + '% exige aprovação do administrador';
+  }
+  if (action === 'order.cancel' && o.items.some((i) => i.sent))
+    return 'Pedido já enviado à cozinha: cancelamento exige aprovação do administrador';
+  return null;
+}

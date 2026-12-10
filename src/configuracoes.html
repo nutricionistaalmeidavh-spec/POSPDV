@@ -56,6 +56,23 @@
             </div>
           </form>
           <div id="local-users"></div>
+          <form id="cashier-form" style="margin-top: 18px">
+            <div class="formrow">
+              <label class="field"
+                >Desconto máximo do caixa sem aprovação (%)<input
+                  name="cashierDiscountPct"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="1"
+                  required /></label
+              ><button class="btn">Salvar limite</button>
+            </div>
+            <p class="muted">
+              Acima do limite, e para cancelar pedido já enviado à cozinha, o caixa precisa da senha de um
+              administrador.
+            </p>
+          </form>
           <p class="muted">
             Caixa possui acesso operacional; relatórios, configurações, estoque e administração ficam
             restritos ao administrador.

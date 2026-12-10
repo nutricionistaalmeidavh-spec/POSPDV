@@ -7,19 +7,51 @@ export async function state() {
   if (!r.ok) throw Error('Servidor local indisponível');
   return r.json();
 }
-export async function command(action, data = {}) {
-  const r = await fetch('/api/command', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, data }),
+// Pede login e senha de um administrador num diálogo próprio (senha mascarada).
+function askApproval(reason) {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'approval-dialog';
+    d.innerHTML =
+      '<form method="dialog"><h2>Aprovação do administrador</h2><p></p>' +
+      '<label class="field">Login<input name="username" required autocomplete="off" /></label>' +
+      '<label class="field">Senha<input name="password" type="password" required autocomplete="off" /></label>' +
+      '<div class="formrow"><button value="cancel" class="btn" formnovalidate>Cancelar</button>' +
+      '<button value="ok" class="btn primary">Aprovar</button></div></form>';
+    d.querySelector('p').textContent = reason;
+    document.body.append(d);
+    d.addEventListener('close', () => {
+      const f = d.querySelector('form');
+      const ok = d.returnValue === 'ok';
+      const v = ok ? { username: f.username.value, password: f.password.value } : null;
+      d.remove();
+      resolve(v);
+    });
+    d.showModal();
   });
-  if (r.status === 401) {
-    location.replace('/login.html');
-    throw Error('Sessão encerrada');
+}
+export async function command(action, data = {}) {
+  for (;;) {
+    const r = await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, data }),
+    });
+    if (r.status === 401) {
+      location.replace('/login.html');
+      throw Error('Sessão encerrada');
+    }
+    const v = await r.json();
+    if (r.status === 403 && v.approval) {
+      if (data.approval) alert(v.error);
+      const approval = await askApproval(v.error);
+      if (!approval) throw Error('Operação não aprovada');
+      data = { ...data, approval };
+      continue;
+    }
+    if (!r.ok) throw Error(v.error || 'Falha na operação');
+    return v.result;
   }
-  const v = await r.json();
-  if (!r.ok) throw Error(v.error || 'Falha na operação');
-  return v.result;
 }
 export const money = (n) => (n / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const escape = (s) =>

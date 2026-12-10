@@ -168,11 +168,11 @@ const actions = {
   F7: async () => {
     if (!order) return;
     const v = prompt('Desconto em reais:', String(order.discount / 100));
-    if (v !== null && v.trim())
-      await command('order.discount', {
-        id: order.id,
-        amount: Math.round(Number(v.replace(',', '.')) * 100),
-      });
+    if (v === null || !v.trim()) return;
+    const amount = Math.round(Number(v.replace(',', '.')) * 100);
+    const reason = amount ? prompt('Motivo do desconto:') : '';
+    if (amount && !reason?.trim()) return;
+    await command('order.discount', { id: order.id, amount, reason });
   },
   F8: async () => {
     if (!order) return;
