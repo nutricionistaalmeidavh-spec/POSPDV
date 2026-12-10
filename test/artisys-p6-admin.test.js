@@ -34,7 +34,14 @@ test('denomination count must match declared cash', () => {
 test('commission is separated from service fee, reverses only unpaid amounts and cannot duplicate', () => {
   const s = initial();
   s.settings.commissionBps = 500;
-  const o = { id: 'order', total: 11000, serviceFee: 1000, waiter: 'Garçom', waiterId: 'waiter', returns: [] };
+  const o = {
+    id: 'order',
+    total: 11000,
+    serviceFee: 1000,
+    waiter: 'Garçom',
+    waiterId: 'waiter',
+    returns: [],
+  };
   allocateCommission(s, o, Date.now());
   allocateCommission(s, o, Date.now());
   assert.equal(s.accounts.length, 1);
@@ -46,7 +53,12 @@ test('commission is separated from service fee, reverses only unpaid amounts and
 });
 test('restored backup cannot reactivate an offline recovery key', () => {
   const s = initial();
-  const u = execute(s, 'user.create', { name: 'Admin', username: 'admin', password: 'senha-admin-123', role: 'admin' });
+  const u = execute(s, 'user.create', {
+    name: 'Admin',
+    username: 'admin',
+    password: 'senha-admin-123',
+    role: 'admin',
+  });
   execute(s, 'user.recoveryGenerate', { id: u.id });
   assert.ok(s.users[0].recoveryHash);
   assert.equal(validateBackup(backup(s)).users[0].recoveryHash, undefined);

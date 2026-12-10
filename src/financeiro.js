@@ -341,7 +341,11 @@ function detail(a) {
           $('edit-month-dialog').showModal();
         }),
       );
-    if (!a.settlements.length && !['sale_credit', 'sale_refund', 'commission', 'inventory_return'].includes(a.category) && !a.purchaseId)
+    if (
+      !a.settlements.length &&
+      !['sale_credit', 'sale_refund', 'commission', 'inventory_return'].includes(a.category) &&
+      !a.purchaseId
+    )
       row.append(
         button(
           'Cancelar conta',
@@ -385,13 +389,23 @@ function closeByDenominations() {
   const reason = document.createElement('textarea');
   reason.placeholder = 'Observação do fechamento (opcional)';
   reason.maxLength = 500;
-  const values = () => controls.map(({value, input}) => ({value, qty: Number(input.value)})).filter((r) => r.qty > 0);
+  const values = () =>
+    controls.map(({ value, input }) => ({ value, qty: Number(input.value) })).filter((r) => r.qty > 0);
   const sum = (rows) => rows.reduce((n, r) => n + r.value * r.qty, 0);
-  const update = () => { total.textContent = 'Total contado: ' + money(sum(values())); };
+  const update = () => {
+    total.textContent = 'Total contado: ' + money(sum(values()));
+  };
   const submit = document.createElement('button');
   submit.className = 'btn primary';
   submit.textContent = 'Confirmar fechamento';
-  form.append(title, grid, total, reason, submit, button('Cancelar', () => dialog.close()));
+  form.append(
+    title,
+    grid,
+    total,
+    reason,
+    submit,
+    button('Cancelar', () => dialog.close()),
+  );
   form.oninput = update;
   form.onsubmit = locked(async () => {
     const denominations = values();

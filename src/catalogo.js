@@ -120,7 +120,9 @@ function render() {
     type = $('filter').value;
   const filtered = ps.filter(
     (p) =>
-      (p.name + ' ' + p.code + ' ' + (p.variantName || '') + ' ' + (p.variantOf || '')).toLowerCase().includes(q) &&
+      (p.name + ' ' + p.code + ' ' + (p.variantName || '') + ' ' + (p.variantOf || ''))
+        .toLowerCase()
+        .includes(q) &&
       (type === 'all' ||
         (type === 'simple' && !p.components.length) ||
         (type === 'combo' && p.components.length) ||
@@ -136,7 +138,14 @@ function render() {
       '</td><td><b>' +
       escape(p.name) +
       '</b><br><span class="muted">' +
-      (p.variantOf ? 'Variante: ' + escape(p.variantName) + ' · ' + escape(ps.find((x) => x.code === p.variantOf)?.name || p.variantOf) : p.components.length ? 'Combo' : 'Produto') +
+      (p.variantOf
+        ? 'Variante: ' +
+          escape(p.variantName) +
+          ' · ' +
+          escape(ps.find((x) => x.code === p.variantOf)?.name || p.variantOf)
+        : p.components.length
+          ? 'Combo'
+          : 'Produto') +
       ' · ' +
       p.groups.length +
       ' grupo(s)</span></td><td>' +

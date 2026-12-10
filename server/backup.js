@@ -68,20 +68,51 @@ export function validateBackup(b) {
     'Chaves inválidas ou duplicadas',
   );
   if (s.recipeVersions !== undefined) {
-    assert(Array.isArray(s.recipeVersions) &&
-      s.recipeVersions.every((r) => r && typeof r.code === 'string' && num(r.version) && r.version > 0 &&
-        Number.isFinite(r.yield) && r.yield > 0 && Array.isArray(r.items) &&
-        r.items.every((l) => typeof l.code === 'string' && num(l.qty) && l.qty > 0)) &&
-      new Set(s.recipeVersions.map((r) => r.code + ':' + r.version)).size === s.recipeVersions.length,
-      'Histórico de fichas inválido');
+    assert(
+      Array.isArray(s.recipeVersions) &&
+        s.recipeVersions.every(
+          (r) =>
+            r &&
+            typeof r.code === 'string' &&
+            num(r.version) &&
+            r.version > 0 &&
+            Number.isFinite(r.yield) &&
+            r.yield > 0 &&
+            Array.isArray(r.items) &&
+            r.items.every((l) => typeof l.code === 'string' && num(l.qty) && l.qty > 0),
+        ) &&
+        new Set(s.recipeVersions.map((r) => r.code + ':' + r.version)).size === s.recipeVersions.length,
+      'Histórico de fichas inválido',
+    );
   }
-  assert(s.products.every((p) => !p.variantOf ||
-    (p.variantOf !== p.code && typeof p.variantName === 'string' && p.variantName.trim() &&
-      s.products.some((x) => x.code === p.variantOf && !x.variantOf))), 'Variante de produto inválida');
-  assert(s.customers.every((c) => c.addresses === undefined ||
-    (Array.isArray(c.addresses) && c.addresses.length <= 30 && unique(c.addresses, 'id') &&
-      c.addresses.every((a) => typeof a.label === 'string' && a.label.trim() && typeof a.address === 'string' && a.address.trim()))),
-    'Endereços de cliente inválidos');
+  assert(
+    s.products.every(
+      (p) =>
+        !p.variantOf ||
+        (p.variantOf !== p.code &&
+          typeof p.variantName === 'string' &&
+          p.variantName.trim() &&
+          s.products.some((x) => x.code === p.variantOf && !x.variantOf)),
+    ),
+    'Variante de produto inválida',
+  );
+  assert(
+    s.customers.every(
+      (c) =>
+        c.addresses === undefined ||
+        (Array.isArray(c.addresses) &&
+          c.addresses.length <= 30 &&
+          unique(c.addresses, 'id') &&
+          c.addresses.every(
+            (a) =>
+              typeof a.label === 'string' &&
+              a.label.trim() &&
+              typeof a.address === 'string' &&
+              a.address.trim(),
+          )),
+    ),
+    'Endereços de cliente inválidos',
+  );
   for (const key of ['suppliers', 'purchases']) {
     if (s[key] !== undefined)
       assert(Array.isArray(s[key]) && unique(s[key], 'id'), 'Cadastro comercial inválido: ' + key);
