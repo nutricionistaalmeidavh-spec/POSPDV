@@ -46,8 +46,13 @@ try {
   await page.locator('#metrics').getByText('Produtos cadastrados').waitFor();
   await page.locator('input[name=name]').fill('Café expresso');
   await page.locator('input[name=price]').fill('5.50');
-  await page.getByRole('button', { name: 'Salvar no cardápio' }).click();
-  await page.getByText('Produto disponível no cardápio.', { exact: true }).waitFor();
+  const [savedCoffee] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/command') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Salvar no cardápio' }).click(),
+  ]);
+  assert.equal(savedCoffee.status(), 200, await savedCoffee.text());
+  await page.locator('#feedback').waitFor();
+  assert.equal(await page.locator('#feedback').innerText(), 'Produto disponível no cardápio.');
   const catalog = await (await fetch(base + '/api/state')).json();
   const coffee = catalog.products.find((p) => p.name === 'Café expresso');
   assert.ok(coffee.code);
@@ -119,14 +124,45 @@ try {
   assert.equal(parallel.filter((r) => r.status === 200).length, 1);
   assert.equal(parallel.filter((r) => r.status === 422).length, 19);
   await page.goto(base + '/relatorios.html');
-  await page.getByText('Faturamento', { exact: true }).waitFor();
+  await page.locator('#metrics').getByText('Faturamento', { exact: true }).waitFor();
+  await page.locator('#trend .trend-bar').first().waitFor();
+  await page.locator('#trend .trend-bar').first().click();
+  assert.equal(await page.locator('#report-details').evaluate((d) => d.open), true);
+  await page.locator('#details-close').click();
+  assert.equal(await page.locator('#heatmap .heat-cell').count(), 168);
+  await page.locator('#menu-rows').getByText('X-Burger').waitFor();
+  assert.equal(await page.locator('.matrix-card').count(), 4);
+  await page.locator('.matrix-card.star').click();
+  await page.locator('#report-details').waitFor();
+  await page.locator('#details-close').click();
+  const nav = page.getByRole('button', { name: 'Recolher menu lateral' });
+  await nav.click();
+  assert.equal(await page.locator('.shell').evaluate((e) => e.classList.contains('sidebar-collapsed')), true);
+  await page.reload();
+  await page.getByRole('button', { name: 'Expandir menu lateral' }).click();
   assert.match(await page.locator('#metrics').innerText(), /12,00/);
   const [pdf] = await Promise.all([page.waitForEvent('download'), page.locator('#pdf').click()]);
   assert.equal(pdf.suggestedFilename(), 'POSPDV-relatorio.pdf');
   const [xlsx] = await Promise.all([page.waitForEvent('download'), page.locator('#xlsx').click()]);
   assert.equal(xlsx.suggestedFilename(), 'POSPDV-relatorio.xlsx');
   await page.goto(base + '/configuracoes.html');
-  await page.getByText('Rede local HTTPS/WSS').waitFor();
+  await page.getByText('Rede local HTTPS/WSS', { exact: true }).waitFor();
+  const toggle = page.getByRole('button', { name: 'Recolher Rede local HTTPS/WSS' });
+  await toggle.click();
+  assert.equal(await page.locator('#lan-form').isVisible(), false);
+  await page.getByRole('button', { name: 'Expandir Rede local HTTPS/WSS' }).click();
+  await page.locator('#setup-network').click();
+  await page.locator('#setup-dialog').waitFor();
+  await page.locator('#setup-next').click();
+  await page.locator('#setup-title').getByText('Conectar dispositivo · 2/3').waitFor();
+  await page.locator('#setup-next').click();
+  await page.locator('#setup-title').getByText('Conectar dispositivo · 3/3').waitFor();
+  await page.locator('#setup-close').click();
+  await page.locator('#business-form input[name=name]').fill('Restaurante QA');
+  await page.locator('#business-form').getByRole('button', { name: 'Salvar identidade' }).click();
+  await page.getByText('Identidade salva.', { exact: true }).waitFor();
+  await page.locator('#backup-now').click();
+  await page.getByText('Histórico atualizado.', { exact: false }).waitFor();
   await page.locator('#device-form input[name=name]').fill('Cozinha 1');
   await page.locator('#device-form select[name=role]').selectOption('kitchen');
   await page.getByRole('button', { name: 'Criar credencial' }).click();
@@ -142,6 +178,7 @@ try {
     'kds',
     'estoque',
     'fichas',
+    'lotes',
     'delivery',
     'financeiro',
     'relatorios',
@@ -161,7 +198,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    'QA Chromium: 14 telas, caixa, exportação, credenciais e 20 pagamentos concorrentes (1 confirmado).',
+    'QA Chromium: 15 telas, caixa, exportação, credenciais e 20 pagamentos concorrentes (1 confirmado).',
   );
 } finally {
   await browser?.close();

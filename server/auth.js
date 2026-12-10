@@ -77,6 +77,7 @@ const cashierActions = new Set([
   'order.add',
   'order.remove',
   'order.customer',
+  'order.card',
   'order.discount',
   'order.send',
   'order.pay',
@@ -102,13 +103,12 @@ export function cashierState(s) {
   const orders = s.orders
     .filter((o) => o.status === 'open' || (sh && o.shiftId === sh.id))
     .map((o) => ({ ...o, items: o.items.map(({ cost, costKnown, consumption, recipeKnown, ...i }) => i) }));
+  const ids = new Set(orders.map((o) => o.id));
   return {
     products: s.products,
     tables: s.tables,
     orders,
-    tickets: s.tickets.filter(
-      (t) => !['delivered', 'cancelled'].includes(t.status) || orders.some((o) => o.id === t.orderId),
-    ),
+    tickets: s.tickets.filter((t) => !['delivered', 'cancelled'].includes(t.status) || ids.has(t.orderId)),
     drivers: s.drivers,
     zones: s.zones,
     customers: s.customers,
@@ -117,7 +117,7 @@ export function cashierState(s) {
     accounts: [],
     devices: [],
     users: [],
-    settings: {},
+    settings: { business: s.settings?.business || {} },
   };
 }
 export function createSessions(store) {

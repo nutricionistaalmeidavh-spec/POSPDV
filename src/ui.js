@@ -29,6 +29,7 @@ export async function load() {
             'catalogo.html',
             'estoque.html',
             'fichas.html',
+            'lotes.html',
             'relatorios.html',
             'configuracoes.html',
             'garcom.html',

@@ -41,6 +41,7 @@
       }
     </style>
     <link rel="stylesheet" href="shell.css" />
+    <link rel="stylesheet" href="modern-ui.css" />
   </head>
   <body>
     <header class="topbar">
@@ -61,6 +62,22 @@
         </form>
       </section>
       <div id="work" hidden>
+        <section class="panel">
+          <h2>Comandas</h2>
+          <form id="card-form" class="formrow">
+            <label class="field"
+              >Nº da comanda/cartão<input
+                name="card"
+                maxlength="20"
+                inputmode="numeric"
+                autocomplete="off"
+                required
+                pattern="[0-9A-Za-z\-]{1,20}"
+            /></label>
+            <button class="btn primary touch">Abrir / selecionar</button>
+          </form>
+          <div class="tablegrid" id="cards" style="margin-top: 10px"></div>
+        </section>
         <section class="panel">
           <h2>Mesas</h2>
           <div class="tablegrid" id="tables"></div>
@@ -102,5 +119,6 @@
       </dialog>
     </main>
     <script type="module" src="garcom.js"></script>
+    <script type="module" src="modern-ui.js"></script>
   </body>
 </html>

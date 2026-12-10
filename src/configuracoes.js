@@ -1,3 +1,4 @@
+import qrcode from './vendor/qrcode-generator.min.js';
 import { $, load, act, feedback, button, locked, escape } from './ui.js';
 async function json(path, data) {
   const r = await fetch(
@@ -57,7 +58,7 @@ function show(t) {
   $('token-box').hidden = false;
   $('token').value = t;
   $('pair-result').hidden = true;
-  $('pair-result').textContent = '';
+  $('pair-result').replaceChildren();
 }
 $('device-form').onsubmit = locked(async (e) => {
   const v = Object.fromEntries(new FormData(e.target));
@@ -79,7 +80,7 @@ $('hide-token').onclick = () => {
   $('token').value = '';
   $('token-box').hidden = true;
   $('pair-result').hidden = true;
-  $('pair-result').textContent = '';
+  $('pair-result').replaceChildren();
 };
 async function lan() {
   const c = await json('/api/lan'),
@@ -98,6 +99,11 @@ async function lan() {
           c.certificate.daysLeft +
           ' dias)'
       : 'Sem certificado');
+  $('setup-status').textContent = c.running
+    ? 'Rede local em execução. Cadastre os dispositivos que deseja conectar.'
+    : c.enabled
+      ? 'Rede configurada. Reinicie o POSPDV para ativar.'
+      : 'Rede desativada. Use o assistente para conectar dispositivos.';
   const cert = c.certificate,
     alertBox = $('cert-alert');
   alertBox.hidden = !(cert && (cert.expired || cert.expiringSoon));
@@ -198,7 +204,13 @@ function renderUsers(users) {
     row.className = 'detail-line';
     const label = document.createElement('span');
     label.textContent =
-      u.name + ' · ' + u.username + ' · ' + u.role + ' · ' + (u.active ? 'Ativo' : 'Revogado');
+      u.name +
+      ' · ' +
+      u.username +
+      ' · ' +
+      (u.role === 'admin' ? 'Administrador' : 'Caixa') +
+      ' · ' +
+      (u.active ? 'Ativo' : 'Revogado');
     const a = document.createElement('div');
     a.className = 'actions';
     a.append(
@@ -248,15 +260,232 @@ $('password-form').onsubmit = locked(async (e) => {
   feedback('Senha alterada.');
 });
 
-json('/api/backup/status')
-  .then((status) => {
-    $('auto-backup-status').textContent = status.latest
-      ? 'Último backup automático: ' + status.latest + ' · ' + status.count + ' cópias locais'
-      : 'Backup diário automático habilitado; nenhuma cópia registrada ainda.';
-  })
-  .catch((e) => {
-    $('auto-backup-status').textContent = e.message;
+let setupStep = 0,
+  setupMode = 'network';
+const setup = $('setup-dialog');
+function openSection(id) {
+  const form = $(id);
+  const panel = form.closest('.collapsible-panel');
+  if (panel?.querySelector('.collapse-body')?.hidden) panel.querySelector('.collapse-toggle').click();
+  form.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  form.querySelector('input:not([type="hidden"]),select,button')?.focus();
+}
+async function renderSetup() {
+  $('setup-back').disabled = setupStep === 0;
+  $('setup-next').textContent = setupStep === 2 ? 'Concluir' : 'Avançar';
+  $('setup-title').textContent =
+    (setupMode === 'network' ? 'Conectar dispositivo' : 'Configurar equipamento') +
+    ' · ' +
+    (setupStep + 1) +
+    '/3';
+  const content = $('setup-content');
+  content.replaceChildren();
+  const p = document.createElement('p');
+  content.append(p);
+  if (setupMode === 'network') {
+    const c = await json('/api/lan');
+    if (setupStep === 0) {
+      p.textContent = c.running
+        ? 'Rede local ativa. Confirme que o aparelho está no mesmo Wi-Fi.'
+        : 'Ative a rede e gere o certificado se ainda não houver um. Reinicie o aplicativo após salvar.';
+      content.append(
+        button('Abrir configuração de rede', () => {
+          setup.close();
+          openSection('lan-form');
+        }),
+      );
+    } else if (setupStep === 1) {
+      p.textContent =
+        'Crie uma credencial individual para o garçom ou cozinha. Copie a credencial e guarde em local seguro; ela não é exibida novamente.';
+      content.append(
+        button('Cadastrar terminal', () => {
+          setup.close();
+          openSection('device-form');
+        }),
+      );
+    } else {
+      p.textContent = c.running
+        ? 'Servidor HTTPS em execução. Instale o certificado público no aparelho e abra um dos endereços abaixo. A conexão no aparelho deve ser confirmada nele.'
+        : 'O servidor HTTPS ainda não está em execução. Ative a rede, reinicie o POSPDV e volte ao assistente.';
+      for (const ip of c.addresses)
+        for (const role of ['garcom.html', 'cozinha-remota.html']) {
+          const url = 'https://' + ip + ':' + c.port + '/' + role;
+          const line = document.createElement('div');
+          line.className = 'group';
+          const text = document.createElement('p');
+          text.textContent = url;
+          const copy = button('Copiar endereço', async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              copy.textContent = 'Copiado';
+            } catch {
+              text.tabIndex = 0;
+              text.focus();
+            }
+          });
+          line.append(text, qrImage(url), copy);
+          content.append(line);
+        }
+      const cert = document.createElement('a');
+      cert.href = '/api/lan/certificate';
+      cert.className = 'btn';
+      cert.textContent = 'Baixar certificado público';
+      if (c.hasCertificate) content.append(cert);
+    }
+  } else {
+    if (setupStep === 0) {
+      p.textContent =
+        'Conecte a impressora à rede local ou a balança à porta serial. Consulte o IP e a porta no equipamento.';
+    } else if (setupStep === 1) {
+      p.textContent =
+        'Informe os dados da impressora e da balança. O teste de impressão e leitura pode ser feito na tela de equipamentos.';
+      content.append(
+        button('Abrir configuração', () => {
+          setup.close();
+          openSection('hardware-form');
+        }),
+      );
+    } else {
+      p.textContent =
+        'Valide a impressão e o peso na tela de equipamentos, com o dispositivo físico conectado.';
+      const link = document.createElement('a');
+      link.className = 'btn primary';
+      link.href = 'equipamentos.html';
+      link.textContent = 'Abrir testes de equipamentos';
+      content.append(link);
+    }
+  }
+}
+function startSetup(mode) {
+  setupMode = mode;
+  setupStep = 0;
+  setup.showModal();
+  renderSetup().catch((e) => {
+    $('setup-content').textContent = e.message;
   });
+}
+$('setup-network').onclick = () => startSetup('network');
+$('setup-hardware').onclick = () => startSetup('hardware');
+$('setup-close').onclick = () => setup.close();
+$('setup-back').onclick = locked(async () => {
+  setupStep = Math.max(0, setupStep - 1);
+  await renderSetup();
+});
+$('setup-next').onclick = locked(async () => {
+  if (setupStep === 2) setup.close();
+  else {
+    setupStep++;
+    await renderSetup();
+  }
+});
+
+function qrImage(url) {
+  const qr = qrcode(0, 'M');
+  qr.addData(url);
+  qr.make();
+  const img = document.createElement('img');
+  img.className = 'lan-qr';
+  img.alt = 'QR Code para abrir ' + url;
+  img.src = qr.createDataURL(5, 20);
+  return img;
+}
+let logo = '';
+function showLogo() {
+  $('business-logo').hidden = !logo;
+  if (logo) $('business-logo').src = logo;
+  else $('business-logo').removeAttribute('src');
+}
+async function backupHistory() {
+  const status = await json('/api/backup/automatic');
+  const root = $('backup-history');
+  root.replaceChildren();
+  if (status.lastError) {
+    const error = document.createElement('p');
+    error.setAttribute('role', 'alert');
+    error.textContent = status.lastError;
+    root.append(error);
+  }
+  for (const name of status.files) {
+    const a = document.createElement('a');
+    a.href = '/api/backup/automatic/file?name=' + encodeURIComponent(name);
+    a.className = 'btn';
+    a.textContent = name.slice(7, 17);
+    root.append(a);
+  }
+  if (!status.files.length) root.append('Nenhuma cópia automática registrada.');
+}
+async function extraSettings() {
+  const s = await load(),
+    settings = s.settings || {},
+    business = settings.business || {};
+  const f = $('business-form').elements;
+  f.name.value = business.name || 'Matriz';
+  f.phone.value = business.phone || '';
+  f.address.value = business.address || '';
+  f.theme.value = business.theme || 'orange';
+  logo = business.logo || '';
+  showLogo();
+  $('auto-backup-form').elements.enabled.checked = settings.autoBackup !== false;
+  $('auto-backup-form').elements.retention.value = settings.backupRetention || 14;
+  $('analytics-form').elements.enabled.checked = settings.variableBps != null;
+  $('analytics-form').elements.percent.value = (settings.variableBps || 0) / 100;
+  await backupHistory();
+}
+$('business-form').elements.logo.onchange = locked(async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5000000)
+    throw Error('Selecione uma imagem de até 5 MB');
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 180 / Math.max(bitmap.width, bitmap.height));
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  logo = canvas.toDataURL('image/webp', 0.72);
+  if (logo.length > 45000) {
+    logo = '';
+    throw Error('Imagem muito complexa; tente outra.');
+  }
+  showLogo();
+});
+$('remove-logo').onclick = () => {
+  logo = '';
+  $('business-form').elements.logo.value = '';
+  showLogo();
+};
+$('business-form').onsubmit = locked(async (e) => {
+  const f = e.target.elements;
+  const business = await act('settings.business', {
+    name: f.name.value,
+    phone: f.phone.value,
+    address: f.address.value,
+    logo,
+    theme: f.theme.value,
+  });
+  document.dispatchEvent(new CustomEvent('pospdv-business', { detail: business }));
+  feedback('Identidade salva.');
+});
+$('analytics-form').onsubmit = locked(async (e) => {
+  const f = e.target.elements;
+  await act('settings.analytics', {
+    variableBps: f.enabled.checked ? Math.round(Number(f.percent.value) * 100) : null,
+  });
+  feedback('Critérios de BI salvos.');
+});
+$('auto-backup-form').onsubmit = locked(async (e) => {
+  const f = e.target.elements;
+  await act('settings.backup', { autoBackup: f.enabled.checked, backupRetention: Number(f.retention.value) });
+  await backupHistory();
+  feedback('Política de backup salva.');
+});
+$('backup-now').onclick = locked(async () => {
+  await json('/api/backup/automatic', {});
+  await backupHistory();
+  feedback('Histórico atualizado.');
+});
+extraSettings().catch((e) => feedback(e.message, true));
 
 $('pair-link').onclick = locked(async () => {
   const result = await json('/api/pairing/create', {
@@ -274,6 +503,7 @@ $('pair-link').onclick = locked(async () => {
       'Link de uso único, válido por cinco minutos. Abra no dispositivo com o certificado instalado.',
     ),
     field,
+    qrImage(result.url),
   );
   try {
     await navigator.clipboard.writeText(result.url);

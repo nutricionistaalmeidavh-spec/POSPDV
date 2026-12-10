@@ -12,6 +12,18 @@ export async function state() {
   if (!r.ok) throw Error(value.error || 'Servidor local indisponível');
   return value;
 }
+// Busca de comandas no servidor (paginada e indexada), sem depender do estado completo.
+export async function searchOrders({ q = '', status = 'all', limit = 30, before = null } = {}) {
+  const u = new URLSearchParams({ q, status, limit: String(limit) });
+  if (before != null) u.set('before', String(before));
+  const r = await fetch('/api/orders?' + u, { cache: 'no-store' });
+  if (r.status === 401) {
+    location.replace('/login.html');
+    throw Error('Sessão encerrada');
+  }
+  if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'Falha na busca');
+  return r.json();
+}
 // Pede login e senha de um administrador num diálogo próprio (senha mascarada).
 function askApproval(reason) {
   return new Promise((resolve) => {

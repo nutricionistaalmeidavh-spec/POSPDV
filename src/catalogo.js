@@ -81,7 +81,7 @@ function addComponent(c = { code: '', qty: 1 }) {
 function edit(p) {
   editing = p?.code || null;
   setFoto(p?.image || '');
-  form.reset();
+  HTMLFormElement.prototype.reset.call(form);
   form.elements.code.readOnly = !!p;
   for (const k of ['code', 'name', 'station'])
     form.elements[k].value = p?.[k] ?? (k === 'station' ? 'Chapa' : '');
@@ -95,6 +95,7 @@ function edit(p) {
   $('components').replaceChildren();
   p?.groups.forEach(addGroup);
   p?.components.forEach(addComponent);
+  $('advanced').open = false;
   $('editor-title').textContent = p ? 'Editar ' + p.name : 'Novo produto';
   render();
 }
@@ -184,7 +185,7 @@ form.onsubmit = locked(async (e) => {
   edit(snapshot.products.find((p) => p.code === saved.code));
   feedback(saved.active ? 'Produto disponível no cardápio.' : 'Produto salvo como inativo.');
 });
-$('new').onclick = $('reset').onclick = () => edit(null);
+$('new').onclick = $('reset-product').onclick = () => edit(null);
 $('add-group').onclick = () => addGroup();
 $('add-component').onclick = () => {
   if (snapshot) addComponent();

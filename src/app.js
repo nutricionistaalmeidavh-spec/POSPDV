@@ -1,5 +1,5 @@
 import { startLive } from './realtime.js';
-import { state, command, money, escape } from './api.js';
+import { state, command, money, escape, searchOrders } from './api.js';
 const $ = (id) => document.getElementById(id);
 let caixaAberto = false,
   data,
@@ -15,8 +15,26 @@ function render() {
   $('atendente').textContent = data?.actor?.name || 'ADMIN';
   if (data?.actor?.role === 'cashier') {
     for (const b of document.querySelectorAll('.nav button'))
-      if (['Produtos', 'Estoque', 'BI'].includes(b.textContent.trim())) b.hidden = true;
+      if (
+        ['Produtos', 'Estoque', 'BI'].includes(b.textContent.trim()) &&
+        !(b.textContent.trim() === 'Produtos' && data.actor.catalogAllowed)
+      )
+        b.hidden = true;
     document.querySelector('[aria-label="Configurações"]').hidden = true;
+    for (const a of document.querySelectorAll('#menu a'))
+      if (
+        [
+          'catalogo.html',
+          'estoque.html',
+          'fichas.html',
+          'lotes.html',
+          'relatorios.html',
+          'configuracoes.html',
+          'garcom.html',
+        ].includes(a.getAttribute('href')) &&
+        !(a.getAttribute('href') === 'catalogo.html' && data.actor.catalogAllowed)
+      )
+        a.hidden = true;
   }
   const shift = data?.shifts?.find((x) => x.closedAt == null);
   caixaAberto = !!shift;
@@ -64,6 +82,7 @@ function render() {
   $('comanda-atual').textContent = order
     ? 'Comanda #' +
       order.number +
+      (order.card ? ' • Comanda ' + order.card : '') +
       (order.table ? ' • ' + (data?.tables.find((t) => t.id === order.table)?.name || 'Mesa') : '')
     : 'Mesa/Comanda: —';
 }
@@ -262,19 +281,100 @@ document.addEventListener('keydown', (e) => {
 document
   .querySelectorAll('.keys button')
   .forEach((b) => (b.onclick = () => run(actions[b.dataset.k] || (() => {}))));
-$('retomar').onclick = () =>
-  run(async () => {
-    const orders = data.orders.filter((o) => o.status === 'open');
-    const n = prompt(
-      orders.map((o) => '#' + o.number + ' — ' + money(o.total)).join('\n') + '\nNúmero da comanda:',
-    );
-    const o = orders.find((o) => o.number === Number(n));
-    if (o) {
-      sessionStorage.setItem('pospdv-order', o.id);
-      selected = null;
-      last = null;
-    }
+// Busca global de comandas abertas no caixa (F3): número do pedido, nº do cartão, cliente ou mesa.
+// Se o cartão digitado não estiver aberto, oferece abrir uma comanda nova com esse número.
+function pickOrder() {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'approval-dialog order-search';
+    d.innerHTML =
+      '<form method="dialog"><h2>Buscar comanda</h2>' +
+      '<label class="field">Nº do pedido, comanda, cliente ou mesa' +
+      '<input name="q" autocomplete="off" autofocus /></label>' +
+      '<div class="search-results" role="listbox" style="max-height:50vh;overflow:auto"></div>' +
+      '<div class="formrow"><button value="cancel" class="btn" formnovalidate>Fechar</button>' +
+      '<button value="new" class="btn primary" name="new" hidden>Abrir comanda</button></div></form>';
+    document.body.append(d);
+    const f = d.querySelector('form'),
+      list = d.querySelector('.search-results'),
+      newBtn = f.elements.new;
+    let seq = 0,
+      found = [],
+      timer;
+    const card = () => f.q.value.trim().replace(/^#/, '').toUpperCase();
+    const search = async () => {
+      const my = ++seq;
+      try {
+        const r = await searchOrders({ q: f.q.value, status: 'open', limit: 20 });
+        if (my !== seq) return;
+        found = r.orders;
+        list.innerHTML = found.length
+          ? found
+              .map(
+                (o, i) =>
+                  '<button type="button" class="btn detail-line" style="width:100%" data-i="' +
+                  i +
+                  '"><span>#' +
+                  o.number +
+                  (o.card ? ' · Comanda ' + escape(o.card) : '') +
+                  (o.tableName ? ' · ' + escape(o.tableName) : '') +
+                  (o.customer ? ' · ' + escape(o.customer) : '') +
+                  '</span><b>' +
+                  money(o.total) +
+                  '</b></button>',
+              )
+              .join('')
+          : '<p class="empty">Nenhuma comanda aberta encontrada.</p>';
+        const c = card();
+        newBtn.hidden = !/^[0-9A-Z-]{1,20}$/.test(c) || found.some((o) => o.card === c);
+        newBtn.textContent = 'Abrir comanda ' + c;
+      } catch (e) {
+        list.textContent = e.message;
+      }
+    };
+    f.q.oninput = () => {
+      clearTimeout(timer);
+      timer = setTimeout(search, 150);
+    };
+    f.q.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (found.length === 1) {
+          d.returnValue = 'pick:0';
+          d.close();
+        } else if (!newBtn.hidden) {
+          d.returnValue = 'new';
+          d.close();
+        }
+      }
+    };
+    list.onclick = (e) => {
+      const b = e.target.closest('[data-i]');
+      if (!b) return;
+      d.returnValue = 'pick:' + b.dataset.i;
+      d.close();
+    };
+    d.addEventListener('close', () => {
+      const v = d.returnValue;
+      const c = card();
+      d.remove();
+      if (v.startsWith('pick:')) resolve({ order: found[Number(v.slice(5))] });
+      else if (v === 'new') resolve({ card: c });
+      else resolve(null);
+    });
+    d.showModal();
+    search();
   });
+}
+actions.F3 = async () => {
+  const r = await pickOrder();
+  if (!r) return;
+  const o = r.order || (await command('order.open', { card: r.card }));
+  sessionStorage.setItem('pospdv-order', o.id);
+  selected = null;
+  last = null;
+};
+$('retomar').onclick = () => run(actions.F3);
 function clock() {
   const d = new Date();
   $('clock').textContent =

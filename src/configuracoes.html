@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="nexus.css" />
     <link rel="stylesheet" href="operacao.css" />
     <link rel="stylesheet" href="shell.css" />
+    <link rel="stylesheet" href="modern-ui.css" />
   </head>
   <body class="light">
     <div class="shell">
@@ -45,6 +46,14 @@
           </div>
         </header>
         <p id="feedback" role="status" hidden></p>
+        <section class="panel setup-overview">
+          <h2>Configuração guiada</h2>
+          <p id="setup-status" role="status">Verificando configuração…</p>
+          <div class="actions">
+            <button type="button" class="btn primary" id="setup-network">Conectar garçom ou cozinha</button
+            ><button type="button" class="btn" id="setup-hardware">Configurar equipamentos</button>
+          </div>
+        </section>
         <section class="panel" style="margin-bottom: 14px">
           <h2>Usuários locais</h2>
           <form id="user-form">
@@ -113,8 +122,8 @@
               <button id="copy" class="btn">Copiar</button
               ><button id="hide-token" class="btn">Ocultar</button>
               <label class="field">Endereço da rede<select id="pair-address"></select></label>
-              <button id="pair-link" class="btn" type="button">Gerar link de pareamento (5 min)</button>
-              <p id="pair-result" hidden></p>
+              <button id="pair-link" class="btn" type="button">Gerar QR de pareamento (5 min)</button>
+              <div id="pair-result" hidden></div>
             </div>
             <p class="muted">
               Garçom: mesas e pedidos. Cozinha: preparo e entrega. Administração permanece no computador
@@ -123,6 +132,7 @@
           </section>
           <section class="panel">
             <h2>Rede local HTTPS/WSS</h2>
+            <p class="muted">Conecte tablets e terminais à mesma rede Wi-Fi do caixa.</p>
             <form id="lan-form">
               <label class="field"
                 >Rede<select name="enabled">
@@ -141,14 +151,18 @@
                 ><input name="generate" type="checkbox" /> Gerar certificado local (renova e substitui o
                 anterior)</label
               >
-              <div class="formrow">
-                <label class="field"
-                  >Ou certificado PEM/CRT<input name="cert" type="file" accept=".pem,.crt" /></label
-                ><label class="field">Chave PEM/KEY<input name="key" type="file" accept=".pem,.key" /></label
-                ><label class="field"
-                  >CA pública (opcional para importação)<input name="ca" type="file" accept=".pem,.crt"
-                /></label>
-              </div>
+              <details class="advanced-settings">
+                <summary>Importar certificado próprio (avançado)</summary>
+                <div class="formrow">
+                  <label class="field"
+                    >Ou certificado PEM/CRT<input name="cert" type="file" accept=".pem,.crt" /></label
+                  ><label class="field"
+                    >Chave PEM/KEY<input name="key" type="file" accept=".pem,.key" /></label
+                  ><label class="field"
+                    >CA pública (opcional para importação)<input name="ca" type="file" accept=".pem,.crt"
+                  /></label>
+                </div>
+              </details>
               <button class="btn primary">Salvar configuração de rede</button>
             </form>
             <div id="cert-alert" class="group" hidden>
@@ -177,12 +191,29 @@
         <div class="layout" style="margin-top: 14px">
           <section class="panel">
             <h2>Backup e restauração</h2>
-            <p>
+            <p class="muted">
               O backup é um arquivo JSON com checksum e contém toda a base operacional. Guarde-o em local
               protegido.
             </p>
-            <p id="auto-backup-status" role="status">Consultando backup automático…</p>
             <a class="btn primary" href="/api/backup">Baixar backup</a>
+            <form id="auto-backup-form" class="group">
+              <label
+                ><input type="checkbox" name="enabled" checked /> Backup automático diário (aplicativo
+                aberto)</label
+              >
+              <label class="field"
+                >Quantidade de cópias a manter<input
+                  name="retention"
+                  type="number"
+                  min="7"
+                  max="90"
+                  value="14"
+                  required
+              /></label>
+              <button class="btn primary">Salvar política</button>
+              <button class="btn" id="backup-now" type="button">Criar cópia de hoje</button>
+            </form>
+            <div id="backup-history"></div>
             <form id="restore-form" style="margin-top: 18px">
               <label class="field"
                 >Arquivo de backup<input name="file" type="file" accept=".json" required /></label
@@ -222,6 +253,61 @@
             <p><a class="btn" href="equipamentos.html">Testes de impressão e balança</a></p>
           </section>
         </div>
+        <div class="layout">
+          <section class="panel">
+            <h2>Identidade do estabelecimento</h2>
+            <form id="business-form">
+              <label class="field">Nome<input name="name" maxlength="80" required /></label>
+              <label class="field">Telefone<input name="phone" maxlength="40" /></label>
+              <label class="field">Endereço<input name="address" maxlength="200" /></label>
+              <label class="field"
+                >Tema<select name="theme">
+                  <option value="orange">Laranja POSPDV</option>
+                  <option value="amber">Âmbar</option>
+                  <option value="terracotta">Terracota</option>
+                </select></label
+              >
+              <img id="business-logo" alt="Logo do estabelecimento" width="84" hidden />
+              <label class="field"
+                >Logo (PNG, JPG ou WebP)<input
+                  name="logo"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+              /></label>
+              <button class="btn" id="remove-logo" type="button">Remover logo</button>
+              <button class="btn primary">Salvar identidade</button>
+            </form>
+          </section>
+          <section class="panel">
+            <h2>Custos variáveis e BI</h2>
+            <form id="analytics-form">
+              <label><input type="checkbox" name="enabled" /> Considerar percentual adicional estimado</label>
+              <label class="field"
+                >Custos variáveis adicionais (%)<input
+                  name="percent"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value="0"
+              /></label>
+              <p class="muted">
+                Inclua taxas, embalagem e comissões que não estejam no CMV. A engenharia do cardápio aplica
+                este percentual à receita após descontos; é estimativa, não lucro contábil.
+              </p>
+              <button class="btn primary">Salvar critérios</button>
+            </form>
+          </section>
+        </div>
+        <dialog id="setup-dialog">
+          <h2 id="setup-title">Assistente de configuração</h2>
+          <div id="setup-content"></div>
+          <div class="actions">
+            <button type="button" class="btn" id="setup-back">Voltar</button
+            ><button type="button" class="btn primary" id="setup-next">Avançar</button
+            ><button type="button" class="btn" id="setup-close">Fechar</button>
+          </div>
+        </dialog>
         <dialog id="password-dialog">
           <form id="password-form">
             <h2>Alterar senha</h2>
@@ -243,5 +329,6 @@
       </main>
     </div>
     <script type="module" src="configuracoes.js"></script>
+    <script type="module" src="modern-ui.js"></script>
   </body>
 </html>

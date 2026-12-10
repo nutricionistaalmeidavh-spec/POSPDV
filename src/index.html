@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>POSPDV — Vendas</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="modern-ui.css" />
   </head>
   <body>
     <div class="app">
@@ -48,7 +49,8 @@
         <button class="icon" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="menu">
           ☰
         </button>
-        <button class="active">Vendas (PDV)</button><button id="retomar">Retomar comanda</button
+        <button class="active">Vendas (PDV)</button
+        ><button id="retomar" title="Buscar comanda (F3)">Buscar comanda (F3)</button
         ><button onclick="location.href='mesas.html'">Mesas</button
         ><button onclick="location.href='comandas.html'">Comandas</button
         ><button onclick="location.href='catalogo.html'">Produtos</button
@@ -292,5 +294,6 @@
       </div>
     </div>
     <script type="module" src="app.js"></script>
+    <script type="module" src="modern-ui.js"></script>
   </body>
 </html>
