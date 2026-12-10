@@ -1,0 +1,163 @@
+const step = (page, target, title, text) => ({ page, target, title, text });
+export const guides = [
+  {
+    id: 'inicio',
+    title: 'Conheça o POSPDV',
+    description: 'Menu, frente de caixa e atalhos.',
+    steps: [
+      step('index.html', '#menu-btn', 'Encontre os módulos', 'O menu reúne as telas disponíveis para seu perfil. Alt+M recolhe ou expande o menu lateral.'),
+      step('index.html', '#banner', 'Confira o caixa', 'Antes de vender, confira se existe um turno aberto. O aviso indica quando é preciso abrir o caixa.'),
+      step('index.html', '#barcode', 'Localize produtos', 'Use F5 para digitar ou bipar um código. F2 permite consultar produtos.'),
+      step('index.html', '[data-k="F9"]', 'Conheça os atalhos', 'F3 busca comandas, F6 informa cliente, F8 envia à cozinha e F9 abre o pagamento. Nenhuma operação é executada por este guia.'),
+    ],
+  },
+  {
+    id: 'configuracao',
+    title: 'Prepare o estabelecimento',
+    description: 'Identidade, equipe, equipamentos e segurança.',
+    admin: true,
+    steps: [
+      step('configuracoes.html', '#business-form', 'Identidade da loja', 'Abra o painel Identidade do estabelecimento e configure nome, logo e tema. Salve somente quando estiver correto.'),
+      step('configuracoes.html', '#user-form', 'Cadastre a equipe', 'Em Usuários locais, crie acessos individuais e atribua permissões conforme a função.'),
+      step('configuracoes.html', '#setup-network', 'Conecte os dispositivos', 'Se usar garçons ou cozinha em rede, abra o assistente existente de conexão e siga suas instruções.'),
+      step('configuracoes.html', '#setup-hardware', 'Configure equipamentos', 'Use o assistente de equipamentos caso tenha impressora, balança ou gaveta.'),
+      step('configuracoes.html', '#auto-backup-form', 'Proteja seus dados', 'Configure e confira a rotina de backup. Não é necessário restaurar nada para concluir este guia.'),
+    ],
+  },
+  {
+    id: 'produto',
+    title: 'Cadastre seu primeiro produto',
+    description: 'Do cadastro à publicação no cardápio.',
+    catalog: true,
+    steps: [
+      step('catalogo.html', '#new', 'Novo produto', 'Clique em Novo produto para iniciar um cadastro.'),
+      step('catalogo.html', '#form [name="name"]', 'Preencha o cadastro', 'Informe nome, preço e a quantidade quando exigida pelo formulário. Confira a unidade e a disponibilidade; código, foto e opções complementares ficam no editor.'),
+      step('catalogo.html', '#advanced', 'Personalize se necessário', 'Adicione foto, variações, adicionais ou composição de combo apenas quando fizerem sentido para o produto.'),
+      step('catalogo.html', '#form button[type="submit"]', 'Salve no cardápio', 'Revise os dados e clique em Salvar no cardápio. Confira o resultado na lista antes de concluir.'),
+    ],
+  },
+  {
+    id: 'caixa',
+    title: 'Abra e feche o caixa',
+    description: 'Turno, suprimento, sangria e conferência.',
+    steps: [
+      step('financeiro.html', '#shift-actions', 'Abra o turno', 'Em Caixa atual, escolha a abertura e informe o valor inicial. Confirme apenas se estiver iniciando um turno real.'),
+      step('financeiro.html', '#moves', 'Movimentações', 'Registre suprimentos e sangrias pelos controles do caixa quando necessário. Confira o histórico.'),
+      step('financeiro.html', '#shift-actions', 'Fechamento', 'No fim do expediente, confira o dinheiro e demais pagamentos antes de confirmar o fechamento. Não feche um turno em andamento apenas para treinar.'),
+    ],
+  },
+  {
+    id: 'venda',
+    title: 'Registre uma venda',
+    description: 'Produto, quantidade, cozinha e pagamento.',
+    steps: [
+      step('index.html', '#banner', 'Verifique os pré-requisitos', 'É preciso ter caixa aberto e pelo menos um produto cadastrado e disponível.'),
+      step('index.html', '#barcode', 'Adicione itens', 'Bipe ou digite o código (F5), ou consulte pelo F2. Confira quantidade e itens adicionados.'),
+      step('index.html', '#itens', 'Revise a comanda', 'Confira preços, quantidades e cliente. Use os atalhos de desconto ou remoção somente se necessário.'),
+      step('index.html', '[data-k="F8"]', 'Envie para preparo', 'Se houver preparo na cozinha, use F8. O envio é real e deve ocorrer somente em um pedido válido.'),
+      step('index.html', '[data-k="F9"]', 'Receba e finalize', 'Use F9 e confira a forma de pagamento e o total. Confirme somente após receber o valor real.'),
+    ],
+  },
+  {
+    id: 'mesas',
+    title: 'Atenda mesas e comandas',
+    description: 'Abertura, acompanhamento e fechamento.',
+    steps: [
+      step('mesas.html', '#tables', 'Selecione a mesa', 'Escolha uma mesa disponível para abrir atendimento. O administrador pode cadastrar mesas pelo botão Novo.'),
+      step('comandas.html', '#new', 'Crie ou localize a comanda', 'Use Nova comanda ou a busca para retomar um pedido existente. Não abra duplicatas.'),
+      step('index.html', '#retomar', 'Adicione os pedidos', 'Retome a comanda no caixa e registre os itens.'),
+      step('comandas.html', '#details', 'Acompanhe e encerre', 'Selecione a comanda para revisar os itens e registrar o pagamento quando o atendimento terminar.'),
+    ],
+  },
+  {
+    id: 'cozinha',
+    title: 'Opere a cozinha (KDS)',
+    description: 'Fila, preparo e entrega.',
+    steps: [
+      step('kds.html', '#board', 'Confira a fila', 'A cozinha exibe os pedidos enviados para cada estação. Escolha um pedido real recebido.'),
+      step('kds.html', '#n-pre', 'Inicie o preparo', 'Use a ação de início no cartão do pedido quando a produção começar. Observe o tempo de preparo.'),
+      step('kds.html', '#n-pro', 'Marque como pronto', 'Atualize o status quando o preparo terminar e entregue conforme o fluxo do estabelecimento.'),
+    ],
+  },
+  {
+    id: 'estoque',
+    title: 'Controle estoque e receitas',
+    description: 'Ingredientes, entradas, fichas técnicas e validade.',
+    admin: true,
+    steps: [
+      step('estoque.html', '#new', 'Cadastre ingredientes', 'Informe a unidade de medida e o saldo inicial real.'),
+      step('estoque.html', '#details', 'Registre movimentações', 'Selecione um ingrediente e registre compras, ajustes ou perdas conforme a operação.'),
+      step('fichas.html', '#recipe-form', 'Monte a ficha técnica', 'Selecione o produto, ingredientes e quantidades para estimar custo e vincular a produção ao estoque.'),
+      step('lotes.html', '#new', 'Controle lotes e validade', 'Informe lote, quantidade e vencimento na entrada; acompanhe os lotes para priorizar o consumo.'),
+    ],
+  },
+  {
+    id: 'delivery',
+    title: 'Receba pedidos de delivery',
+    description: 'Cliente, entrega, retirada e acompanhamento.',
+    steps: [
+      step('delivery.html', '#zone-form', 'Confira regiões e taxas', 'Se autorizado, configure as áreas atendidas e respectivas taxas. Caso contrário, solicite ao administrador.'),
+      step('delivery.html', '#new', 'Novo pedido', 'Informe cliente, canal e endereço quando houver entrega. Revise a taxa antes de criar o pedido.'),
+      step('delivery.html', '#details', 'Acompanhe o pedido', 'Selecione o pedido e acompanhe produção, saída, entrega ou retirada.'),
+    ],
+  },
+  {
+    id: 'financeiro',
+    title: 'Gerencie contas',
+    description: 'Contas a pagar e receber.',
+    admin: true,
+    steps: [
+      step('financeiro.html', '#new-account', 'Cadastre uma conta', 'Informe tipo, descrição, valor e vencimento reais.'),
+      step('financeiro.html', '#accounts', 'Acompanhe vencimentos', 'Use o filtro para encontrar contas e revisar a situação.'),
+      step('financeiro.html', '#account-detail', 'Registre a liquidação', 'Selecione a conta e confirme a liquidação apenas quando o recebimento ou pagamento realmente ocorrer.'),
+    ],
+  },
+  {
+    id: 'equipamentos',
+    title: 'Impressora, balança e etiquetas',
+    description: 'Configuração e diagnóstico dos periféricos.',
+    admin: true,
+    steps: [
+      step('equipamentos.html', '#printer-form', 'Configure a impressora', 'Escolha o perfil e a fila instalada ou conexão de rede compatível.'),
+      step('equipamentos.html', '#scale-form', 'Configure a balança', 'Confira modelo, porta e parâmetros. Use a leitura estável ou diagnóstico antes da operação.'),
+      step('equipamentos.html', '#label-form', 'Emita etiquetas', 'Selecione o produto e confira a configuração da impressora antes de imprimir.'),
+    ],
+  },
+  {
+    id: 'relatorios',
+    title: 'Analise resultados',
+    description: 'Indicadores, períodos e exportações.',
+    admin: true,
+    steps: [
+      step('relatorios.html', '#period', 'Escolha o período', 'Defina as datas e aplique para atualizar os indicadores.'),
+      step('relatorios.html', '#trend', 'Interprete as vendas', 'Compare faturamento, formas de pagamento e horários de movimento.'),
+      step('relatorios.html', '#menu-matrix', 'Avalie o cardápio', 'Confira a relação de popularidade e margem dos produtos quando houver dados de custo.'),
+      step('relatorios.html', '#export-options', 'Exporte os resultados', 'Escolha as seções e exporte em PDF ou Excel conforme necessário.'),
+    ],
+  },
+];
+
+export function availableGuides(user) {
+  if (!user) return [];
+  if (user.role === 'admin') return guides;
+  if (user.role !== 'cashier') return [];
+  return guides.filter((g) => !g.admin && (!g.catalog || user.catalogAllowed === true));
+}
+
+export function progressKey(user) {
+  return 'pospdv:onboarding:v1:' + encodeURIComponent(user.id || user.role + ':' + user.name);
+}
+
+export function normalizeProgress(raw, allowed) {
+  const input = raw && typeof raw === 'object' ? raw : {};
+  const guide = allowed.find((g) => g.id === input.active);
+  const completed = Array.isArray(input.completed) ? input.completed : [];
+  return {
+    welcomed: input.welcomed === true,
+    hints: input.hints !== false,
+    active: guide?.id || null,
+    step: guide && Number.isInteger(input.step) && input.step >= 0 && input.step < guide.steps.length ? input.step : 0,
+    paused: input.paused === true,
+    completed: [...new Set(completed.filter((id) => allowed.some((g) => g.id === id)))],
+  };
+}
