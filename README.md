@@ -1,14 +1,13 @@
 # POSPDV
-## Tela de vendas (PDV)
 
-`src/index.html` — tela de vendas do FoodPDV Pro em HTML/CSS/JS puro, pronta para carregar no Electron (`win.loadFile('src/index.html')`) ou abrir no navegador.
+PDV para restaurantes e fast-food. Interface original preservada nas telas de vendas, cozinha e estoque.
 
-- Códigos de exemplo: `1001`, `1002`, `1003` (Enter no campo de código).
-- Atalhos: F5 código, F9 finalizar, Del cancelar item, F12 cancelar venda.
-- Catálogo em `src/app.js` (`PRODUTOS`) é mock — ligar à base real.
+## Executar
 
-## Telas Nexus
+Requer Node.js 22.13 ou posterior (SQLite nativo). `npm start` e abra `http://127.0.0.1:3210`. Não requer instalação de pacotes ou serviços externos. Cadastre produtos em **Produtos** na frente de caixa; o catálogo inicia vazio. A tela de cadastro é provisória. `npm run check` e `npm test` verificam o núcleo.
 
-- `src/kds.html` — Cozinha (KDS) em Kanban: Recebido → Em preparo → Pronto, com cronômetro ao vivo; pedido passa a "Atrasado" após 6 min em preparo (`LIMITE_PREPARO` em `kds.js`).
-- `src/estoque.html` — Controle de Estoque: KPIs calculados, busca/filtro por categoria, painel do item selecionado com ajuste e movimentação.
-- Estilo compartilhado em `src/nexus.css`. Dados são mock em cada `.js`.
+- Frente de caixa: F2 consulta, F5 código, F6 cliente, F7 desconto, F8 envio à cozinha, F9/F10 pagamento manual, F11 impressão da tela, Del remoção de item não enviado, F12 cancelamento com motivo.
+- KDS: pedidos reais por estação, cronômetros, fila, prioridade e entrega.
+- Estoque: protótipo visual, não integrado nesta fase.
+- Dados em `data/pos.sqlite`; não apagar nem versionar a pasta.
+- [Contratos e limites P0–P4](docs/P0-P4.md).
