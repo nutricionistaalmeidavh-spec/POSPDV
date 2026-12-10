@@ -1,4 +1,5 @@
 import { availableAt, stockAt, MAIN } from './stock-logistics.js';
+import { validPermissions } from '../src/permissions.js';
 import { createHash } from 'node:crypto';
 import { RuleError } from './domain.js';
 const arrays = [
@@ -66,6 +67,21 @@ export function validateBackup(b) {
       unique(s.shifts, 'id'),
     'Chaves inválidas ou duplicadas',
   );
+  if (s.recipeVersions !== undefined) {
+    assert(Array.isArray(s.recipeVersions) &&
+      s.recipeVersions.every((r) => r && typeof r.code === 'string' && num(r.version) && r.version > 0 &&
+        Number.isFinite(r.yield) && r.yield > 0 && Array.isArray(r.items) &&
+        r.items.every((l) => typeof l.code === 'string' && num(l.qty) && l.qty > 0)) &&
+      new Set(s.recipeVersions.map((r) => r.code + ':' + r.version)).size === s.recipeVersions.length,
+      'Histórico de fichas inválido');
+  }
+  assert(s.products.every((p) => !p.variantOf ||
+    (p.variantOf !== p.code && typeof p.variantName === 'string' && p.variantName.trim() &&
+      s.products.some((x) => x.code === p.variantOf && !x.variantOf))), 'Variante de produto inválida');
+  assert(s.customers.every((c) => c.addresses === undefined ||
+    (Array.isArray(c.addresses) && c.addresses.length <= 30 && unique(c.addresses, 'id') &&
+      c.addresses.every((a) => typeof a.label === 'string' && a.label.trim() && typeof a.address === 'string' && a.address.trim()))),
+    'Endereços de cliente inválidos');
   for (const key of ['suppliers', 'purchases']) {
     if (s[key] !== undefined)
       assert(Array.isArray(s[key]) && unique(s[key], 'id'), 'Cadastro comercial inválido: ' + key);
@@ -220,7 +236,9 @@ export function validateBackup(b) {
         ['admin', 'cashier'].includes(u.role) &&
         typeof u.username === 'string' &&
         /^[a-f0-9]{128}$/.test(u.passwordHash) &&
-        /^[a-f0-9]{32}$/.test(u.salt),
+        /^[a-f0-9]{32}$/.test(u.salt) &&
+        (u.permissions === undefined || validPermissions(u.permissions)) &&
+        (u.recoveryHash === undefined || /^[a-f0-9]{64}$/.test(u.recoveryHash)),
     ) &&
       (!s.users.length || s.users.some((u) => u.role === 'admin' && u.active)),
     'Usuários inválidos',
@@ -269,6 +287,8 @@ export function validateBackup(b) {
   }
   const next = structuredClone(s);
   next.undoItems = [];
+  // A restauração de uma cópia antiga não deve reativar uma chave de uso único já consumida.
+  for (const u of next.users) delete u.recoveryHash;
   for (const o of next.orders || []) delete o.lastRemovedId;
   for (const j of next.printJobs || [])
     if (['pending', 'sending'].includes(j.status)) {

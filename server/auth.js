@@ -88,7 +88,7 @@ export function userOperation(s, a, p, now) {
     if (p.permissions === null) delete u.permissions;
     else u.permissions = [...p.permissions];
     u.catalogAllowed = allowedGroup(u, 'catalog');
-    u.credentialVersion++;
+    // Sessions resolve the current user on every request, so permissions take effect immediately.
   } else if (a === 'user.password') {
     check(validPassword(p.password), 'Senha deve ter 10–128 caracteres');
     Object.assign(u, passwordData(p.password));
@@ -99,13 +99,13 @@ export function userOperation(s, a, p, now) {
     u.catalogAllowed = p.allowed;
     if (Array.isArray(u.permissions))
       u.permissions = [...u.permissions.filter((k) => k !== 'catalog'), ...(p.allowed ? ['catalog'] : [])];
-    u.credentialVersion++;
   } else if (a === 'user.disable') {
     check(
       u.role !== 'admin' || s.users.filter((x) => x.active && x.role === 'admin').length > 1,
       'Não é possível revogar o último administrador',
     );
     u.active = false;
+    delete u.recoveryHash;
     u.credentialVersion++;
   } else if (a === 'user.enable') {
     u.active = true;

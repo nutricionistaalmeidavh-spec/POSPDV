@@ -13,7 +13,7 @@ Núcleo local, SQLite, sem API paga ou dependência de internet para operações
 - Comprovante não fiscal por texto, copiável offline ou abertura opcional do WhatsApp para envio manual. Não há API de disparo.
 
 ## P6
-- Permissões granulares por grupo de ações para caixas, mantendo administração exclusiva. Usuários antigos conservam as permissões legadas. Chave de recuperação local de uso único, gerada previamente por administrador; armazenar fora do computador.
+- Permissões granulares por grupo de ações para caixas, mantendo administração exclusiva. Usuários antigos conservam as permissões legadas. Chave de recuperação local de uso único, gerada previamente por administrador; armazenar fora do computador; gerar nova chave após restaurar backup.
 - Auditoria de comandos por usuário e aprovação, com paginação e busca; diagnóstico local sem senhas.
 - Contagem de caixa por denominação, motivo e aprovação administrativa opcional. Mantido um turno de caixa aberto por instalação.
 - Comissão percentual opcional sobre receita líquida de venda vinculada ao garçom, separada de gorjeta, com conta a pagar. Devoluções reduzem comissão ainda não liquidada; comissões já pagas não são estornadas automaticamente.

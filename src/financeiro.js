@@ -341,7 +341,7 @@ function detail(a) {
           $('edit-month-dialog').showModal();
         }),
       );
-    if (!a.settlements.length && a.category !== 'sale_credit' && !a.purchaseId)
+    if (!a.settlements.length && !['sale_credit', 'sale_refund', 'commission', 'inventory_return'].includes(a.category) && !a.purchaseId)
       row.append(
         button(
           'Cancelar conta',
@@ -358,22 +358,55 @@ function detail(a) {
     d.append(row);
   }
 }
-async function closeByDenominations() {
-  const denominations = [];
+function closeByDenominations() {
+  const dialog = document.createElement('dialog');
+  const form = document.createElement('form');
+  const title = document.createElement('h2');
+  title.textContent = 'Contagem de cédulas e moedas';
+  const grid = document.createElement('div');
+  grid.className = 'formrow';
+  const total = document.createElement('p');
+  const controls = [];
   for (const value of [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 25, 10, 5, 1]) {
-    const raw = prompt('Quantidade de ' + money(value), '0');
-    if (raw === null) return;
-    const qty = Number(raw);
-    if (!Number.isSafeInteger(qty) || qty < 0) throw Error('Quantidade inválida');
-    if (qty) denominations.push({ value, qty });
+    const label = document.createElement('label');
+    label.className = 'field';
+    label.textContent = money(value);
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0';
+    input.max = '100000';
+    input.step = '1';
+    input.value = '0';
+    input.required = true;
+    label.append(input);
+    grid.append(label);
+    controls.push({ value, input });
   }
-  const counted = denominations.reduce((n, r) => n + r.value * r.qty, 0);
-  const reason = prompt('Observação do fechamento (opcional)', '');
-  if (reason === null) return;
-  if (!confirm('Fechar turno com ' + money(counted) + '?')) return;
-  await act('cash.close', { counted, denominations, reason });
-  await refresh();
-  feedback('Caixa fechado.');
+  const reason = document.createElement('textarea');
+  reason.placeholder = 'Observação do fechamento (opcional)';
+  reason.maxLength = 500;
+  const values = () => controls.map(({value, input}) => ({value, qty: Number(input.value)})).filter((r) => r.qty > 0);
+  const sum = (rows) => rows.reduce((n, r) => n + r.value * r.qty, 0);
+  const update = () => { total.textContent = 'Total contado: ' + money(sum(values())); };
+  const submit = document.createElement('button');
+  submit.className = 'btn primary';
+  submit.textContent = 'Confirmar fechamento';
+  form.append(title, grid, total, reason, submit, button('Cancelar', () => dialog.close()));
+  form.oninput = update;
+  form.onsubmit = locked(async () => {
+    const denominations = values();
+    const counted = sum(denominations);
+    if (!confirm('Fechar turno com ' + money(counted) + '?')) return;
+    await act('cash.close', { counted, denominations, reason: reason.value });
+    dialog.close();
+    await refresh();
+    feedback('Caixa fechado.');
+  });
+  update();
+  dialog.append(form);
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
 }
 function cash(kind) {
   mode = kind;

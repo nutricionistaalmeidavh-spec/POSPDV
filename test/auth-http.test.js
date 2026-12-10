@@ -98,6 +98,12 @@ test('first access, local login, cashier permissions and session revocation', as
   );
   assert.equal(permission.status, 200);
   assert.equal((await save(cashier, { name: 'Suco', price: 700 })).status, 200);
+  assert.equal((await post('/api/command', { action: 'user.permissions', data: { id: user.id, permissions: ['orders'] } }, admin)).status, 200);
+  assert.equal((await get('/api/state', cashier)).status, 200);
+  assert.equal((await save(cashier, { name: 'Negado novamente', price: 100 })).status, 403);
+  assert.equal((await post('/api/command', { action: 'order.pay', data: {} }, cashier)).status, 403);
+  assert.equal((await post('/api/command', { action: 'user.permissions', data: { id: user.id, permissions: null } }, admin)).status, 200);
+  assert.equal((await post('/api/command', { action: 'user.catalogPermission', data: { id: user.id, allowed: true } }, admin)).status, 200);
   assert.equal(
     (
       await post(
