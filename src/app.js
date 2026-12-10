@@ -214,7 +214,11 @@ const actions = {
   F9: async () => {
     if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de finalizar a venda.');
     if (!order?.items.length) return;
-    if (order.serviceEnabled && order.serviceFee && !confirm('Cliente aceita a taxa de serviço de ' + money(order.serviceFee) + '?')) {
+    if (
+      order.serviceEnabled &&
+      order.serviceFee &&
+      !confirm('Cliente aceita a taxa de serviço de ' + money(order.serviceFee) + '?')
+    ) {
       await command('order.service', { id: order.id, enabled: false });
       await refresh();
     }
