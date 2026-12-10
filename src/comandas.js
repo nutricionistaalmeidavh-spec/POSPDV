@@ -1,15 +1,42 @@
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
+import { searchOrders } from './api.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
 let snapshot,
   selected = null,
   payOrder = null,
-  cancelOrder = null;
+  cancelOrder = null,
+  // Resultado da busca no servidor (histórico paginado); null = lista operacional do estado atual.
+  remote = null,
+  searchSeq = 0;
 const statuses = { open: 'Em aberto', paid: 'Paga', cancelled: 'Cancelada', merged: 'Unida' },
   methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro' };
-const order = () => snapshot.orders.find((o) => o.id === selected);
-const local = (o) => snapshot.tables.find((t) => t.id === o.table)?.name || o.channel;
+const order = () =>
+  snapshot.orders.find((o) => o.id === selected) || remote?.orders.find((o) => o.id === selected);
+const local = (o) =>
+  [
+    o.card ? 'Comanda ' + o.card : '',
+    snapshot.tables.find((t) => t.id === o.table)?.name || (o.card ? '' : o.channel),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+// Sem texto e no filtro "Em aberto" a lista vem do estado em tempo real; qualquer busca ou outro
+// filtro consulta o banco no servidor, paginado.
+async function search(more = false) {
+  const q = $('search').value.trim(),
+    status = $('filter').value;
+  if (!q && status === 'open') {
+    remote = null;
+    return render();
+  }
+  const my = ++searchSeq;
+  const r = await searchOrders({ q, status, limit: 50, before: more ? remote?.next : null });
+  if (my !== searchSeq) return;
+  remote = more && remote ? { orders: [...remote.orders, ...r.orders], next: r.next } : r;
+  render();
+}
 async function refresh() {
   snapshot = await load();
+  if (remote) await search().catch(() => {});
   render();
 }
 function detail(o) {
@@ -119,9 +146,9 @@ function render() {
   $('metrics').innerHTML =
     metric('Em aberto', open.length, true) +
     metric('Consumo aberto', money(open.reduce((s, o) => s + o.total, 0))) +
-    metric('Pagas (histórico)', paid.length) +
-    metric('Total pago (histórico)', money(paid.reduce((s, o) => s + o.total, 0)));
-  const filtered = filterOrders(os, $('filter').value, $('search').value, snapshot.tables);
+    metric('Pagas (turno/24h)', paid.length) +
+    metric('Total pago (turno/24h)', money(paid.reduce((s, o) => s + o.total, 0)));
+  const filtered = remote ? remote.orders : filterOrders(os, 'open', '', snapshot.tables);
   $('orders').replaceChildren();
   for (const o of filtered) {
     const tr = document.createElement('tr');
@@ -157,6 +184,14 @@ function render() {
     $('orders').append(tr);
   }
   $('empty').hidden = !!filtered.length;
+  if (remote?.next != null) {
+    const tr = document.createElement('tr'),
+      td = document.createElement('td');
+    td.colSpan = 6;
+    td.append(button('Carregar mais', () => search(true).catch((e) => feedback(e.message, true))));
+    tr.append(td);
+    $('orders').append(tr);
+  }
   detail(order());
 }
 function newOrder() {
@@ -236,9 +271,17 @@ $('new-form').onsubmit = locked(async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
   const channel = f.get('channel'),
-    table = f.get('table');
+    table = f.get('table'),
+    card = String(f.get('card') || '').trim(),
+    customer = String(f.get('customer') || '').trim();
   if (channel === 'Mesa' && !table) throw Error('Selecione uma mesa');
-  const o = await act('order.open', { channel, ...(channel === 'Mesa' ? { table } : {}) });
+  if (channel === 'Comanda' && !card) throw Error('Informe o número da comanda');
+  const o = await act('order.open', {
+    channel,
+    ...(channel === 'Mesa' ? { table } : {}),
+    ...(card ? { card } : {}),
+    ...(customer ? { customer } : {}),
+  });
   $('new-dialog').close();
   openCash(o.id);
 });
@@ -263,5 +306,9 @@ $('new-close').onclick = () => $('new-dialog').close();
 $('pay-close').onclick = () => $('pay-dialog').close();
 $('cancel-close').onclick = () => $('cancel-dialog').close();
 $('add-pay').onclick = () => payRow();
-$('search').oninput = $('filter').onchange = render;
+let searchTimer;
+$('search').oninput = $('filter').onchange = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => search().catch((e) => feedback(e.message, true)), 200);
+};
 livePage(refresh);

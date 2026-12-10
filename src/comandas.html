@@ -53,7 +53,7 @@
               <input
                 id="search"
                 aria-label="Buscar comanda"
-                placeholder="Número, cliente, mesa ou canal"
+                placeholder="Nº do pedido, comanda, cliente, mesa ou canal"
               /><select id="filter" aria-label="Status">
                 <option value="open">Em aberto</option>
                 <option value="all">Todas</option>
@@ -88,6 +88,7 @@
               <label class="field"
                 >Canal<select name="channel">
                   <option>Balcão</option>
+                  <option>Comanda</option>
                   <option>Retirada</option>
                   <option>Delivery</option>
                   <option>Mesa</option>
@@ -95,6 +96,18 @@
               >
             </div>
             <label class="field" id="table-field" hidden>Mesa<select name="table"></select></label>
+            <div class="formrow">
+              <label class="field"
+                >Nº da comanda/cartão (opcional, obrigatório no canal Comanda)<input
+                  name="card"
+                  maxlength="20"
+                  autocomplete="off"
+                  pattern="[0-9A-Za-z\-]{1,20}"
+              /></label>
+              <label class="field"
+                >Cliente (opcional)<input name="customer" maxlength="120" autocomplete="off"
+              /></label>
+            </div>
             <div class="actions" style="margin-top: 14px">
               <button class="btn primary">Abrir comanda</button
               ><button type="button" class="btn" id="new-close">Cancelar</button>
