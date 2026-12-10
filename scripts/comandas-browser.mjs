@@ -48,7 +48,6 @@ try {
   await command('product.save', { code: '1001', name: 'Chopp', price: 1200, station: 'Nenhum' });
   await command('cash.open', { opening: 0 });
   await command('settings.service', { serviceBps: 1000, serviceMode: 'individual' });
-  await command('settings.service', { serviceBps: 1000, serviceMode: 'individual' });
   // Histórico: 120 pedidos pagos para exercitar a paginação.
   for (let i = 0; i < 120; i++) {
     const o = await command('order.open', { customer: 'Hist ' + i });
@@ -109,33 +108,9 @@ try {
   assert.equal(receipt.status, 200);
   assert.equal(receipt.headers.get('content-type'), 'application/pdf');
 
-  // Verifica taxa, saldo e repasse via interface em banco isolado.
-  await page.goto(base + '/comandas.html');
-  await page.locator('#orders tr', { hasText: 'Comanda 33' }).click();
-  await page.locator('#details', { hasText: 'Ana' }).waitFor();
-  const state = await (await fetch(base + '/api/state')).json();
-  const serviceOrder = state.orders.find((o) => o.card === '33');
-  assert.equal(serviceOrder.serviceFee, 120);
-  await command('order.pay', { id: serviceOrder.id, payments: [{ method: 'cash', amount: 1320 }] });
-  await page.goto(base + '/financeiro.html');
-  await page.locator('#service-balances', { hasText: 'Ana' }).waitFor();
-  await page.locator('#service-balances').getByRole('button', { name: 'Repassar' }).click();
-  await page.locator('#service-payout-form input[name="reason"]').fill('Teste de repasse');
-  await page.locator('#service-payout-form select[name="method"]').selectOption('cash');
-  page.once('dialog', (d) => d.dismiss());
-  await page.locator('#service-payout-form').getByRole('button', { name: 'Confirmar repasse' }).click();
-  await page.locator('#service-payouts', { hasText: 'Ana' }).waitFor();
-  const after = await (await fetch(base + '/api/state')).json();
-  const fee = after.accounts.find((a) => a.service?.orderId === serviceOrder.id);
-  assert.equal(fee.settlements[0].amount, 120);
-  const receipt = await fetch(base + '/api/service/receipt.pdf?id=' + fee.settlements[0].payoutId);
-  assert.equal(receipt.status, 200);
-  assert.equal(receipt.headers.get('content-type'), 'application/pdf');
-
   // Comandas: busca no servidor pelo histórico e "Carregar mais".
   await page.goto(base + '/comandas.html');
   await page.selectOption('#filter', 'paid');
-  await page.locator('#search').fill('Hist');
   await page.locator('#search').fill('Hist');
   await page.locator('#orders tr', { hasText: 'Hist 119' }).waitFor();
   assert.equal(await page.locator('#orders tr', { hasText: 'Hist' }).count(), 50);
