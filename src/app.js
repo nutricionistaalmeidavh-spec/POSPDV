@@ -77,6 +77,8 @@ function render() {
     .join('');
   $('count').textContent = '(' + items.length + ' itens)';
   $('subtotal').textContent = money(order?.subtotal || 0);
+  $('service-total').hidden = !order?.serviceFee;
+  $('service-amount').textContent = money(order?.serviceFee || 0);
   $('total').textContent = money(order?.total || 0);
   $('cliente-atual').textContent = 'Cliente: ' + (order?.customer || 'Consumidor Final') + ' (F6)';
   $('comanda-atual').textContent = order
@@ -84,7 +86,6 @@ function render() {
       order.number +
       (order.card ? ' • Comanda ' + order.card : '') +
       (order.waiter ? ' • Garçom: ' + order.waiter : '') +
-      (order.serviceFee ? ' • Serviço: ' + money(order.serviceFee) : '') +
       (order.table ? ' • ' + (data?.tables.find((t) => t.id === order.table)?.name || 'Mesa') : '')
     : 'Mesa/Comanda: —';
 }
