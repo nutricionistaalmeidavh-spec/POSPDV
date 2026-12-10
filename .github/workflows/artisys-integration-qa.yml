@@ -1,0 +1,43 @@
+name: Integração ArtiSys P0-P2 - QA
+on:
+  push:
+    branches: [feat/artisys-p0-p2-integracao]
+permissions:
+  contents: write
+concurrency:
+  group: artisys-p0-p2-qa
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/artisys-p0-p2-integracao
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Formatar arquivos do projeto
+        run: |
+          npm run format
+          git add src server desktop scripts test
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "style: aplica Prettier na integração P0-P2"
+            git push origin HEAD:refs/heads/feat/artisys-p0-p2-integracao
+          fi
+      - run: npm run format:check
+      - run: npm run check
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - run: npm run test:perf
+      - run: npm run test:visual
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: POSPDV-integracao-QA
+          path: qa-artifacts/
