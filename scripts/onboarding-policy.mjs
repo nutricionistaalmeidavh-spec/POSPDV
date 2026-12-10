@@ -45,9 +45,7 @@ export function checkTourPolicy({ files, before, after, pages, exceptions = [], 
   }
   for (const path of affected) {
     if (exempt.has(path)) continue;
-    const modulePage = path.startsWith('src/')
-      ? path.slice(4).replace(/\.(js|mjs|cjs|css)$/, '.html')
-      : null;
+    const modulePage = path.startsWith('src/') ? path.slice(4).replace(/\.(js|mjs|cjs|css)$/, '.html') : null;
     const covered = pageSet.has(modulePage) ? changedPages.has(modulePage) : changedPages.size > 0;
     if (!covered) {
       errors.push(
