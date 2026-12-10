@@ -342,7 +342,8 @@ function handler(secure = false) {
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'POSPDV-relatorio.xlsx',
         );
-      if (path === '/api/backup/automatic' && req.method === 'GET') return json(res, 200, autoBackup.status());
+      if (path === '/api/backup/automatic' && req.method === 'GET')
+        return json(res, 200, autoBackup.status());
       if (path === '/api/backup/automatic' && req.method === 'POST') {
         autoBackup.run();
         return json(res, 200, autoBackup.status());

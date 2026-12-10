@@ -46,29 +46,45 @@ export function commercialBreakdown(report) {
 
 export function menuEngineering(products, variableBps = null) {
   const groups = new Map();
-  const rows = products.filter((p) => p.qty > 0).map((p) => {
-    const net = p.netRevenue ?? p.revenue;
-    const variable = variableBps === null ? 0 : Math.round(net * variableBps / 10000);
-    const unitMargin = p.missingCost === 0 ? (net - p.cost - variable) / p.qty : null;
-    const row = { ...p, net, variable, unitMargin, saleUnit: p.saleUnit || 'un', category: 'Sem custo confiável' };
-    const group = groups.get(row.saleUnit) || [];
-    group.push(row);
-    groups.set(row.saleUnit, group);
-    return row;
-  });
+  const rows = products
+    .filter((p) => p.qty > 0)
+    .map((p) => {
+      const net = p.netRevenue ?? p.revenue;
+      const variable = variableBps === null ? 0 : Math.round((net * variableBps) / 10000);
+      const unitMargin = p.missingCost === 0 ? (net - p.cost - variable) / p.qty : null;
+      const row = {
+        ...p,
+        net,
+        variable,
+        unitMargin,
+        saleUnit: p.saleUnit || 'un',
+        category: 'Sem custo confiável',
+      };
+      const group = groups.get(row.saleUnit) || [];
+      group.push(row);
+      groups.set(row.saleUnit, group);
+      return row;
+    });
   const thresholds = [];
   for (const [unit, group] of groups) {
     const totalQty = group.reduce((sum, p) => sum + p.qty, 0);
     const known = group.filter((p) => p.unitMargin !== null);
     const knownQty = known.reduce((sum, p) => sum + p.qty, 0);
-    const popularity = 0.7 * totalQty / group.length;
+    const popularity = (0.7 * totalQty) / group.length;
     const margin = knownQty ? known.reduce((sum, p) => sum + p.unitMargin * p.qty, 0) / knownQty : null;
     thresholds.push({ unit, popularity, margin });
     for (const p of group) {
       p.popularity = totalQty ? p.qty / totalQty : 0;
       if (p.unitMargin === null) continue;
-      const popular = p.qty >= popularity, profitable = p.unitMargin >= margin;
-      p.category = popular ? profitable ? 'Estrela' : 'Cavalo de batalha' : profitable ? 'Quebra-cabeça' : 'Abacaxi';
+      const popular = p.qty >= popularity,
+        profitable = p.unitMargin >= margin;
+      p.category = popular
+        ? profitable
+          ? 'Estrela'
+          : 'Cavalo de batalha'
+        : profitable
+          ? 'Quebra-cabeça'
+          : 'Abacaxi';
     }
   }
   return { rows, thresholds, estimated: variableBps !== null };

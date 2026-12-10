@@ -22,7 +22,10 @@ test('engenharia usa margem unitária, separa kg e unidades e não classifica CM
 test('backup automático mantém uma cópia atualizada por dia', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pospdv-auto-test-'));
   try {
-    const store = { read: () => ({ settings: { autoBackup: true, backupRetention: 7 } }), exportBackup: () => ({ format: 'POSPDV_BACKUP', checksum: 'test' }) };
+    const store = {
+      read: () => ({ settings: { autoBackup: true, backupRetention: 7 } }),
+      exportBackup: () => ({ format: 'POSPDV_BACKUP', checksum: 'test' }),
+    };
     const runner = automaticBackup(dir, store);
     runner.run(Date.parse('2026-12-10T15:00:00Z'));
     runner.run(Date.parse('2026-12-10T18:00:00Z'));

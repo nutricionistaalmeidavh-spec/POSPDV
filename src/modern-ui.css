@@ -404,7 +404,7 @@
 }
 .menu-matrix {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin: 12px 0;
 }
@@ -420,13 +420,34 @@
   color: #222;
   font: inherit;
 }
-.matrix-card strong { font-size: 17px; }
-.matrix-card small { color: #444; }
-.matrix-card.battle { background: #e5efff; border-color: #b6cce8; }
-.matrix-card.star { background: #e0f4e6; border-color: #a5d7b7; }
-.matrix-card.dog { background: #fce8e6; border-color: #ecc0bb; }
-.matrix-card.puzzle { background: #fff0d7; border-color: #e8cf9e; }
-.matrix-card:focus-visible { outline: 3px solid #d95708; outline-offset: 2px; }
+.matrix-card strong {
+  font-size: 17px;
+}
+.matrix-card small {
+  color: #444;
+}
+.matrix-card.battle {
+  background: #e5efff;
+  border-color: #b6cce8;
+}
+.matrix-card.star {
+  background: #e0f4e6;
+  border-color: #a5d7b7;
+}
+.matrix-card.dog {
+  background: #fce8e6;
+  border-color: #ecc0bb;
+}
+.matrix-card.puzzle {
+  background: #fff0d7;
+  border-color: #e8cf9e;
+}
+.matrix-card:focus-visible {
+  outline: 3px solid #d95708;
+  outline-offset: 2px;
+}
 @media (max-width: 480px) {
-  .menu-matrix { grid-template-columns: 1fr; }
+  .menu-matrix {
+    grid-template-columns: 1fr;
+  }
 }

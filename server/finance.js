@@ -198,7 +198,10 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     let allocated = 0;
     for (const i of o.items) {
       const cumulative = allocated + i.total;
-      const discount = o.subtotal ? Math.round(o.discount * cumulative / o.subtotal) - Math.round(o.discount * allocated / o.subtotal) : 0;
+      const discount = o.subtotal
+        ? Math.round((o.discount * cumulative) / o.subtotal) -
+          Math.round((o.discount * allocated) / o.subtotal)
+        : 0;
       allocated = cumulative;
       let x = map.get(i.code) || { code: i.code, name: i.name, qty: 0, revenue: 0, cost: 0, missingCost: 0 };
       x.qty += i.qty;

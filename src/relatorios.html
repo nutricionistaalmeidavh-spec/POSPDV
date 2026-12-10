@@ -62,7 +62,10 @@
             ><button class="btn primary">Aplicar período</button><a class="btn" id="pdf" href="#">PDF</a
             ><a class="btn" id="xlsx" href="#">Excel (.xlsx)</a>
           </form>
-          <details class="advanced-settings" id="export-options"><summary>Selecionar seções do PDF e Excel</summary><div id="export-sections" class="export-sections"></div></details>
+          <details class="advanced-settings" id="export-options">
+            <summary>Selecionar seções do PDF e Excel</summary>
+            <div id="export-sections" class="export-sections"></div>
+          </details>
         </section>
         <section class="metrics" id="metrics" style="margin-top: 14px"></section>
         <div class="layout analytics-top">
@@ -153,11 +156,33 @@
         </section>
         <section class="panel analytics-block">
           <h2>Engenharia de cardápio</h2>
-          <p class="muted">Produtos vendidos no período, comparados por unidade ou kg. Popularidade alta: pelo menos 70% da média de quantidade vendida por produto. Margem alta: igual ou acima da média ponderada do grupo. Sem custo conhecido, o produto não recebe classificação. Nenhuma sugestão altera cadastros.</p>
+          <p class="muted">
+            Produtos vendidos no período, comparados por unidade ou kg. Popularidade alta: pelo menos 70% da
+            média de quantidade vendida por produto. Margem alta: igual ou acima da média ponderada do grupo.
+            Sem custo conhecido, o produto não recebe classificação. Nenhuma sugestão altera cadastros.
+          </p>
           <p id="menu-method" role="status"></p>
-          <label class="field">Unidade de venda<select id="menu-unit"><option value="un">Unidades</option><option value="kg">Quilogramas</option></select></label>
+          <label class="field"
+            >Unidade de venda<select id="menu-unit">
+              <option value="un">Unidades</option>
+              <option value="kg">Quilogramas</option>
+            </select></label
+          >
           <div class="menu-matrix" id="menu-matrix"></div>
-          <div class="listbox"><table><thead><tr><th>Produto</th><th>Quantidade</th><th>Margem por unidade/kg</th><th>Popularidade</th><th>Classificação</th></tr></thead><tbody id="menu-rows"></tbody></table></div>
+          <div class="listbox">
+            <table>
+              <thead>
+                <tr>
+                  <th>Produto</th>
+                  <th>Quantidade</th>
+                  <th>Margem por unidade/kg</th>
+                  <th>Popularidade</th>
+                  <th>Classificação</th>
+                </tr>
+              </thead>
+              <tbody id="menu-rows"></tbody>
+            </table>
+          </div>
           <p id="menu-unknown"></p>
         </section>
         <dialog id="report-details">

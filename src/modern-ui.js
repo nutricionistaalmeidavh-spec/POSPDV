@@ -288,7 +288,9 @@ cards();
 
 function applyBusiness(business) {
   if (!business) return;
-  document.documentElement.dataset.businessTheme = ['orange', 'amber', 'terracotta'].includes(business.theme) ? business.theme : 'orange';
+  document.documentElement.dataset.businessTheme = ['orange', 'amber', 'terracotta'].includes(business.theme)
+    ? business.theme
+    : 'orange';
   const shop = document.getElementById('loja');
   if (shop && business.name) shop.textContent = business.name;
   const brand = document.querySelector('.brand, .logo');
@@ -311,4 +313,8 @@ function applyBusiness(business) {
   }
 }
 document.addEventListener('pospdv-business', (e) => applyBusiness(e.detail));
-if (document.querySelector('.shell, .app')) fetch('/api/auth/status').then((r) => r.json()).then((s) => applyBusiness(s.business)).catch(() => {});
+if (document.querySelector('.shell, .app'))
+  fetch('/api/auth/status')
+    .then((r) => r.json())
+    .then((s) => applyBusiness(s.business))
+    .catch(() => {});

@@ -398,7 +398,9 @@ async function backupHistory() {
   if (!status.files.length) root.append('Nenhuma cópia automática registrada.');
 }
 async function extraSettings() {
-  const s = await load(), settings = s.settings || {}, business = settings.business || {};
+  const s = await load(),
+    settings = s.settings || {},
+    business = settings.business || {};
   const f = $('business-form').elements;
   f.name.value = business.name || 'Matriz';
   f.phone.value = business.phone || '';
@@ -415,7 +417,8 @@ async function extraSettings() {
 $('business-form').elements.logo.onchange = locked(async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5000000) throw Error('Selecione uma imagem de até 5 MB');
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5000000)
+    throw Error('Selecione uma imagem de até 5 MB');
   const bitmap = await createImageBitmap(file);
   const canvas = document.createElement('canvas');
   const scale = Math.min(1, 180 / Math.max(bitmap.width, bitmap.height));
@@ -424,19 +427,34 @@ $('business-form').elements.logo.onchange = locked(async (e) => {
   canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
   logo = canvas.toDataURL('image/webp', 0.72);
-  if (logo.length > 45000) { logo = ''; throw Error('Imagem muito complexa; tente outra.'); }
+  if (logo.length > 45000) {
+    logo = '';
+    throw Error('Imagem muito complexa; tente outra.');
+  }
   showLogo();
 });
-$('remove-logo').onclick = () => { logo = ''; $('business-form').elements.logo.value = ''; showLogo(); };
+$('remove-logo').onclick = () => {
+  logo = '';
+  $('business-form').elements.logo.value = '';
+  showLogo();
+};
 $('business-form').onsubmit = locked(async (e) => {
   const f = e.target.elements;
-  const business = await act('settings.business', { name: f.name.value, phone: f.phone.value, address: f.address.value, logo, theme: f.theme.value });
+  const business = await act('settings.business', {
+    name: f.name.value,
+    phone: f.phone.value,
+    address: f.address.value,
+    logo,
+    theme: f.theme.value,
+  });
   document.dispatchEvent(new CustomEvent('pospdv-business', { detail: business }));
   feedback('Identidade salva.');
 });
 $('analytics-form').onsubmit = locked(async (e) => {
   const f = e.target.elements;
-  await act('settings.analytics', { variableBps: f.enabled.checked ? Math.round(Number(f.percent.value) * 100) : null });
+  await act('settings.analytics', {
+    variableBps: f.enabled.checked ? Math.round(Number(f.percent.value) * 100) : null,
+  });
   feedback('Critérios de BI salvos.');
 });
 $('auto-backup-form').onsubmit = locked(async (e) => {

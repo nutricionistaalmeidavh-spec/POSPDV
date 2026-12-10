@@ -369,9 +369,16 @@ function compare(r, old) {
 }
 
 const exportGroups = [
-  ['summary','Resultado gerencial'], ['sales','Vendas'], ['products','Produtos / ABC'], ['accounts','Contas'],
-  ['kitchen','Cozinha'], ['waiters','Garçons'], ['drivers','Entregadores'], ['inventory','Estoque e perdas'],
-  ['analytics','Gráficos e evolução'], ['menu','Engenharia de cardápio'],
+  ['summary', 'Resultado gerencial'],
+  ['sales', 'Vendas'],
+  ['products', 'Produtos / ABC'],
+  ['accounts', 'Contas'],
+  ['kitchen', 'Cozinha'],
+  ['waiters', 'Garçons'],
+  ['drivers', 'Entregadores'],
+  ['inventory', 'Estoque e perdas'],
+  ['analytics', 'Gráficos e evolução'],
+  ['menu', 'Engenharia de cardápio'],
 ];
 for (const [id, label] of exportGroups) {
   const item = document.createElement('label');
@@ -387,7 +394,10 @@ function updateExports() {
   const selected = [...$('export-sections').querySelectorAll('input:checked')].map((x) => x.value);
   const params = new URLSearchParams(query);
   params.set('sections', selected.join(','));
-  for (const [id, ext] of [['pdf','pdf'],['xlsx','xlsx']]) {
+  for (const [id, ext] of [
+    ['pdf', 'pdf'],
+    ['xlsx', 'xlsx'],
+  ]) {
     const a = $(id);
     if (selected.length) a.href = '/api/report.' + ext + '?' + params;
     else a.removeAttribute('href');
@@ -395,10 +405,10 @@ function updateExports() {
   }
 }
 const categories = [
-  ['Cavalo de batalha','Popularidade alta · margem baixa','Revisar custos, porção e preço.','battle'],
-  ['Estrela','Popularidade alta · margem alta','Destacar no cardápio e manter disponibilidade.','star'],
-  ['Abacaxi','Popularidade baixa · margem baixa','Avaliar reformulação ou retirada.','dog'],
-  ['Quebra-cabeça','Popularidade baixa · margem alta','Melhorar apresentação e divulgação.','puzzle'],
+  ['Cavalo de batalha', 'Popularidade alta · margem baixa', 'Revisar custos, porção e preço.', 'battle'],
+  ['Estrela', 'Popularidade alta · margem alta', 'Destacar no cardápio e manter disponibilidade.', 'star'],
+  ['Abacaxi', 'Popularidade baixa · margem baixa', 'Avaliar reformulação ou retirada.', 'dog'],
+  ['Quebra-cabeça', 'Popularidade baixa · margem alta', 'Melhorar apresentação e divulgação.', 'puzzle'],
 ];
 $('menu-unit').onchange = () => currentReport && renderMenu(currentReport);
 function renderMenu(r) {
@@ -406,7 +416,21 @@ function renderMenu(r) {
   const unit = $('menu-unit').value;
   const group = m.rows.filter((p) => p.saleUnit === unit);
   const threshold = m.thresholds.find((x) => x.unit === unit);
-  $('menu-method').textContent = (r.variableBps == null ? 'Margem após descontos e CMV; outros custos variáveis não configurados.' : 'Margem estimada com custos variáveis adicionais de ' + (r.variableBps/100).toLocaleString('pt-BR') + '%.') + (threshold ? ' Corte de popularidade: ' + threshold.popularity.toLocaleString('pt-BR',{maximumFractionDigits:2}) + ' ' + unit + '; corte de margem: ' + (threshold.margin === null ? 'indisponível' : money(threshold.margin)) + '.' : ' Sem vendas desta unidade.');
+  $('menu-method').textContent =
+    (r.variableBps == null
+      ? 'Margem após descontos e CMV; outros custos variáveis não configurados.'
+      : 'Margem estimada com custos variáveis adicionais de ' +
+        (r.variableBps / 100).toLocaleString('pt-BR') +
+        '%.') +
+    (threshold
+      ? ' Corte de popularidade: ' +
+        threshold.popularity.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) +
+        ' ' +
+        unit +
+        '; corte de margem: ' +
+        (threshold.margin === null ? 'indisponível' : money(threshold.margin)) +
+        '.'
+      : ' Sem vendas desta unidade.');
   $('menu-matrix').replaceChildren();
   for (const [name, desc, suggestion, style] of categories) {
     const products = group.filter((p) => p.category === name);
@@ -419,17 +443,40 @@ function renderMenu(r) {
     info.textContent = desc;
     const advice = document.createElement('span');
     advice.textContent = suggestion;
-    card.append(title,info,advice);
+    card.append(title, info, advice);
     card.onclick = () => showMenuRows(name, products);
     $('menu-matrix').append(card);
   }
-  $('menu-rows').innerHTML = group.map((p) => '<tr><td>' + escape(p.name) + '</td><td>' + p.qty.toLocaleString('pt-BR') + '</td><td>' + (p.unitMargin === null ? 'Sem custo confiável' : money(p.unitMargin)) + '</td><td>' + (100*p.popularity).toFixed(1) + '%</td><td>' + escape(p.category) + '</td></tr>').join('');
+  $('menu-rows').innerHTML = group
+    .map(
+      (p) =>
+        '<tr><td>' +
+        escape(p.name) +
+        '</td><td>' +
+        p.qty.toLocaleString('pt-BR') +
+        '</td><td>' +
+        (p.unitMargin === null ? 'Sem custo confiável' : money(p.unitMargin)) +
+        '</td><td>' +
+        (100 * p.popularity).toFixed(1) +
+        '%</td><td>' +
+        escape(p.category) +
+        '</td></tr>',
+    )
+    .join('');
   const unknown = group.filter((p) => p.unitMargin === null).length;
-  $('menu-unknown').textContent = unknown ? unknown + ' produto(s) sem custo confiável. Revise as fichas técnicas antes de decidir.' : group.length ? '' : 'Nenhum produto vendido nesta unidade.';
+  $('menu-unknown').textContent = unknown
+    ? unknown + ' produto(s) sem custo confiável. Revise as fichas técnicas antes de decidir.'
+    : group.length
+      ? ''
+      : 'Nenhum produto vendido nesta unidade.';
 }
 function showMenuRows(name, products) {
   $('details-title').textContent = name;
-  $('details-content').innerHTML = products.length ? products.map((p) => line(p.name, money(p.unitMargin) + ' / ' + p.saleUnit + ' · ' + p.qty + ' vendidos')).join('') : '<p>Sem produtos nesta categoria.</p>';
+  $('details-content').innerHTML = products.length
+    ? products
+        .map((p) => line(p.name, money(p.unitMargin) + ' / ' + p.saleUnit + ' · ' + p.qty + ' vendidos'))
+        .join('')
+    : '<p>Sem produtos nesta categoria.</p>';
   $('report-details').showModal();
 }
 apply();
