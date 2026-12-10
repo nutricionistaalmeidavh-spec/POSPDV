@@ -123,7 +123,7 @@ function detail(o) {
       }),
     );
     send.disabled = !o.items.some((i) => !i.sent);
-    const pay = button('Fechar conta', () => payment(o), 'success');
+    const pay = button('Fechar conta', locked(() => payment(o)), 'success');
     pay.disabled = !o.items.length;
     a.append(
       button('Atender no caixa', () => openCash(o.id), 'primary'),
@@ -295,7 +295,13 @@ function balance() {
     $('pay-submit').disabled = true;
   }
 }
-function payment(o) {
+async function payment(o) {
+  if (o.serviceEnabled && o.serviceFee && !confirm('Cliente aceita a taxa de serviço de ' + money(o.serviceFee) + '?')) {
+    await act('order.service', { id: o.id, enabled: false });
+    await refresh();
+    o = snapshot.orders.find((x) => x.id === o.id);
+    if (!o || o.status !== 'open') throw Error('Comanda indisponível');
+  }
   payOrder = o;
   $('pay-total').textContent = 'Comanda #' + o.number + ' — ' + money(o.total);
   $('payments').replaceChildren();
