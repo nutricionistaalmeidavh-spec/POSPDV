@@ -492,6 +492,12 @@ export const guides = [
       ),
       step(
         'relatorios.html',
+        '#dre',
+        'Confira descontos e taxas',
+        'Confira descontos promocionais e taxas absorvidas pela loja. O fiado integra as vendas, mas entra no fluxo de caixa apenas quando recebido.',
+      ),
+      step(
+        'relatorios.html',
         '#export-options',
         'Exporte os resultados',
         'Escolha as seções e exporte em PDF ou Excel conforme necessário.',
