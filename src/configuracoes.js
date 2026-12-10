@@ -217,6 +217,17 @@ function renderUsers(users) {
         }),
       ),
     );
+    if (u.role === 'cashier')
+      a.append(
+        button(
+          u.catalogAllowed ? 'Revogar edição do cardápio' : 'Autorizar edição do cardápio',
+          locked(async () => {
+            await act('user.catalogPermission', { id: u.id, allowed: !u.catalogAllowed });
+            await devices();
+            feedback('Permissão de cardápio atualizada.');
+          }),
+        ),
+      );
     row.append(label, a);
     $('local-users').append(row);
   }
