@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="operacao.css" />
     <link rel="stylesheet" href="shell.css" />
     <link rel="stylesheet" href="modern-ui.css" />
+    <link rel="stylesheet" href="finance-board.css" />
   </head>
   <body class="light">
     <div class="shell">
@@ -95,6 +96,33 @@
             <div id="account-detail"></div>
           </section>
         </div>
+        <section class="panel" id="finance-planning" hidden>
+          <h2>Planejamento financeiro</h2>
+          <div class="formrow">
+            <label class="field">Buscar conta<input id="account-search" type="search" /></label>
+            <label class="field"
+              >Situação<select id="account-status">
+                <option value="">Todas</option>
+                <option value="overdue">Vencidas</option>
+                <option value="upcoming">A vencer</option>
+                <option value="partial">Parciais</option>
+                <option value="settled">Liquidadas</option>
+                <option value="cancelled">Canceladas</option>
+              </select></label
+            >
+            <label class="field">Vencimento inicial<input id="account-from" type="date" /></label>
+            <label class="field">Vencimento final<input id="account-to" type="date" /></label>
+          </div>
+          <div class="actions">
+            <button class="btn" id="save-account-filter">Salvar filtro favorito</button>
+            <button class="btn" id="load-account-filter">Aplicar favorito</button>
+            <button class="btn" id="clear-account-filter">Limpar filtros</button>
+          </div>
+          <p class="muted">Projeção dos saldos das contas filtradas, não representa saldo bancário.</p>
+          <div class="metrics" id="projection"></div>
+          <h3>Kanban de contas</h3>
+          <div id="finance-board" class="finance-board"></div>
+        </section>
         <dialog id="cash-dialog">
           <form id="cash-form">
             <h2 id="cash-title"></h2>

@@ -1,8 +1,9 @@
+import { accountBalance, filterAccounts, financeBuckets, projectedFlow } from './finance-board.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents } from './ui-model.js';
 let snapshot, mode, accountId, selected;
 const dt = (n) => (n == null ? '—' : new Date(n).toLocaleString('pt-BR'));
-const balance = (a) => a.amount - a.settlements.reduce((s, x) => s + x.amount, 0);
+const balance = accountBalance;
 const methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro' };
 const localDate = () =>
   new Intl.DateTimeFormat('en-CA', {
@@ -19,6 +20,8 @@ function render() {
   if (!snapshot) return;
   const cashier = snapshot.actor?.role === 'cashier';
   $('new-account').disabled = cashier;
+  $('finance-planning').hidden = cashier;
+  if (!cashier) renderPlanning();
   const open = snapshot.shifts.find((x) => x.closedAt == null),
     summary = snapshot.shiftSummaries.find((x) => x.id === open?.id);
   const due = snapshot.accounts.filter((a) => !a.cancelled && balance(a) > 0);
@@ -93,10 +96,7 @@ function render() {
     )
     .join('');
   $('accounts').replaceChildren();
-  for (const a of snapshot.accounts
-    .filter((a) => !$('filter').value || a.kind === $('filter').value)
-    .slice()
-    .reverse()) {
+  for (const a of filtered().slice().reverse()) {
     const tr = document.createElement('tr');
     tr.innerHTML =
       '<td><b>' +
@@ -122,6 +122,75 @@ function render() {
   }
   detail(snapshot.accounts.find((a) => a.id === selected));
 }
+const filterIds = ['filter', 'account-status', 'account-from', 'account-to', 'account-search'];
+const filterKey = () => 'pospdv-finance-filter:' + (snapshot?.actor?.name || 'local');
+function filters() {
+  const [kind, status, from, to, q] = filterIds.map((id) => $(id).value);
+  return { kind, status, from, to, q };
+}
+function filtered() {
+  return filterAccounts(snapshot.accounts, filters(), localDate());
+}
+function renderPlanning() {
+  const accounts = filtered();
+  const flow = projectedFlow(accounts);
+  $('projection').innerHTML =
+    metric('Recebíveis previstos', money(flow.receivable)) +
+    metric('Pagáveis previstos', money(flow.payable)) +
+    metric('Saldo previsto', money(flow.net));
+  const labels = {
+    overdue: 'Vencidas',
+    upcoming: 'A vencer',
+    partial: 'Parciais',
+    settled: 'Liquidadas',
+    cancelled: 'Canceladas',
+  };
+  const board = $('finance-board');
+  board.replaceChildren();
+  for (const [status, entries] of Object.entries(financeBuckets(accounts, localDate()))) {
+    const column = document.createElement('section');
+    column.className = 'panel';
+    const heading = document.createElement('h3');
+    heading.textContent = labels[status] + ' (' + entries.length + ')';
+    column.append(heading);
+    for (const a of entries) {
+      const card = button(
+        a.name + ' · ' + (a.kind === 'payable' ? 'A pagar' : 'A receber') + ' · ' + money(balance(a)),
+        () => {
+          selected = a.id;
+          render();
+          $('account-detail').scrollIntoView({ block: 'nearest' });
+        },
+      );
+      card.style.display = 'block';
+      card.style.width = '100%';
+      card.style.whiteSpace = 'normal';
+      card.title = 'Vencimento: ' + a.due;
+      column.append(card);
+    }
+    board.append(column);
+  }
+}
+$('save-account-filter').onclick = () => {
+  localStorage.setItem(filterKey(), JSON.stringify(filterIds.map((id) => $(id).value)));
+  feedback('Filtro favorito salvo neste dispositivo.');
+};
+$('load-account-filter').onclick = () => {
+  try {
+    const values = JSON.parse(localStorage.getItem(filterKey()) || 'null');
+    if (!Array.isArray(values) || values.length !== filterIds.length) throw Error('Nenhum filtro salvo.');
+    filterIds.forEach((id, i) => ($(id).value = String(values[i] || '')));
+    render();
+  } catch (e) {
+    feedback(e.message, true);
+  }
+};
+$('clear-account-filter').onclick = () => {
+  filterIds.forEach((id) => ($(id).value = ''));
+  render();
+};
+for (const id of filterIds) $(id).oninput = render;
+
 function detail(a) {
   const d = $('account-detail');
   d.replaceChildren();
