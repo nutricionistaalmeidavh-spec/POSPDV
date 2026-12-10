@@ -8,6 +8,7 @@ export function parseScaleFrame(raw,protocol='stream',divisor=1000){
  if(protocol==='toledo'&&raw.length>20&&/^\d{6}$/.test(raw.slice(2,8))){payload=raw.slice(2,8);div=(raw.charCodeAt(8)&8)?100:1000;}
  if(!payload)return {raw,stable:false,status:'empty',grams:0};
  const bad=payload.toUpperCase();if(/^(?:I|US|UNSTABLE|N|NEG|S|OL|OVERLOAD)(?:$|[\s,])/.test(bad)||bad.includes('?')||/^-/.test(bad))return {raw,stable:false,status:/^(N|NEG|-)/.test(bad)?'negative':/^(S|OL|OVERLOAD)/.test(bad)?'overload':'unstable',grams:0};
+ payload=payload.replace(/^ST[,:]\s*(?:GS[,:]\s*)?/i,'');
  const m=payload.match(/^(\+?\d{1,9}(?:[.,]\d{1,3})?)\s*(kg|g)?$/i);if(!m)throw Error('Quadro de peso não reconhecido');
  const v=Number(m[1].replace(',','.')),g=m[2]?.toLowerCase()==='g'?v:m[2]||m[1].includes('.')||m[1].includes(',')?v*1000:v*1000/div;
  if(!Number.isSafeInteger(Math.round(g))||g<=0||g>1000000) return {raw,stable:false,status:'empty',grams:0};
@@ -16,9 +17,10 @@ export function parseScaleFrame(raw,protocol='stream',divisor=1000){
 export function stableCapture(tolerance=2){let last=null;return frame=>{if(!frame?.stable||frame.grams<=0){last=null;return null;}const result=last!==null&&Math.abs(last-frame.grams)<=tolerance?frame:null;last=frame.grams;return result;};}
 export function decodeWeightedLabel(code,mode='weight'){
  if(!/^2\d{12}$/.test(code)||eanCheck(code.slice(0,-1))!==Number(code.at(-1)))throw Error('Etiqueta pesável inválida');
- if(!['weight','price','extended','legacy'].includes(mode))throw Error('Perfil inválido');
+ if(!['weight','price','extended','legacy','nexus2-weight','nexus2-price'].includes(mode))throw Error('Perfil inválido');
  const extended=mode==='extended';if(extended&&!code.startsWith('20'))throw Error('Prefixo inválido');
- if(mode==='legacy'){const decoded=decodeScaleLabel(code,{mode:'weight'});return {productCode:code.slice(1,6),grams:Number(code.slice(6,12))};}
+ if(mode.startsWith('nexus2-')){const v=decodeScaleLabel(code,{mode:mode.endsWith('weight')?'weight':'price'});if(!(v.weightGrams||v.priceCents))throw Error('Etiqueta sem valor');return {productCode:v.plu,...(v.weightGrams?{grams:v.weightGrams}:{cents:v.priceCents})};}
+ if(mode==='legacy'){const type=code[6],value=Number(code.slice(7,12));if(!['0','1'].includes(type)||!value)throw Error('Etiqueta legada inválida');return {productCode:code.slice(1,6),...(type==='0'?{cents:value}:{grams:value})};}
  const productCode=code.slice(extended?2:1,6),value=Number(code.slice(6,12));if(value<=0)throw Error('Etiqueta sem valor');return mode==='weight'?{productCode,grams:value}:{productCode,cents:value};
 }
 export function resolveWeightedLabel(products,code,mode){const v=decodeWeightedLabel(code,mode);const matches=products.filter(p=>p.active&&p.saleUnit==='kg'&&(p.code===v.productCode||(/^\d+$/.test(p.code)&&Number(p.code)===Number(v.productCode))));if(matches.length!==1)throw Error('Produto da etiqueta não encontrado ou ambíguo');const p=matches[0];if(v.cents&&p.price<=0)throw Error('Preço por kg inválido');const grams=v.grams??Math.round(v.cents*1000/p.price);if(grams<=0||grams>1000000||v.cents&&Math.round(p.price*grams/1000)!==v.cents)throw Error('Preço da etiqueta incompatível com o cadastro');return {code:p.code,qty:grams/1000,grams,label:code};}
