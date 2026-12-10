@@ -1,0 +1,18 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';import {once} from 'node:events';import {WebSocket} from 'ws';
+function connect(url,origin,auth){const ws=new WebSocket(url,{origin});const opened=once(ws,'open');const queue=[],waiting=[];ws.on('message',raw=>{const m=JSON.parse(raw);if(waiting.length)waiting.shift()(m);else queue.push(m);});const next=()=>new Promise((resolve,reject)=>{if(queue.length)return resolve(queue.shift());const timer=setTimeout(()=>reject(Error('Evento WebSocket não recebido')),3000);waiting.push(m=>{clearTimeout(timer);resolve(m);});});return {ws,next,async ready(){await opened;if(auth)ws.send(JSON.stringify({type:'auth',token:auth}));return next();}};}
+test('WebSocket: commit triggers event, waiter authentication and no privileged payload, reconnect sync',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'pospdv-ws-')),token='a'.repeat(40);const child=spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:'0',POSPDV_DATA_DIR:dir,POSPDV_LAN:'0',POSPDV_WAITERS:JSON.stringify({Ana:token})},stdio:['ignore','pipe','pipe']});const sockets=[];t.after(async()=>{for(const s of sockets)s.terminate();if(child.exitCode===null){child.kill();await once(child,'exit');}rmSync(dir,{recursive:true,force:true});});
+ const base=await new Promise((resolve,reject)=>{let output='';const timer=setTimeout(()=>reject(Error('Servidor não iniciou')),6000);child.stdout.on('data',b=>{output+=b;const m=output.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timer);resolve(m[0]);}});child.once('exit',()=>{clearTimeout(timer);reject(Error('Servidor encerrou'));});});const wsbase=base.replace('http','ws');
+ const admin=connect(wsbase+'/ws/admin',base),waiter=connect(wsbase+'/ws/waiter',base,token);sockets.push(admin.ws,waiter.ws);
+ assert.equal((await admin.ready()).type,'ready');assert.equal((await waiter.ready()).type,'ready');
+ const post=(action,data)=>fetch(base+'/api/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,data})});
+ assert.equal((await post('table.save',{id:'M',name:'Mesa 1',x:0,y:0})).status,200);
+ const a=await admin.next(),w=await waiter.next();assert.equal(a.type,'changed');assert.deepEqual(w,a);assert.equal(w.state,undefined);assert.equal(w.actor,undefined);
+ assert.equal((await post('order.add',{id:'invalid',code:'X',qty:1})).status,422);
+ assert.equal((await post('product.save',{code:'A',name:'Lanche',price:1000})).status,200);
+ assert.equal((await admin.next()).revision,a.revision+1);
+ const bad=connect(wsbase+'/ws/waiter',base,'invalid');sockets.push(bad.ws);await once(bad.ws,'open');bad.ws.send(JSON.stringify({type:'auth',token:'invalid'}));assert.equal((await once(bad.ws,'close'))[0],1008);
+ const denied=new WebSocket(wsbase+'/ws/admin',{origin:'https://evil.example'});sockets.push(denied);const denial=await once(denied,'unexpected-response');assert.equal(denial[1].statusCode,403);denial[1].resume();denied.on('error',()=>{});denied.terminate();
+ waiter.ws.close();const re=connect(wsbase+'/ws/waiter',base,token);sockets.push(re.ws);assert.equal((await re.ready()).revision,a.revision+1);
+ const s=await (await fetch(base+'/api/waiter/state',{headers:{Authorization:'Bearer '+token}})).json();assert.equal(s.products.length,1);assert.equal(s.tables.length,1);assert.equal(s.events,undefined);
+});

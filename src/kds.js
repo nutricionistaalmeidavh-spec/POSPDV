@@ -1,18 +1,23 @@
+import {startLive} from './realtime.js';
 import {state,command,escape} from './api.js';
 const $=id=>document.getElementById(id);
 const cols={received:['rec','Recebido','Há','Iniciar preparo'],preparing:['pre','Em preparo','Em preparo há','Marcar como pronto'],ready:['pro','Pronto','Pronto há','Entregar / Servir'],overdue:['atr','Atrasado','Em preparo há','Priorizar agora']};
 const mmss=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-let snapshot=null,busy=false,filter='',listMode=false;
+let snapshot=null,busy=false,filter='',listMode=false,receivedAt=0,liveMode='fallback';
+function elapsed(t){return t.elapsed+Math.max(0,Math.floor((performance.now()-receivedAt)/1000));}
+function column(t){return t.status==='preparing'&&elapsed(t)>=360?'overdue':t.column;}
 function render(){if(!snapshot)return;const tickets=snapshot.board.filter(t=>!filter||t.station===filter);
  $('board').style.gridTemplateColumns=listMode?'1fr':'';
  $('board').innerHTML=Object.entries(cols).map(([key,[css,name,label,action]])=>{
- const rows=tickets.filter(t=>t.column===key);$('n-'+css).textContent=rows.length;
- return '<section class="col c-'+css+'"><h2>'+name+'<span>'+rows.length+'</span></h2><div class="list">'+rows.map(t=>'<article class="ped"><div class="ped-h"><b>#'+t.number+'</b><span>'+escape(t.local)+' • '+escape(t.station)+'</span></div><div class="tempo">'+label+' <b>'+mmss(t.elapsed)+'</b>'+(t.priority?' • Prioritário':'')+'</div>'+t.items.map(i=>'<div class="it"><b>'+i.qty+'×</b> '+escape(i.name)+(i.options.length?' + '+escape(i.options.join(', ')):'')+(i.notes?'<br><small>'+escape(i.notes)+'</small>':'')+'</div>').join('')+'<button class="act" data-id="'+escape(t.id)+'" data-action="'+(key==='overdue'?'priority':'advance')+'" data-expected="'+escape(t.status)+'">'+action+'</button>'+(key==='overdue'?'<button class="act" data-id="'+escape(t.id)+'" data-action="advance" data-expected="preparing">Marcar como pronto</button>':'')+'</article>').join('')+'</div></section>';
+ const rows=tickets.filter(t=>column(t)===key);$('n-'+css).textContent=rows.length;
+ return '<section class="col c-'+css+'"><h2>'+name+'<span>'+rows.length+'</span></h2><div class="list">'+rows.map(t=>'<article class="ped" data-ticket="'+escape(t.id)+'" data-column="'+key+'"><div class="ped-h"><b>#'+t.number+'</b><span>'+escape(t.local)+' • '+escape(t.station)+'</span></div><div class="tempo">'+label+' <b>'+mmss(elapsed(t))+'</b>'+(t.priority?' • Prioritário':'')+'</div>'+t.items.map(i=>'<div class="it"><b>'+i.qty+'×</b> '+escape(i.name)+(i.options.length?' + '+escape(i.options.join(', ')):'')+(i.notes?'<br><small>'+escape(i.notes)+'</small>':'')+'</div>').join('')+'<button class="act" data-id="'+escape(t.id)+'" data-action="'+(key==='overdue'?'priority':'advance')+'" data-expected="'+escape(t.status)+'">'+action+'</button>'+(key==='overdue'?'<button class="act" data-id="'+escape(t.id)+'" data-action="advance" data-expected="preparing">Marcar como pronto</button>':'')+'</article>').join('')+'</div></section>';
  }).join('');
  const done=snapshot.tickets.filter(t=>Number.isFinite(t.prepMs));$('media').textContent=mmss(done.length?Math.round(done.reduce((s,t)=>s+t.prepMs,0)/done.length/1000):0);
 }
-async function refresh(){if(busy)return;busy=true;try{snapshot=await state();const select=document.querySelector('select[aria-label="Setor"]');const stations=[...new Set([...snapshot.products.map(p=>p.station),...snapshot.tickets.map(t=>t.station)].filter(x=>x!=='Nenhum'))];select.replaceChildren(new Option('Todos os setores',''),...stations.map(s=>new Option(s,s)));if(!stations.includes(filter))filter='';select.value=filter;render();$('kds-status').textContent='Servidor local conectado';}catch(e){$('kds-status').textContent=e.message;}finally{busy=false;}}
-$('board').addEventListener('click',async e=>{const b=e.target.closest('button[data-id]');if(!b||busy)return;busy=true;try{await command(b.dataset.action==='priority'?'kds.prioritize':'kds.advance',{id:b.dataset.id,expected:b.dataset.expected});}catch(err){alert(err.message);}finally{busy=false;refresh();}});
+async function refresh(){if(busy)return;busy=true;try{snapshot=await state();receivedAt=performance.now();const select=document.querySelector('select[aria-label="Setor"]');const stations=[...new Set([...snapshot.products.map(p=>p.station),...snapshot.tickets.map(t=>t.station)].filter(x=>x!=='Nenhum'))];select.replaceChildren(new Option('Todos os setores',''),...stations.map(s=>new Option(s,s)));if(!stations.includes(filter))filter='';select.value=filter;render();$('kds-status').textContent=liveMode==='live'?'Tempo real':'Contingência HTTP';}catch(e){$('kds-status').textContent=e.message;throw e;}finally{busy=false;}}
+$('board').addEventListener('click',async e=>{const b=e.target.closest('button[data-id]');if(!b||busy)return;busy=true;try{await command(b.dataset.action==='priority'?'kds.prioritize':'kds.advance',{id:b.dataset.id,expected:b.dataset.expected});}catch(err){alert(err.message);}finally{busy=false;refresh().catch(()=>{});}});
 document.querySelector('select[aria-label="Setor"]').onchange=e=>{filter=e.target.value;render();};
 document.querySelectorAll('.seg button').forEach((b,i)=>b.onclick=()=>{listMode=!!i;document.querySelectorAll('.seg button').forEach((x,j)=>x.classList.toggle('on',i===j));render();});
-refresh();setInterval(refresh,1000);
+startLive({refresh,canRefresh:()=>!busy,status:s=>{liveMode=s;$('kds-status').textContent=s==='live'?'Tempo real':'Reconectando • HTTP';}});
+// The countdown is local: no HTTP requests while the socket is healthy.
+setInterval(()=>{if(!snapshot)return;const nodes=$('board').querySelectorAll('[data-ticket]');for(const node of nodes){const t=snapshot.board.find(x=>x.id===node.dataset.ticket);if(!t)continue;if(column(t)!==node.dataset.column){render();return;}const timer=node.querySelector('.tempo b');if(timer)timer.textContent=mmss(elapsed(t));}},1000);
