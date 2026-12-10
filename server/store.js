@@ -8,7 +8,9 @@ import { randomUUID } from 'node:crypto';
 
 // Persistência normalizada:
 // - `meta`: chaves escalares/objetos da raiz do estado (settings, nextOrder, version...).
-// - `orders`: uma linha por pedido, com colunas indexadas para busca e restrições de unicidade.
+// - `orders`: uma linha por pedido (chave = id), com colunas indexadas para busca e restrições de unicidade.
+//   Na memória ficam só os pedidos "quentes" (abertos, do turno aberto, das últimas 48 h ou com
+//   entrega/produção em andamento); o histórico fica apenas no banco e é lido por SQL sob demanda.
 // - `records`: uma linha por registro das demais coleções (produtos, mesas, tickets, movimentos...).
 // O estado fica em memória (o servidor local é o único escritor); cada comando grava apenas as
 // linhas que mudaram, dentro de uma transação SQLite. Em caso de erro a memória é restaurada
@@ -28,8 +30,7 @@ CREATE TABLE IF NOT EXISTS records (
 CREATE INDEX IF NOT EXISTS records_rid ON records(collection, rid);
 CREATE UNIQUE INDEX IF NOT EXISTS products_code ON records(rid) WHERE collection = 'products';
 CREATE TABLE IF NOT EXISTS orders (
-  idx INTEGER PRIMARY KEY,
-  id TEXT NOT NULL UNIQUE,
+  id TEXT PRIMARY KEY,
   number INTEGER NOT NULL UNIQUE,
   status TEXT NOT NULL,
   channel TEXT,
@@ -55,6 +56,30 @@ const str = (v) => (v == null ? null : String(v));
 
 export function createStore(path) {
   const db = new DatabaseSync(path);
+  // P16 gravava pedidos por posição (idx). Converte para chave por id antes de criar o esquema atual.
+  const oldOrders = db.prepare("SELECT 1 FROM pragma_table_info('orders') WHERE name = 'idx'").get();
+  if (oldOrders) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec('ALTER TABLE orders RENAME TO orders_p16');
+      for (const r of db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='orders_p16' AND sql IS NOT NULL",
+        )
+        .all())
+        db.exec('DROP INDEX "' + r.name + '"');
+      db.exec(SCHEMA.replace(/PRAGMA[^;]*;/g, ''));
+      db.exec(
+        'INSERT INTO orders(id,number,status,channel,table_id,card,customer,shift_id,total,created_at,closed_at,payload) SELECT id,number,status,channel,table_id,card,customer,shift_id,total,created_at,closed_at,payload FROM orders_p16 ORDER BY idx',
+      );
+      db.exec('DROP TABLE orders_p16');
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      db.close();
+      throw e;
+    }
+  }
   db.exec(SCHEMA);
   const q = {
     metaAll: db.prepare('SELECT key, payload FROM meta'),
@@ -70,13 +95,29 @@ export function createStore(path) {
       'INSERT INTO records(collection,idx,rid,payload) VALUES(?,?,?,?) ON CONFLICT(collection,idx) DO UPDATE SET rid=excluded.rid, payload=excluded.payload',
     ),
     recDelColl: db.prepare('DELETE FROM records WHERE collection = ?'),
-    ordAll: db.prepare('SELECT payload FROM orders ORDER BY idx'),
-    ordGet: db.prepare('SELECT payload FROM orders WHERE idx = ?'),
-    ordDelIdx: db.prepare('DELETE FROM orders WHERE idx = ?'),
+    ordAll: db.prepare('SELECT payload FROM orders ORDER BY number'),
+    ordGet: db.prepare('SELECT payload FROM orders WHERE id = ?'),
+    ordCount: db.prepare('SELECT COUNT(*) n FROM orders'),
+    ordHot: db.prepare(
+      `SELECT payload FROM orders
+       WHERE status = 'open' OR shift_id = ? OR closed_at >= ?
+          OR json_extract(payload, '$.delivery.status') IN ('received','preparing','ready','out')
+       ORDER BY number`,
+    ),
+    ordRange: db.prepare('SELECT payload FROM orders WHERE closed_at >= ? AND closed_at < ? ORDER BY number'),
+    ordShiftPay: db.prepare(
+      `SELECT o.shift_id AS shift, json_extract(p.value, '$.method') AS method,
+              SUM(json_extract(p.value, '$.amount')) AS amount
+       FROM orders o, json_each(o.payload, '$.payments') p
+       WHERE o.status = 'paid' AND o.shift_id IS NOT NULL GROUP BY o.shift_id, method`,
+    ),
+    ordShiftCount: db.prepare(
+      "SELECT shift_id AS shift, COUNT(*) n FROM orders WHERE status = 'paid' AND shift_id IS NOT NULL GROUP BY shift_id",
+    ),
     ordPut: db.prepare(
-      `INSERT INTO orders(idx,id,number,status,channel,table_id,card,customer,shift_id,total,created_at,closed_at,payload)
-       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
-       ON CONFLICT(idx) DO UPDATE SET id=excluded.id, number=excluded.number, status=excluded.status,
+      `INSERT INTO orders(id,number,status,channel,table_id,card,customer,shift_id,total,created_at,closed_at,payload)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(id) DO UPDATE SET number=excluded.number, status=excluded.status,
          channel=excluded.channel, table_id=excluded.table_id, card=excluded.card, customer=excluded.customer,
          shift_id=excluded.shift_id, total=excluded.total, created_at=excluded.created_at,
          closed_at=excluded.closed_at, payload=excluded.payload`,
@@ -97,10 +138,8 @@ export function createStore(path) {
   };
 
   // Gravação de um registro de pedido (com colunas indexadas).
-  const putOrder = (i, o) => {
-    // Linhas de mesma posição são atualizadas; um pedido que mudou de posição exige liberar o id antes.
+  const putOrder = (o) => {
     q.ordPut.run(
-      i,
       String(o.id),
       o.number,
       String(o.status),
@@ -124,8 +163,8 @@ export function createStore(path) {
   const writeCollection = (name, arr) => {
     ensureColl(name);
     if (name === 'orders') {
-      q.ordDelAll.run();
-      arr.forEach((o, i) => putOrder(i, o));
+      // Em memória só existem os pedidos quentes: a regravação faz upsert e nunca apaga o histórico.
+      arr.forEach((o) => putOrder(o));
       return;
     }
     q.recDelColl.run(name);
@@ -135,6 +174,8 @@ export function createStore(path) {
   };
   const writeAll = (s) => {
     db.exec('DELETE FROM meta; DELETE FROM records; DELETE FROM orders;');
+    for (const o of s.orders || []) putOrder(o);
+    s = { ...s, orders: [] };
     colls = new Set();
     for (const [k, v] of Object.entries(s)) {
       if (Array.isArray(v)) writeCollection(k, v);
@@ -167,13 +208,17 @@ export function createStore(path) {
     writeAll(upgrade(s || initial()));
   });
 
+  const HOT_MS = 48 * 3600000;
+  const openShiftOf = (s) => s.shifts?.find((x) => x.closedAt == null)?.id ?? '';
+  const hotOrders = (s, now = Date.now()) =>
+    q.ordHot.all(openShiftOf(s), now - HOT_MS).map((r) => JSON.parse(r.payload));
   const load = () => {
     const s = {};
     colls = new Set(JSON.parse(q.metaGet.get('__collections')?.payload || '[]'));
     for (const name of colls) s[name] = [];
     for (const r of q.metaAll.all()) if (r.key !== '__collections') s[r.key] = JSON.parse(r.payload);
     for (const r of q.recAll.all()) (s[r.collection] ??= [])[r.idx] = JSON.parse(r.payload);
-    s.orders = q.ordAll.all().map((r) => JSON.parse(r.payload));
+    s.orders = hotOrders(s);
     return upgrade(s);
   };
   let state = load();
@@ -326,9 +371,7 @@ export function createStore(path) {
       const sorted = [...rows].sort((a, b) => a - b).filter((i) => i < arr.length && arr[i] !== undefined);
       for (const i of sorted) arr[i] = JSON.parse(JSON.stringify(arr[i]));
       if (name === 'orders') {
-        // Remove primeiro as posições alteradas para não violar UNIQUE(id/number) durante a troca.
-        for (const i of sorted) q.ordDelIdx.run(i);
-        for (const i of sorted) putOrder(i, arr[i]);
+        for (const i of sorted) putOrder(arr[i]);
       } else
         for (const i of sorted)
           q.recPut.run(
@@ -349,28 +392,19 @@ export function createStore(path) {
       if (r) state[k] = JSON.parse(r.payload);
       else delete state[k];
     }
-    const reload = (name) =>
-      name === 'orders'
-        ? q.ordAll.all().map((r) => JSON.parse(r.payload))
-        : q.recColl.all(name).map((r) => JSON.parse(r.payload));
-    for (const name of dirty.full) state[name] = reload(name);
+    // Pedidos: volta ao conjunto quente gravado no banco.
+    if (dirty.full.has('orders') || dirty.rows.has('orders')) state.orders = hotOrders(state);
+    for (const name of dirty.full)
+      if (name !== 'orders') state[name] = q.recColl.all(name).map((r) => JSON.parse(r.payload));
     for (const [name, rows] of dirty.rows) {
-      if (dirty.full.has(name)) continue;
-      const fresh = name === 'orders' ? q.ordAll : null;
+      if (dirty.full.has(name) || name === 'orders') continue;
       const arr = state[name];
-      let maxPersisted = -1;
       for (const i of rows) {
-        const r = fresh ? q.ordGet.get(i) : q.recGet.get(name, i);
-        if (r) {
-          arr[i] = JSON.parse(r.payload);
-          maxPersisted = Math.max(maxPersisted, i);
-        }
+        const r = q.recGet.get(name, i);
+        if (r) arr[i] = JSON.parse(r.payload);
       }
       // Registros novos (push) que não chegaram ao banco são descartados.
-      const persisted =
-        name === 'orders'
-          ? db.prepare('SELECT COUNT(*) n FROM orders').get().n
-          : db.prepare('SELECT COUNT(*) n FROM records WHERE collection = ?').get(name).n;
+      const persisted = db.prepare('SELECT COUNT(*) n FROM records WHERE collection = ?').get(name).n;
       if (arr.length > persisted) arr.length = persisted;
     }
     upgrade(state);
@@ -442,15 +476,72 @@ export function createStore(path) {
     return { orders: rows, next: more ? rows.at(-1).number : null };
   }
 
+  // Tira da memória pedidos frios (já gravados): fechados há mais de 48 h, fora do turno aberto e
+  // sem entrega em andamento. Roda ao abrir e periodicamente; não altera o banco.
+  let sinceEvict = 0;
+  const evict = (now = Date.now()) => {
+    const shift = openShiftOf(state);
+    const activeTickets = new Set(
+      state.tickets.filter((t) => !['delivered', 'cancelled'].includes(t.status)).map((t) => t.orderId),
+    );
+    const keep = state.orders.filter(
+      (o) =>
+        o.status === 'open' ||
+        (shift && o.shiftId === shift) ||
+        (o.paidAt ?? o.cancelledAt ?? o.closedAt ?? 0) >= now - HOT_MS ||
+        ['received', 'preparing', 'ready', 'out'].includes(o.delivery?.status) ||
+        activeTickets.has(o.id),
+    );
+    if (keep.length !== state.orders.length) {
+      state.orders = keep;
+      caches = new Map();
+    }
+    sinceEvict = 0;
+  };
+  evict();
+  const parse = (r) => JSON.parse(r.payload);
   return {
     read,
     searchOrders,
+    evict,
+    // Pedido por id direto no banco (inclui histórico fora da memória).
+    getOrder: (id) => {
+      const r = q.ordGet.get(String(id));
+      return r ? parse(r) : null;
+    },
+    // Pedidos fechados no intervalo, para relatórios. Inclui 7 dias de margem antes do início para
+    // capturar entregas concluídas no período de pedidos pagos antes dele; o relatório filtra exato.
+    ordersBetween: (from, to) => q.ordRange.all(from - 7 * 86400000, to).map(parse),
+    // Pagamentos e quantidade de pedidos pagos por turno, agregados em SQL.
+    shiftTotals: () => {
+      const out = new Map();
+      for (const r of q.ordShiftCount.all()) out.set(r.shift, { orders: r.n, payments: {} });
+      for (const r of q.ordShiftPay.all()) {
+        const x = out.get(r.shift) || { orders: 0, payments: {} };
+        x.payments[r.method] = (x.payments[r.method] || 0) + r.amount;
+        out.set(r.shift, x);
+      }
+      return out;
+    },
+    orderCount: () => q.ordCount.get().n,
+    // Traz um pedido do histórico de volta à memória (ex.: reimpressão); sai na próxima limpeza.
+    hydrate(id) {
+      if (state.orders.some((o) => o.id === id)) return true;
+      const r = q.ordGet.get(String(id));
+      if (!r) return false;
+      const o = parse(r);
+      const at = state.orders.findIndex((x) => x.number > o.number);
+      if (at < 0) state.orders.push(o);
+      else state.orders.splice(at, 0, o);
+      caches = new Map();
+      return true;
+    },
     revision: () => state.events.length,
-    exportBackup: () => backup(clone()),
+    exportBackup: () => backup({ ...clone(), orders: q.ordAll.all().map(parse) }),
     restoreBackup(value) {
       const next = upgrade(validateBackup(value));
       return tx(() => {
-        const previous = backup(clone());
+        const previous = backup({ ...clone(), orders: q.ordAll.all().map(parse) });
         const recovery = join(dirname(path), 'recovery-' + randomUUID() + '.json');
         writeFileSync(recovery, JSON.stringify(previous), { flag: 'wx', mode: 0o600 });
         writeAll(next);
@@ -468,6 +559,7 @@ export function createStore(path) {
         const result = handler(proxy, action, data);
         persist();
         db.exec('COMMIT');
+        if (++sinceEvict >= 500) evict();
         // O resultado devolvido é uma cópia desacoplada do estado vivo.
         return result === undefined ? result : JSON.parse(JSON.stringify(result));
       } catch (e) {
