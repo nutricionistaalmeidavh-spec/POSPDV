@@ -142,6 +142,7 @@ export function finance(s, a, p, now) {
         v && !v.cancelled && !v.settlements.length && text(p.reason, 500),
         'Somente contas sem liquidação podem ser canceladas',
       );
+      check(!v.purchaseId, 'Conta de compra recebida não pode ser cancelada isoladamente');
       v.cancelled = true;
       v.reason = p.reason;
       return v;
