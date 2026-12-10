@@ -4,6 +4,18 @@ let fotoAtual = '';
 let snapshot,
   editing = null;
 const form = $('form');
+function updateQuantityStep() {
+  form.elements.stockQty.step = form.elements.saleUnit.value === 'kg' ? '0.001' : '1';
+}
+form.elements.saleUnit.onchange = updateQuantityStep;
+form.addEventListener(
+  'invalid',
+  (e) => {
+    const details = e.target.closest('details');
+    if (details) details.open = true;
+  },
+  true,
+);
 function addOption(parent, a = { id: crypto.randomUUID(), name: '', price: 0 }) {
   const row = document.createElement('div');
   row.className = 'optionline';
@@ -69,7 +81,7 @@ function addComponent(c = { code: '', qty: 1 }) {
 function edit(p) {
   editing = p?.code || null;
   setFoto(p?.image || '');
-  form.reset();
+  HTMLFormElement.prototype.reset.call(form);
   form.elements.code.readOnly = !!p;
   for (const k of ['code', 'name', 'station'])
     form.elements[k].value = p?.[k] ?? (k === 'station' ? 'Chapa' : '');
@@ -77,10 +89,13 @@ function edit(p) {
   form.elements.active.value = String(p?.active ?? true);
   form.elements.saleUnit.value = p?.saleUnit || 'un';
   form.elements.shelfLifeDays.value = p?.shelfLifeDays ?? 0;
+  form.elements.stockQty.value = p?.stockQty ?? '';
+  updateQuantityStep();
   $('groups').replaceChildren();
   $('components').replaceChildren();
   p?.groups.forEach(addGroup);
   p?.components.forEach(addComponent);
+  $('advanced').open = false;
   $('editor-title').textContent = p ? 'Editar ' + p.name : 'Novo produto';
   render();
 }
@@ -149,10 +164,13 @@ form.onsubmit = locked(async (e) => {
     qty: Number(c.querySelector('.comp-qty').value),
   }));
   const code = v.get('code').trim();
-  if (!editing && snapshot.products.some((p) => p.code === code))
+  if (!snapshot) throw Error('Aguarde o carregamento do catálogo');
+  if (code && !editing && snapshot.products.some((p) => p.code === code))
     throw Error('Código já cadastrado. Use Editar.');
-  await act('product.save', {
+  const saved = await act('product.save', {
     code,
+    create: !editing,
+    stockQty: v.get('stockQty') === '' ? null : Number(v.get('stockQty')),
     name: v.get('name'),
     price: cents(v.get('price')),
     station: v.get('station'),
@@ -164,10 +182,10 @@ form.onsubmit = locked(async (e) => {
     components,
   });
   snapshot = await load();
-  edit(snapshot.products.find((p) => p.code === code));
-  feedback('Produto salvo com sucesso.');
+  edit(snapshot.products.find((p) => p.code === saved.code));
+  feedback(saved.active ? 'Produto disponível no cardápio.' : 'Produto salvo como inativo.');
 });
-$('new').onclick = $('reset').onclick = () => edit(null);
+$('new').onclick = $('reset-product').onclick = () => edit(null);
 $('add-group').onclick = () => addGroup();
 $('add-component').onclick = () => {
   if (snapshot) addComponent();
@@ -193,7 +211,7 @@ document.getElementById('foto-input')?.addEventListener('change', async (e) => {
   if (!f) return;
   try {
     const img = await createImageBitmap(f);
-    const k = Math.min(1, 480 / Math.max(img.width, img.height));
+    const k = Math.min(1, 640 / Math.max(img.width, img.height));
     const c = document.createElement('canvas');
     c.width = Math.round(img.width * k);
     c.height = Math.round(img.height * k);
@@ -204,6 +222,18 @@ document.getElementById('foto-input')?.addEventListener('change', async (e) => {
       q -= 0.1;
       url = c.toDataURL('image/jpeg', q);
     }
+    while (url.length > 380000 && c.width > 1 && c.height > 1) {
+      const copy = document.createElement('canvas');
+      copy.width = Math.max(1, Math.floor(c.width * 0.75));
+      copy.height = Math.max(1, Math.floor(c.height * 0.75));
+      copy.getContext('2d').drawImage(c, 0, 0, copy.width, copy.height);
+      c.width = copy.width;
+      c.height = copy.height;
+      c.getContext('2d').drawImage(copy, 0, 0);
+      url = c.toDataURL('image/jpeg', 0.7);
+    }
+    img.close();
+    if (url.length > 380000) throw Error('Foto muito grande');
     setFoto(url);
   } catch {
     feedback('Não foi possível ler a imagem.', true);
