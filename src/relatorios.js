@@ -119,10 +119,7 @@ async function refresh() {
   $('waiters').innerHTML =
     r.waiters
       .map((x) =>
-        line(
-          x.name,
-          x.items + ' itens · ' + (x.orders || 0) + ' comandas · Taxa: ' + money(x.serviceFees || 0),
-        ),
+        line(x.name, x.items + ' itens · ' + (x.orders || 0) + ' comandas · Taxa: ' + money(x.serviceFees || 0)),
       )
       .join('') ||
     '<p class="empty">Sem itens atribuídos.</p>';
