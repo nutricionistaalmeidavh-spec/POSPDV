@@ -399,7 +399,11 @@ function handler(secure = false) {
             user.role === 'admin'
               ? Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)]))
               : {},
-          shiftSummaries: shiftSummaries(s, view.shifts, store.shiftTotals()),
+          shiftSummaries: shiftSummaries(s, view.shifts, store.shiftTotals()).map((summary) =>
+            user.role === 'cashier' && view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
+              ? { id: summary.id, blind: true }
+              : summary,
+          ),
         });
       }
       if (path === '/api/command' && req.method === 'POST') {

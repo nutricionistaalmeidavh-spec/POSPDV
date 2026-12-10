@@ -93,6 +93,12 @@ export const guides = [
       ),
       step(
         'configuracoes.html',
+        '#blind-cash-form',
+        'Fechamento cego',
+        'Ative para exigir conferência por forma de pagamento nos próximos turnos. O caixa não verá o valor esperado antes de fechar.',
+      ),
+      step(
+        'configuracoes.html',
         '#payment-fees-form',
         'Configure taxas de cartão',
         'Informe o percentual e valor fixo de crédito e débito, e se será absorvido pela loja ou repassado.',
@@ -185,7 +191,7 @@ export const guides = [
         'financeiro.html',
         '#shift-actions',
         'Fechamento',
-        'No fim do expediente, confira o dinheiro e demais pagamentos antes de confirmar o fechamento. Não feche um turno em andamento apenas para treinar.',
+        'No fim do expediente, confira os valores reais. Se o fechamento cego estiver ativo, informe o dinheiro e cada forma de pagamento antes de visualizar as diferenças.',
       ),
     ],
   },

@@ -453,6 +453,7 @@ async function extraSettings() {
   $('analytics-form').elements.enabled.checked = settings.variableBps != null;
   $('analytics-form').elements.percent.value = (settings.variableBps || 0) / 100;
   renderPromotions(s);
+  $('blind-cash-form').elements.enabled.checked = settings.blindCashClose === true;
   const fees = settings.paymentFees || {};
   for (const method of ['credit', 'debit']) {
     const f = $('payment-fees-form').elements;
@@ -465,6 +466,11 @@ async function extraSettings() {
     $('pix-form').elements[key].value = pix?.[key] || (key === 'type' ? 'cpf' : '');
   await backupHistory();
 }
+$('blind-cash-form').onsubmit = locked(async (e) => {
+  await act('settings.blindCashClose', { enabled: e.target.elements.enabled.checked });
+  await extraSettings();
+  feedback('Política salva para os próximos turnos.');
+});
 $('payment-fees-form').onsubmit = locked(async (e) => {
   const f = e.target.elements;
   const config = Object.fromEntries(

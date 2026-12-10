@@ -56,7 +56,10 @@ export function finance(s, a, p, now) {
     case 'cash.open': {
       check(!currentShift(s), 'Já existe caixa aberto');
       check(amount(p.opening, 0), 'Saldo inicial inválido');
-      const v = { id: randomUUID(), opening: p.opening, openedAt: now, closedAt: null };
+      const v = {
+        id: randomUUID(), opening: p.opening, openedAt: now, closedAt: null,
+        blind: s.settings?.blindCashClose === true,
+      };
       s.shifts.push(v);
       return v;
     }
@@ -87,7 +90,27 @@ export function finance(s, a, p, now) {
       );
       check(amount(p.counted, 0), 'Contagem inválida');
       const summary = shiftSummary(s, sh);
+      let reconciliation;
+      if (sh.blind || p.counts !== undefined) {
+        check(p.counts && typeof p.counts === 'object' &&
+          methods.every((method) => Number.isSafeInteger(p.counts[method]) &&
+            Math.abs(p.counts[method]) <= 100000000) &&
+          p.counts.cash === p.counted, 'Informe a contagem de todas as formas de pagamento');
+        const expected = Object.fromEntries(methods.map((m) => [m, summary.payments[m] || 0]));
+        expected.cash = summary.expected;
+        for (const account of s.accounts) {
+          for (const x of account.settlements) {
+            if (x.shiftId !== sh.id || x.method === 'cash' || !methods.includes(x.method)) continue;
+            expected[x.method] += (account.kind === 'receivable' ? 1 : -1) * x.amount;
+          }
+        }
+        reconciliation = methods.map((method) => ({
+          method, counted: p.counts[method], expected: expected[method],
+          difference: p.counts[method] - expected[method],
+        }));
+      }
       Object.assign(sh, {
+        ...(reconciliation ? { reconciliation } : {}),
         closedAt: now,
         counted: p.counted,
         expected: summary.expected,

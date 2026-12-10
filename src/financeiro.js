@@ -37,16 +37,19 @@ function render() {
   if (!cashier) renderAdvancedFinance($('finance-advanced'), snapshot, refresh);
   const open = snapshot.shifts.find((x) => x.closedAt == null),
     summary = snapshot.shiftSummaries.find((x) => x.id === open?.id);
+  const blind = open?.blind === true && cashier;
   const due = snapshot.accounts.filter((a) => !a.cancelled && balance(a) > 0);
   $('metrics').innerHTML =
     metric('Turno', open ? 'Aberto' : 'Fechado', true) +
-    metric('Dinheiro esperado', money(summary?.expected || 0)) +
+    metric('Dinheiro esperado', blind ? 'Oculto' : money(summary?.expected || 0)) +
     metric('A pagar', money(due.filter((a) => a.kind === 'payable').reduce((n, a) => n + balance(a), 0))) +
     metric(
       'A receber',
       money(due.filter((a) => a.kind === 'receivable').reduce((n, a) => n + balance(a), 0)),
     );
-  $('shift').innerHTML = open
+  $('shift').innerHTML = blind
+    ? '<p>Fechamento cego ativo. Informe os valores conferidos sem consultar o saldo esperado.</p>'
+    : open
     ? '<p>Aberto em ' +
       dt(open.openedAt) +
       '</p><div class="summary-total">Dinheiro esperado <strong>' +
@@ -84,7 +87,7 @@ function render() {
         '</td><td>' +
         dt(sh.closedAt) +
         '</td><td>' +
-        money(sh.expected ?? snapshot.shiftSummaries.find((x) => x.id === sh.id)?.expected ?? 0) +
+        (sh.blind && sh.closedAt == null && cashier ? 'Oculto' : money(sh.expected ?? snapshot.shiftSummaries.find((x) => x.id === sh.id)?.expected ?? 0)) +
         '</td><td>' +
         (sh.counted == null ? '—' : money(sh.counted)) +
         '</td><td>' +
@@ -371,22 +374,33 @@ function cash(kind) {
   $('reason-field').hidden = !movement;
   f.elements.reason.required = movement;
   f.elements.amount.min = movement ? '.01' : '0';
+  const blind = kind === 'close' && snapshot.shifts.some((sh) => sh.closedAt == null && sh.blind);
+  $('cash-counts').hidden = !blind;
+  for (const method of ['pix', 'credit', 'debit', 'other']) {
+    const input = f.elements['count-' + method];
+    input.disabled = !blind;
+    input.required = blind;
+  }
   $('cash-dialog').showModal();
 }
 $('cash-form').onsubmit = locked(async (e) => {
   const v = new FormData(e.target),
     n = cents(v.get('amount'));
-  await act(
+  const counts = $('cash-counts').hidden ? undefined : {
+    cash: n,
+    ...Object.fromEntries(['pix', 'credit', 'debit', 'other'].map((m) => [m, Math.round(Number(v.get('count-' + m)) * 100)])),
+  };
+  const result = await act(
     mode === 'open' ? 'cash.open' : mode === 'close' ? 'cash.close' : 'cash.move',
     mode === 'open'
       ? { opening: n }
       : mode === 'close'
-        ? { counted: n }
+        ? { counted: n, counts }
         : { kind: mode, amount: n, reason: v.get('reason') },
   );
   $('cash-dialog').close();
   await refresh();
-  feedback('Caixa atualizado.');
+  feedback(result?.reconciliation ? 'Fechamento confirmado. ' + result.reconciliation.map((r) => methods[r.method] + ': diferença ' + money(r.difference)).join(' · ') : 'Caixa atualizado.');
 });
 const categories = {
   payable: {

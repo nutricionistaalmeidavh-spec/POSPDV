@@ -157,6 +157,11 @@ export function deviceOperation(s, a, p, now) {
     };
     return s.settings;
   }
+  if (a === 'settings.blindCashClose') {
+    check(typeof p.enabled === 'boolean', 'Política de fechamento inválida');
+    s.settings = { ...s.settings, blindCashClose: p.enabled };
+    return { blindCashClose: p.enabled };
+  }
   if (a === 'settings.cashier') {
     check(
       Number.isInteger(p.cashierDiscountPct) && p.cashierDiscountPct >= 0 && p.cashierDiscountPct <= 100,
