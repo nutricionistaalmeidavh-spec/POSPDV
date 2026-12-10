@@ -125,24 +125,10 @@ function render() {
   detail(snapshot.accounts.find((a) => a.id === selected));
 }
 function downloadReceipt(p) {
-  const content = [
-    'POSPDV — Comprovante de repasse de taxa de serviço (não fiscal)',
-    'Identificador: ' + p.id,
-    'Recebedor: ' + p.recipient,
-    'Data: ' + dt(p.at),
-    'Valor: ' + money(p.amount),
-    'Meio: ' + methods[p.method],
-    'Responsável: ' + (p.actor || '—'),
-    'Referência: ' + p.reason,
-    ...p.orders.map((o) => 'Comanda #' + o.number + ': ' + money(o.amount)),
-    'Assinatura do recebedor: __________________________',
-  ].join('\n');
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
   const a = document.createElement('a');
-  a.href = url;
-  a.download = 'repasse-' + p.id + '.txt';
+  a.href = '/api/service/receipt.pdf?' + new URLSearchParams({ id: p.id });
+  a.download = 'repasse-' + p.id + '.pdf';
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function renderService() {
   const accounts = snapshot.accounts.filter((a) => a.category === 'service' && a.service && !a.cancelled);
