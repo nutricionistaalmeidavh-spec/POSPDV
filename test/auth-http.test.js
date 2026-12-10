@@ -90,7 +90,13 @@ test('first access, local login, cashier permissions and session revocation', as
   assert.equal(permission.status, 200);
   assert.equal((await save(cashier, { name: 'Suco', price: 700 })).status, 200);
   assert.equal(
-    (await post('/api/command', { action: 'user.catalogPermission', data: { id: user.id, allowed: true } }, cashier)).status,
+    (
+      await post(
+        '/api/command',
+        { action: 'user.catalogPermission', data: { id: user.id, allowed: true } },
+        cashier,
+      )
+    ).status,
     403,
   );
   const state = await (await get('/api/state', cashier)).json();
