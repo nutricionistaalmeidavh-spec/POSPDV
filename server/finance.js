@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
+import { payoutService, serviceBalances, servicePayouts } from './service.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
 };
@@ -89,6 +90,10 @@ export function finance(s, a, p, now) {
       });
       return sh;
     }
+    case 'finance.servicePayout': {
+      const sh = currentShift(s);
+      return payoutService(s, p, now, sh, sh ? shiftSummary(s, sh).expected : 0);
+    }
     case 'finance.create': {
       check(
         ['payable', 'receivable'].includes(p.kind) &&
@@ -118,7 +123,7 @@ export function finance(s, a, p, now) {
     }
     case 'finance.settle': {
       const v = s.accounts.find((x) => x.id === p.id);
-      check(v && !v.cancelled, 'Conta indisponível');
+      check(v && !v.cancelled && v.category !== 'service', 'Use o painel de repasses para gorjetas');
       const balance = v.amount - v.settlements.reduce((n, x) => n + x.amount, 0);
       check(
         amount(p.amount) && p.amount <= balance && methods.includes(p.method),
@@ -139,7 +144,7 @@ export function finance(s, a, p, now) {
     case 'finance.cancel': {
       const v = s.accounts.find((x) => x.id === p.id);
       check(
-        v && !v.cancelled && !v.settlements.length && text(p.reason, 500),
+        v && v.category !== 'service' && !v.cancelled && !v.settlements.length && text(p.reason, 500),
         'Somente contas sem liquidação podem ser canceladas',
       );
       v.cancelled = true;
@@ -273,6 +278,9 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     endDate,
     revenue,
     serviceFees,
+    servicePaid: sum(servicePayouts(s.accounts, from, to), (x) => x.amount),
+    serviceBalances: serviceBalances(s.accounts),
+    servicePayouts: servicePayouts(s.accounts, from, to),
     gross,
     discounts,
     delivery,
