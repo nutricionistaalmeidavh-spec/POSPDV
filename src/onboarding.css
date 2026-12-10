@@ -5,7 +5,9 @@
   --ob-accent: #c84b12;
   --ob-border: #d9dce2;
   color: #20242b;
-  font: 14px/1.45 system-ui, sans-serif;
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
   box-sizing: border-box;
 }
 .ob-button {
