@@ -16,7 +16,9 @@ export function filterAccounts(accounts, filters, today) {
       (!filters.status || filters.status === accountStatus(a, today)) &&
       (!filters.from || a.due >= filters.from) &&
       (!filters.to || a.due <= filters.to) &&
-      (!q || a.name.toLocaleLowerCase('pt-BR').includes(q)),
+      (!q ||
+        a.name.toLocaleLowerCase('pt-BR').includes(q) ||
+        (a.costCenter || '').toLocaleLowerCase('pt-BR').includes(q)),
   );
 }
 

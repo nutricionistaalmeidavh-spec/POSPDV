@@ -284,6 +284,8 @@ function detail(a) {
     money(a.amount) +
     '</b></div><div class="detail-line">Competência <b>' +
     escape(a.competence) +
+    '</b></div><div class="detail-line">Centro de custo <b>' +
+    escape(a.costCenter || 'Não informado') +
     '</b></div>' +
     a.settlements
       .map(
@@ -406,6 +408,11 @@ $('new-account').onclick = () => {
   f.reset();
   f.elements.due.value = f.elements.competence.value = localDate();
   category();
+  $('cost-centers').replaceChildren(
+    ...[...new Set(snapshot.accounts.map((a) => a.costCenter).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+      .map((v) => new Option(v, v)),
+  );
   recurring.reset();
   $('account-dialog').showModal();
 };
