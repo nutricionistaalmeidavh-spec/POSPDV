@@ -28,7 +28,8 @@ test('exceção específica, justificada e inédita é aceita somente no PR corr
   const exception = { files, reason: 'Correção interna de desempenho sem alterar a operação do usuário.' };
   assert.deepEqual(checkTourPolicy({ ...input, after: old, exceptions: [exception] }), []);
   assert.equal(
-    checkTourPolicy({ ...input, after: old, exceptions: [exception], previousExceptions: [exception] }).length,
+    checkTourPolicy({ ...input, after: old, exceptions: [exception], previousExceptions: [exception] })
+      .length,
     1,
   );
   assert.ok(checkTourPolicy({ ...input, after: old, exceptions: [{ files, reason: 'N/A' }] }).length);
