@@ -35,7 +35,7 @@ export function deviceState(s, role) {
 }
 export function deviceCommand(s, a, p, device, now = Date.now()) {
   check(device?.active, 'Credencial indisponível');
-  if (device.role === 'waiter') return waiterCommand(s, a, p, device.name, now);
+  if (device.role === 'waiter') return waiterCommand(s, a, p, device.name, now, device.id);
   check(
     device.role === 'kitchen' && ['kds.advance', 'kds.prioritize'].includes(a),
     'Operação não autorizada',
@@ -74,6 +74,14 @@ export function deviceOperation(s, a, p, now) {
       },
     };
     return s.settings.business;
+  }
+  if (a === 'settings.service') {
+    check(
+      Number.isInteger(p.serviceBps) && p.serviceBps >= 0 && p.serviceBps <= 10000,
+      'Percentual inválido',
+    );
+    s.settings = { ...s.settings, serviceBps: p.serviceBps };
+    return { serviceBps: p.serviceBps };
   }
   if (a === 'settings.analytics') {
     check(
