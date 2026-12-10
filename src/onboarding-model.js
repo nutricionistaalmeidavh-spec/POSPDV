@@ -236,7 +236,7 @@ export const guides = [
         'comandas.html',
         '#details',
         'Acompanhe e encerre',
-        'Selecione a comanda para revisar os itens e registrar o pagamento quando o atendimento terminar.',
+        'Selecione a comanda para revisar os itens. Para corrigir o destino de um item ainda não enviado, escolha o item e a comanda de destino em Transferir item. Registre o pagamento ao terminar.',
       ),
     ],
   },
