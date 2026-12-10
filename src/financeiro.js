@@ -2,7 +2,7 @@ import { installRecurrence } from './recurrence-ui.js';
 import { accountBalance, filterAccounts, financeBuckets, projectedFlow } from './finance-board.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents } from './ui-model.js';
-let snapshot, mode, accountId, selected;
+let snapshot, mode, accountId, selected, serviceRecipient, serviceRequest;
 const dt = (n) => (n == null ? '—' : new Date(n).toLocaleString('pt-BR'));
 const balance = accountBalance;
 const methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro' };
@@ -21,6 +21,8 @@ function render() {
   if (!snapshot) return;
   const cashier = snapshot.actor?.role === 'cashier';
   $('new-account').disabled = cashier;
+  $('service-panel').hidden = cashier;
+  if (!cashier) renderService();
   $('finance-planning').hidden = cashier;
   if (!cashier) renderPlanning();
   const open = snapshot.shifts.find((x) => x.closedAt == null),
@@ -123,6 +125,85 @@ function render() {
   }
   detail(snapshot.accounts.find((a) => a.id === selected));
 }
+function downloadReceipt(p) {
+  const a = document.createElement('a');
+  a.href = '/api/service/receipt.pdf?' + new URLSearchParams({ id: p.id });
+  a.download = 'repasse-' + p.id + '.pdf';
+  a.click();
+}
+function renderService() {
+  const accounts = snapshot.accounts.filter((a) => a.category === 'service' && a.service && !a.cancelled);
+  const balances = new Map();
+  const payouts = new Map();
+  for (const a of accounts) {
+    const id = a.service.recipientId;
+    const row = balances.get(id) || { id, name: a.service.recipient, accrued: 0, pending: 0, paid: 0 };
+    row.accrued += a.amount;
+    row.pending += balance(a);
+    row.paid += a.amount - balance(a);
+    balances.set(id, row);
+    for (const x of a.settlements) {
+      const id = x.payoutId || x.id;
+      const p = payouts.get(id) || { ...x, id, recipient: a.service.recipient, amount: 0, orders: [] };
+      p.amount += x.amount;
+      p.orders.push({ number: a.service.orderNumber, amount: x.amount });
+      payouts.set(id, p);
+    }
+  }
+  const rows = [...balances.values()];
+  $('service-metrics').innerHTML =
+    metric('Arrecadado', money(rows.reduce((n, x) => n + x.accrued, 0))) +
+    metric('Repassado', money(rows.reduce((n, x) => n + x.paid, 0))) +
+    metric('A repassar', money(rows.reduce((n, x) => n + x.pending, 0)));
+  $('service-balances').replaceChildren();
+  for (const row of rows) {
+    const div = document.createElement('div');
+    div.className = 'detail-line';
+    const label = document.createElement('span');
+    label.textContent = row.name + ' · Repassado: ' + money(row.paid) + ' · Saldo: ' + money(row.pending);
+    const pay = button('Repassar', () => {
+      serviceRecipient = row;
+      serviceRequest = crypto.randomUUID();
+      const f = $('service-payout-form');
+      f.reset();
+      $('service-recipient').textContent = row.name + ' — disponível: ' + money(row.pending);
+      f.elements.amount.value = row.pending / 100;
+      f.elements.amount.max = row.pending / 100;
+      $('service-dialog').showModal();
+    });
+    pay.disabled = row.pending <= 0;
+    div.append(label, pay);
+    $('service-balances').append(div);
+  }
+  if (!rows.length) $('service-balances').textContent = 'Nenhuma taxa recebida.';
+  $('service-payouts').replaceChildren();
+  for (const p of [...payouts.values()].sort((a, b) => b.at - a.at)) {
+    const div = document.createElement('div');
+    div.className = 'detail-line';
+    const label = document.createElement('span');
+    label.textContent = dt(p.at) + ' · ' + p.recipient + ' · ' + money(p.amount) + ' · ' + methods[p.method];
+    div.append(
+      label,
+      button('Comprovante', () => downloadReceipt(p)),
+    );
+    $('service-payouts').append(div);
+  }
+  if (!payouts.size) $('service-payouts').textContent = 'Nenhum repasse registrado.';
+}
+$('service-payout-form').onsubmit = locked(async (e) => {
+  const f = new FormData(e.target);
+  const p = await act('finance.servicePayout', {
+    recipientId: serviceRecipient.id,
+    requestId: serviceRequest,
+    amount: cents(f.get('amount')),
+    method: f.get('method'),
+    reason: f.get('reason'),
+  });
+  $('service-dialog').close();
+  await refresh();
+  feedback('Repasse registrado. O comprovante está disponível no histórico.');
+  if (p?.id && confirm('Baixar comprovante do repasse?')) downloadReceipt(p);
+});
 const filterIds = ['filter', 'account-status', 'account-from', 'account-to', 'account-search'];
 const filterKey = () => 'pospdv-finance-filter:' + (snapshot?.actor?.name || 'local');
 function filters() {
@@ -130,7 +211,7 @@ function filters() {
   return { kind, status, from, to, q };
 }
 function filtered() {
-  return filterAccounts(snapshot.accounts, filters(), localDate());
+  return filterAccounts(snapshot.accounts.filter((a) => a.category !== 'service'), filters(), localDate());
 }
 function renderPlanning() {
   const accounts = filtered();

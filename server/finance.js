@@ -1,6 +1,7 @@
 import { addMonths } from './recurrence.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
+import { payoutService, serviceBalances, servicePayouts } from './service.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
 };
@@ -89,6 +90,10 @@ export function finance(s, a, p, now) {
         summary,
       });
       return sh;
+    }
+    case 'finance.servicePayout': {
+      const sh = currentShift(s);
+      return payoutService(s, p, now, sh, sh ? shiftSummary(s, sh).expected : 0);
     }
     case 'finance.create': {
       check(
@@ -180,7 +185,7 @@ export function finance(s, a, p, now) {
     }
     case 'finance.settle': {
       const v = s.accounts.find((x) => x.id === p.id);
-      check(v && !v.cancelled, 'Conta indisponível');
+      check(v && !v.cancelled && v.category !== 'service', 'Use o painel de repasses para gorjetas');
       const balance = v.amount - v.settlements.reduce((n, x) => n + x.amount, 0);
       check(
         amount(p.amount) && p.amount <= balance && methods.includes(p.method),
@@ -201,7 +206,7 @@ export function finance(s, a, p, now) {
     case 'finance.cancel': {
       const v = s.accounts.find((x) => x.id === p.id);
       check(
-        v && !v.cancelled && !v.settlements.length && text(p.reason, 500),
+        v && v.category !== 'service' && !v.cancelled && !v.settlements.length && text(p.reason, 500),
         'Somente contas sem liquidação podem ser canceladas',
       );
       v.cancelled = true;
@@ -225,7 +230,8 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
   );
   const inTime = (v) => Number.isFinite(v) && v >= from && v < to;
   const paid = s.orders.filter((o) => o.status === 'paid' && inTime(o.paidAt));
-  const revenue = sum(paid, (o) => o.total),
+  const serviceFees = sum(paid, (o) => o.serviceFee || 0),
+    revenue = sum(paid, (o) => o.total - (o.serviceFee || 0)),
     gross = sum(paid, (o) => o.subtotal),
     discounts = sum(paid, (o) => o.discount),
     delivery = sum(paid, (o) => o.delivery?.fee || 0);
@@ -247,6 +253,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     .flatMap((a) => a.settlements.filter((x) => inTime(x.at)).map((x) => ({ ...x, kind: a.kind })));
   const cashIn =
       revenue +
+      serviceFees +
       sum(
         settlements.filter((x) => x.kind === 'receivable'),
         (x) => x.amount,
@@ -263,8 +270,15 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     drivers = new Map();
   const hourFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz });
   for (const o of paid) {
-    channels[o.channel] = (channels[o.channel] || 0) + o.total;
-    hours[Number(hourFormat.format(new Date(o.paidAt)))] += o.total;
+    const net = o.total - (o.serviceFee || 0);
+    channels[o.channel] = (channels[o.channel] || 0) + net;
+    hours[Number(hourFormat.format(new Date(o.paidAt)))] += net;
+    if (o.waiter) {
+      const w = waiters.get(o.waiter) || { name: o.waiter, items: 0, revenue: 0 };
+      w.orders = (w.orders || 0) + 1;
+      w.serviceFees = (w.serviceFees || 0) + (o.serviceFee || 0);
+      waiters.set(o.waiter, w);
+    }
     for (const p of o.payments) payments[p.method] += p.amount;
     let allocated = 0;
     for (const i of o.items) {
@@ -325,6 +339,10 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     startDate,
     endDate,
     revenue,
+    serviceFees,
+    servicePaid: sum(servicePayouts(s.accounts, from, to), (x) => x.amount),
+    serviceBalances: serviceBalances(s.accounts),
+    servicePayouts: servicePayouts(s.accounts, from, to),
     gross,
     discounts,
     delivery,
@@ -366,7 +384,10 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       at: o.paidAt,
       channel: o.channel,
       customer: o.customer,
-      total: o.total,
+      total: o.total - (o.serviceFee || 0),
+      collected: o.total,
+      serviceFee: o.serviceFee || 0,
+      waiter: o.waiter || null,
       discount: o.discount,
       cost: sum(o.items, (i) => i.cost || 0),
     })),

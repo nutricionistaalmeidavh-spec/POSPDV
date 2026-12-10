@@ -1,5 +1,6 @@
 // QA Chromium com autenticação local LIGADA: setup, login pela tela, escopo do caixa e aprovação do admin.
 import { chromium } from 'playwright';
+import { guides } from '../src/onboarding-model.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -39,6 +40,35 @@ try {
   await page.fill('input[name=password]', 'password-admin');
   await page.click('button.btn.primary');
   await page.waitForURL((u) => !u.pathname.endsWith('/login.html'));
+  // A ajuda é opcional, não altera dados e mantém a etapa após navegação e recarga.
+  const launcher = page.locator('#pospdv-help-center');
+  const welcome = page.locator('.ob-welcome');
+  const guideCenter = page.locator('dialog.ob-center');
+  const guidePanel = page.locator('.ob-panel');
+  await welcome.waitFor({ state: 'visible' });
+  await welcome.getByRole('button', { name: 'Agora não' }).click();
+  await page.reload();
+  await launcher.waitFor();
+  assert.equal(await welcome.isVisible(), false);
+  await launcher.click();
+  await guideCenter.waitFor();
+  assert.equal(await guideCenter.locator('.ob-card').count(), guides.length);
+  const productGuide = guideCenter.locator('.ob-card').filter({ hasText: 'Cadastre seu primeiro produto' });
+  await productGuide.getByRole('button', { name: 'Iniciar guia' }).click();
+  await guidePanel.getByRole('button', { name: 'Ir para a tela' }).click();
+  await page.waitForURL(/catalogo\.html/);
+  await guidePanel.getByRole('heading', { name: 'Novo produto' }).waitFor();
+  await guidePanel.getByRole('button', { name: 'Avançar' }).click();
+  await guidePanel.getByRole('heading', { name: 'Preencha o cadastro' }).waitFor();
+  await guidePanel.getByRole('button', { name: 'Pausar' }).click();
+  await page.reload();
+  await launcher.waitFor();
+  assert.equal(await guidePanel.isVisible(), false);
+  await launcher.click();
+  await productGuide.getByRole('button', { name: 'Continuar' }).click();
+  await guidePanel.getByRole('heading', { name: 'Preencha o cadastro' }).waitFor();
+  await guidePanel.getByRole('button', { name: 'Pausar' }).click();
+  await page.goto(base + '/index.html');
   const adminCmd = (action, data) =>
     page.evaluate(async ([action, data]) => (await import('/api.js')).command(action, data), [action, data]);
   await adminCmd('user.create', {
@@ -56,6 +86,12 @@ try {
   await page.fill('input[name=password]', 'password-caixa');
   await page.click('button.btn.primary');
   await page.waitForURL((u) => !u.pathname.endsWith('/login.html'));
+  await welcome.waitFor({ state: 'visible' });
+  await launcher.click();
+  await guideCenter.waitFor();
+  assert.equal(await guideCenter.getByRole('heading', { name: 'Prepare o estabelecimento' }).count(), 0);
+  assert.equal(await guideCenter.getByRole('heading', { name: 'Cadastre seu primeiro produto' }).count(), 0);
+  await guideCenter.getByRole('button', { name: 'Fechar', exact: true }).click();
   const raw = (action, data) =>
     page.evaluate(
       async ([action, data]) => {

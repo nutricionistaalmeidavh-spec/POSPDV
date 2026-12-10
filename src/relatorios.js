@@ -117,8 +117,20 @@ async function refresh() {
       )
       .join('') || '<p class="empty">Sem entregas concluídas.</p>';
   $('waiters').innerHTML =
-    r.waiters.map((x) => line(x.name, x.items + ' itens · ' + money(x.revenue))).join('') ||
-    '<p class="empty">Sem itens atribuídos.</p>';
+    r.waiters
+      .map((x) =>
+        line(
+          x.name,
+          x.items + ' itens · ' + (x.orders || 0) + ' comandas · Taxa: ' + money(x.serviceFees || 0),
+        ),
+      )
+      .join('') || '<p class="empty">Sem itens atribuídos.</p>';
+  $('waiters').insertAdjacentHTML(
+    'beforeend',
+    line('Taxas recebidas no período', money(r.serviceFees || 0)) +
+      line('Repasses no período', money(r.servicePaid || 0)) +
+      (r.serviceBalances || []).map((x) => line(x.name + ' — saldo acumulado', money(x.pending))).join(''),
+  );
   renderAnalytics(r);
   renderMenu(r);
   const previous = previousPeriod(r.startDate, r.endDate);
@@ -375,6 +387,8 @@ const exportGroups = [
   ['accounts', 'Contas'],
   ['kitchen', 'Cozinha'],
   ['waiters', 'Garçons'],
+  ['service', 'Gorjetas e saldos acumulados'],
+  ['payouts', 'Repasses no período'],
   ['drivers', 'Entregadores'],
   ['inventory', 'Estoque e perdas'],
   ['analytics', 'Gráficos e evolução'],
