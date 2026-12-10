@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "files": [
+      "src/garcom.html",
+      "src/garcom.js"
+    ],
+    "reason": "A tela remota do garçom apenas ganhou uma linha informativa de taxa; a operação permanece igual e o tour local não é carregado nessa sessão. O acesso e a conferência da taxa são orientados no guia Atendimento do garçom em Configurações."
+  }
+]
