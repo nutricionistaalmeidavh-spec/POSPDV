@@ -1,6 +1,6 @@
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents } from './ui-model.js';
-let snapshot, mode, accountId, selected, serviceRecipient;
+let snapshot, mode, accountId, selected, serviceRecipient, serviceRequest;
 const dt = (n) => (n == null ? '—' : new Date(n).toLocaleString('pt-BR'));
 const balance = (a) => a.amount - a.settlements.reduce((s, x) => s + x.amount, 0);
 const methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro' };
@@ -162,6 +162,7 @@ function renderService() {
     label.textContent = row.name + ' · Repassado: ' + money(row.paid) + ' · Saldo: ' + money(row.pending);
     const pay = button('Repassar', () => {
       serviceRecipient = row;
+      serviceRequest = crypto.randomUUID();
       const f = $('service-payout-form');
       f.reset();
       $('service-recipient').textContent = row.name + ' — disponível: ' + money(row.pending);
@@ -189,6 +190,7 @@ $('service-payout-form').onsubmit = locked(async (e) => {
   const f = new FormData(e.target);
   const p = await act('finance.servicePayout', {
     recipientId: serviceRecipient.id,
+    requestId: serviceRequest,
     amount: cents(f.get('amount')),
     method: f.get('method'),
     reason: f.get('reason'),
