@@ -53,3 +53,48 @@ test('taxa facultativa, transferência e vendas de balcão sem taxa', () => {
   cmd(s, 'order.add', { id: counter.id, code: 'A', qty: 1 });
   assert.equal(counter.total, 1000);
 });
+
+test('rateio coletivo conserva centavos e repasse parcial não vira despesa operacional', () => {
+  const s = base();
+  const a = cmd(s, 'device.save', { name: 'Ana', role: 'waiter' });
+  const b = cmd(s, 'device.save', { name: 'Bia', role: 'waiter' });
+  cmd(s, 'settings.service', { serviceBps: 1010, serviceMode: 'collective' });
+  const o = waiterCommand(s, 'order.open', { card: '24' }, 'Ana', now, a.id);
+  cmd(s, 'order.add', { id: o.id, code: 'A', qty: 1 });
+  cmd(s, 'order.pay', { id: o.id, payments: [{ method: 'cash', amount: 1101 }] });
+  const accounts = s.accounts.filter((x) => x.category === 'service');
+  assert.equal(accounts.length, 2);
+  assert.equal(accounts.reduce((n, x) => n + x.amount, 0), 101);
+  const recipient = accounts.find((x) => x.service.recipientId === b.id);
+  const payout = cmd(s, 'finance.servicePayout', {
+    recipientId: b.id,
+    amount: 20,
+    method: 'cash',
+    reason: 'Repasse parcial',
+  });
+  assert.equal(payout.amount, 20);
+  assert.equal(recipient.settlements[0].amount, 20);
+  assert.equal(shiftSummary(s, s.shifts[0]).expected, 1081);
+  assert.throws(() =>
+    cmd(s, 'finance.servicePayout', { recipientId: b.id, amount: 100, method: 'pix', reason: 'Excesso' }),
+  );
+  const r = report(s, now - 1, now + 1, '2026-12-10', '2026-12-10');
+  assert.equal(r.expenses, 0);
+  assert.equal(r.servicePaid, 20);
+  assert.equal(r.serviceFees, 101);
+});
+test('rateio proporcional considera os itens e não muda após a venda', () => {
+  const s = base();
+  const a = cmd(s, 'device.save', { name: 'Ana', role: 'waiter' });
+  const b = cmd(s, 'device.save', { name: 'Bia', role: 'waiter' });
+  cmd(s, 'settings.service', { serviceBps: 1000, serviceMode: 'proportional' });
+  const o = waiterCommand(s, 'order.open', { card: '25' }, 'Ana', now, a.id);
+  waiterCommand(s, 'order.add', { id: o.id, code: 'A', qty: 1 }, 'Ana', now, a.id);
+  waiterCommand(s, 'order.add', { id: o.id, code: 'A', qty: 3 }, 'Bia', now, b.id);
+  cmd(s, 'order.pay', { id: o.id, payments: [{ method: 'pix', amount: 4400 }] });
+  assert.equal(s.accounts.find((x) => x.service?.recipientId === a.id).amount, 100);
+  assert.equal(s.accounts.find((x) => x.service?.recipientId === b.id).amount, 300);
+  cmd(s, 'settings.service', { serviceBps: 0, serviceMode: 'individual' });
+  assert.equal(o.serviceFee, 400);
+  assert.throws(() => cmd(s, 'finance.cancel', { id: s.accounts[0].id, reason: 'Teste' }));
+});
