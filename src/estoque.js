@@ -1,46 +1,12 @@
-// Ingredientes de exemplo — ligar ao banco. custo = R$ por unidade.
-const ING = [
-  ['ING-001','Tomate','🍅','Hortifruti',3.2,10,'kg','Ceasa RP',5.9,'08/12/2026','08/12/2026 14:32'],
-  ['ING-002','Alface Americana','🥬','Hortifruti',12.5,5,'kg','Ceasa RP',7.5,'05/12/2026','08/12/2026 11:10'],
-  ['ING-003','Cebola','🧅','Hortifruti',18,10,'kg','Ceasa RP',4.2,'05/12/2026','07/12/2026 18:20'],
-  ['ING-004','Queijo Mussarela','🧀','Laticínios',4.8,10,'kg','Laticínios Minas',38,'01/12/2026','08/12/2026 13:05'],
-  ['ING-005','Hambúrguer Bovino 120g','🥩','Carnes',36,20,'un','Frigorífico Vale',3.9,'06/12/2026','08/12/2026 12:40'],
-  ['ING-006','Pão de Hambúrguer','🍞','Padaria',48,30,'un','Padaria Central',1.1,'08/12/2026','08/12/2026 09:00'],
-  ['ING-007','Batata Pré-frita','🍟','Congelados',8,15,'kg','Distribuidora Norte',14.5,'02/12/2026','08/12/2026 12:15'],
-  ['ING-008','Ketchup','🥫','Molhos',12,5,'kg','DistriFood',11,'28/11/2026','07/12/2026 20:00'],
-].map(([cod,nome,ico,cat,atual,min,un,forn,custo,ultCompra,ultMov]) => ({cod,nome,ico,cat,atual,min,un,forn,custo,ultCompra,ultMov}));
-
-let selCod = 'ING-001';
-const $ = id => document.getElementById(id);
-const n2 = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const brl = v => 'R$ ' + n2(v);
-const baixo = i => i.atual < i.min;
-
-[...new Set(ING.map(i => i.cat))].forEach(c => $('cat').add(new Option(c, c)));
-
-function render() {
-  const q = $('busca').value.toLowerCase(), c = $('cat').value;
-  const lista = ING.filter(i => (!c || i.cat === c) && [i.cod, i.nome, i.forn].some(s => s.toLowerCase().includes(q)));
-  $('tb').innerHTML = lista.map(i => `<tr data-cod="${i.cod}" class="${i.cod === selCod ? 'sel' : ''}">
-    <td>${i.cod}</td><td><b>${i.ico} ${i.nome}</b></td><td><span class="tag ${i.cat}">${i.cat}</span></td>
-    <td class="num ${baixo(i) ? 'baixo' : 'ok'}">${n2(i.atual)}</td><td class="num" style="font-weight:400">${n2(i.min)}</td><td>${i.un}</td><td>🚚 ${i.forn}</td>
-    <td>${baixo(i) ? '<span class="st b">⚠ Baixo estoque</span>' : '<span class="st o">✓ OK</span>'}</td></tr>`).join('');
-  $('mostrando').textContent = `Mostrando ${lista.length} de ${ING.length} itens`;
-  $('k-itens').textContent = ING.length;
-  $('k-baixo').textContent = ING.filter(baixo).length;
-  $('k-comprar').textContent = brl(ING.filter(baixo).reduce((s, i) => s + (i.min - i.atual) * i.custo, 0));
-  $('k-valor').textContent = brl(ING.reduce((s, i) => s + i.atual * i.custo, 0));
-  const i = ING.find(x => x.cod === selCod), d = i.atual - i.min;
-  $('det').innerHTML = `<div class="det-h"><div class="foto">${i.ico}</div><div><h2>${i.nome}</h2><span class="code">${i.cod}</span><br><span class="tag ${i.cat}">${i.cat}</span></div></div>
-    <div class="grid2"><div>Estoque atual<b class="${baixo(i) ? 'baixo' : 'ok'}">${n2(i.atual)} ${i.un}</b></div><div>Estoque mínimo<b>${n2(i.min)} ${i.un}</b></div>
-    <div>Diferença<b class="${d < 0 ? 'baixo' : 'ok'}">${d > 0 ? '+' : ''}${n2(d)} ${i.un}</b></div><div>Status<br>${baixo(i) ? '<span class="st b">⚠ Baixo estoque</span>' : '<span class="st o">✓ OK</span>'}</div></div>
-    <button class="btn full" id="comprar">🛒 Gerar compra</button>
-    <div class="two"><button id="mov">⇄ Movimentar</button><button id="ajuste">⚙ Ajustar estoque</button></div>
-    <h3>Informações</h3><div class="info"><div><span>Fornecedor</span><b>${i.forn}</b></div><div><span>Custo médio</span><b>${brl(i.custo)} / ${i.un}</b></div><div><span>Última compra</span><b>${i.ultCompra}</b></div><div><span>Última movimentação</span><b>${i.ultMov}</b></div></div>`;
-  $('ajuste').onclick = () => { const v = prompt('Novo estoque de ' + i.nome + ' (' + i.un + '):', i.atual); if (v !== null && !isNaN(+v.replace(',', '.'))) { i.atual = +v.replace(',', '.'); render(); } };
-  $('mov').onclick = () => { const v = prompt('Entrada (+) ou saída (−) em ' + i.un + ':', '0'); if (v && !isNaN(+v.replace(',', '.'))) { i.atual = Math.max(0, i.atual + +v.replace(',', '.')); render(); } };
-  $('comprar').onclick = () => alert(baixo(i) ? `Pedido para ${i.forn}: ${n2(i.min - i.atual)} ${i.un} de ${i.nome}` : 'Estoque OK, sem compra necessária.');
-}
-$('tb').onclick = e => { const tr = e.target.closest('tr'); if (tr) { selCod = tr.dataset.cod; render(); } };
-$('busca').oninput = $('cat').onchange = render;
-render();
+import {$,load,act,feedback,metric,button,locked,money,escape} from './ui.js';import {cents} from './ui-model.js';
+let snapshot,selected=null,editCode=null,moveCode=null,tab='stock';const qty=n=>(n/1000).toLocaleString('pt-BR',{maximumFractionDigits:3});const milli=v=>{const n=Number(v)*1000;if(!Number.isFinite(n)||Math.abs(n-Math.round(n))>1e-7||n<0)throw Error('Quantidade inválida');return Math.round(n);};const kinds={purchase:'Compra',out:'Saída',waste:'Perda',adjust:'Ajuste',sale:'Produção'};
+async function refresh(){snapshot=await load();const value=$('category').value;const categories=[...new Set(snapshot.ingredients.map(i=>i.category))];$('category').replaceChildren(new Option('Todas as categorias',''),...categories.map(c=>new Option(c,c)));$('category').value=categories.includes(value)?value:'';render();}
+function render(){if(!snapshot)return;const ing=snapshot.ingredients,q=$('search').value.toLowerCase(),cat=$('category').value,filtered=ing.filter(i=>(i.code+' '+i.name+' '+i.supplier).toLowerCase().includes(q)&&(!cat||i.category===cat));const low=ing.filter(i=>i.qty<i.min);$('metrics').innerHTML=metric('Ingredientes',ing.length)+metric('Baixo estoque',low.length,true)+metric('Reposição estimada',money(low.reduce((s,i)=>s+Math.round((i.min-i.qty)*i.cost/1000),0)))+metric('Valor em estoque',money(ing.reduce((s,i)=>s+Math.round(i.qty*i.cost/1000),0)));
+$('stock-table').hidden=tab!=='stock';$('moves-table').hidden=tab!=='moves';$('tab-stock').classList.toggle('active',tab==='stock');$('tab-moves').classList.toggle('active',tab==='moves');$('stock').replaceChildren();for(const i of filtered){const tr=document.createElement('tr');tr.classList.toggle('selected',selected===i.code);tr.innerHTML='<td><b>'+escape(i.name)+'</b><br><small>'+escape(i.code)+'</small></td><td>'+escape(i.category)+'</td><td>'+qty(i.qty)+' '+escape(i.unit)+'</td><td>'+qty(i.min)+'</td><td><span class="tag '+(i.qty<i.min?'occupied':'free')+'">'+(i.qty<i.min?'Baixo estoque':'OK')+'</span></td>';const td=document.createElement('td');td.append(button('Ver',()=>{selected=i.code;render();}));tr.append(td);$('stock').append(tr);}const codes=new Set(filtered.map(i=>i.code)),ms=snapshot.movements.filter(m=>codes.has(m.code)).slice().reverse();$('moves').innerHTML=ms.map(m=>'<tr><td>'+new Date(m.at).toLocaleString('pt-BR')+'</td><td>'+escape(ing.find(i=>i.code===m.code)?.name||m.code)+'</td><td>'+escape(kinds[m.kind]||m.kind)+'</td><td>'+qty(m.delta)+'</td><td>'+escape(m.reason)+'</td></tr>').join('');$('empty').hidden=!!(tab==='stock'?filtered.length:ms.length);detail(ing.find(i=>i.code===selected));}
+function detail(i){const d=$('details');if(!i){d.innerHTML='<p class="empty">Selecione um ingrediente.</p>';return;}d.innerHTML='<h2>'+escape(i.name)+'</h2><p class="muted">'+escape(i.code)+' · '+escape(i.category)+'</p><div class="summary-total">Saldo <strong>'+qty(i.qty)+' '+escape(i.unit)+'</strong></div><div class="detail-line">Estoque mínimo <b>'+qty(i.min)+'</b></div><div class="detail-line">Reposição sugerida <b>'+qty(Math.max(0,i.min-i.qty))+'</b></div><div class="detail-line">Custo médio <b>'+money(i.cost)+'/'+escape(i.unit)+'</b></div><div class="detail-line">Fornecedor <b>'+escape(i.supplier||'Não informado')+'</b></div>';const a=document.createElement('div');a.className='actions';a.style.marginTop='14px';a.append(button('Registrar entrada',()=>move(i,'purchase'),'primary'),button('Movimentar',()=>move(i,'out')),button('Registrar perda',()=>move(i,'waste'),'danger'),button('Ajustar saldo',()=>move(i,'adjust')),button('Editar',()=>editor(i)));d.append(a);}
+function editor(i){editCode=i?.code||null;const f=$('ingredient-form');f.reset();for(const k of ['code','name','category','supplier','unit'])if(i)f.elements[k].value=i[k];f.elements.code.readOnly=!!i;f.elements.unit.disabled=!!i;f.elements.cost.readOnly=!!i;if(i){f.elements.min.value=i.min/1000;f.elements.cost.value=i.cost/100;}$('ingredient-dialog').showModal();}
+function move(i,kind){moveCode=i.code;const f=$('move-form');f.reset();f.elements.kind.value=kind;f.elements.qty.value=kind==='adjust'?i.qty/1000:'';f.elements.cost.value=i.cost/100;$('move-title').textContent='Movimentar '+i.name;costField();$('move-dialog').showModal();}
+function costField(){const f=$('move-form');$('cost-field').hidden=f.elements.kind.value!=='purchase';f.elements.cost.disabled=f.elements.kind.value!=='purchase';}
+$('ingredient-form').onsubmit=locked(async e=>{const v=new FormData(e.target),code=v.get('code').trim();if(!editCode&&snapshot.ingredients.some(i=>i.code===code))throw Error('Código já cadastrado');await act('ingredient.save',{code,name:v.get('name'),category:v.get('category'),supplier:v.get('supplier'),unit:editCode?snapshot.ingredients.find(i=>i.code===editCode).unit:v.get('unit'),min:milli(v.get('min')),cost:cents(v.get('cost'))});selected=code;$('ingredient-dialog').close();await refresh();feedback('Ingrediente salvo.');});
+$('move-form').onsubmit=locked(async e=>{const v=new FormData(e.target);await act('stock.move',{code:moveCode,kind:v.get('kind'),qty:milli(v.get('qty')),cost:v.has('cost')?cents(v.get('cost')):0,reason:v.get('reason')});$('move-dialog').close();await refresh();feedback('Movimentação registrada.');});
+$('move-form').elements.kind.onchange=costField;$('ingredient-close').onclick=()=>$('ingredient-dialog').close();$('move-close').onclick=()=>$('move-dialog').close();$('new').onclick=()=>editor(null);$('search').oninput=$('category').onchange=render;$('tab-stock').onclick=()=>{tab='stock';render();};$('tab-moves').onclick=()=>{tab='moves';render();};refresh().catch(e=>feedback(e.message,true));

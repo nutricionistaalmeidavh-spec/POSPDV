@@ -9,6 +9,6 @@
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test",
-    "check": "node --check server/domain.js && node --check server/index.js && node --check src/app.js && node --check src/kds.js && node --check src/catalogo.js && node --check src/mesas.js && node --check src/comandas.js && node --check src/ui.js && node --check src/ui-model.js"
+    "check": "node --check server/domain.js && node --check server/index.js && node --check src/app.js && node --check src/kds.js && node --check src/catalogo.js && node --check src/mesas.js && node --check src/comandas.js && node --check src/ui.js && node --check src/ui-model.js && node --check server/operations.js && node --check server/waiter.js && node --check server/hardware.js && node --check src/garcom.js && node --check src/estoque.js && node --check src/fichas.js && node --check src/delivery.js && node --check src/equipamentos.js && node --check src/barcode.js"
   }
 }
