@@ -25,6 +25,10 @@ for (const count of [10000, 50000, 100000]) {
         const o = structuredClone(template);
         o.id = 'benchmark-' + i;
         o.number = i;
+        // Histórico realista: vendas espalhadas pelos últimos 365 dias (pedidos antigos saem da memória).
+        o.paidAt = template.paidAt - Math.floor(((count - i) / count) * 365 * 86400000);
+        o.createdAt = o.paidAt;
+        o.shiftId = 'perf-old-shift';
         o.items[0].id = 'item-' + i;
         state.orders.push(o);
         state.events.push({ action: 'order.pay', at: o.paidAt, entity: o.id });
@@ -39,17 +43,25 @@ for (const count of [10000, 50000, 100000]) {
     const data = store.read();
     const readMs = performance.now() - readStart;
     const reportStart = performance.now();
-    const r = report(data, 0, Date.now() + 1000, '1970-01-01', '2099-12-31');
+    const all = { ...data, orders: store.ordersBetween(0, Date.now() + 1000) };
+    const r = report(all, 0, Date.now() + 1000, '1970-01-01', '2099-12-31');
     const reportMs = performance.now() - reportStart;
     assert.equal(r.orders, count);
     assert.equal(r.revenue, count * 1000);
-    assert.equal(new Set(data.orders.map((o) => o.id)).size, count);
+    assert.equal(new Set(all.orders.map((o) => o.id)).size, count);
+    assert.ok(data.orders.length < count / 100, 'histórico antigo deveria ficar fora da memória');
     const operationStart = performance.now();
     const newOrder = store.command('order.open', {});
     store.command('order.add', { id: newOrder.id, code: 'P', qty: 1 });
     store.command('order.pay', { id: newOrder.id, payments: [{ method: 'pix', amount: 1000 }] });
     const saleMs = performance.now() - operationStart;
-    const final = report(store.read(), 0, Date.now() + 1000, '1970-01-01', '2099-12-31');
+    const final = report(
+      { ...store.read(), orders: store.ordersBetween(0, Date.now() + 1000) },
+      0,
+      Date.now() + 1000,
+      '1970-01-01',
+      '2099-12-31',
+    );
     assert.equal(final.revenue, (count + 1) * 1000);
     const row = {
       historicalSales: count,
@@ -59,6 +71,7 @@ for (const count of [10000, 50000, 100000]) {
       saleMs: Math.round(saleMs),
       sqliteBytes: statSync(path).size,
       rssBytes: process.memoryUsage().rss,
+      ordersInMemory: store.read().orders.length,
       revenue: final.revenue,
     };
     results.push(row);

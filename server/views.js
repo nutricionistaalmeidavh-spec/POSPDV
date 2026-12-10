@@ -24,17 +24,12 @@ export function adminView(s, now = Date.now()) {
     printJobs: s.printJobs.filter(
       (j, i) => ['pending', 'uncertain', 'printing'].includes(j.status) || i >= s.printJobs.length - 300,
     ),
-    history: { orders: s.orders.length },
   };
 }
-// Resumo de todos os turnos em uma passada (antes: um filtro do histórico inteiro por turno).
-export function shiftSummaries(s, shifts) {
-  const byShift = new Map();
-  for (const o of s.orders)
-    if (o.status === 'paid' && o.shiftId) {
-      const a = byShift.get(o.shiftId);
-      if (a) a.push(o);
-      else byShift.set(o.shiftId, [o]);
-    }
-  return shifts.map((sh) => ({ id: sh.id, ...shiftSummary({ ...s, orders: byShift.get(sh.id) || [] }, sh) }));
+// Resumo dos turnos com pagamentos agregados por SQL (inclui pedidos já fora da memória).
+export function shiftSummaries(s, shifts, totals = new Map()) {
+  return shifts.map((sh) => ({
+    id: sh.id,
+    ...shiftSummary(s, sh, totals.get(sh.id) || { orders: 0, payments: {} }),
+  }));
 }

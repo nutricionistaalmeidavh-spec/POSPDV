@@ -10,6 +10,7 @@ import { createStore } from '../server/store.js';
 import { initial, execute } from '../server/domain.js';
 import { waiterCommand, waiterState } from '../server/waiter.js';
 import { adminView } from '../server/views.js';
+import { report } from '../server/finance.js';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'pospdv-esc-'));
 
@@ -172,7 +173,26 @@ test('carga: 20 mil vendas com custo por venda estável, busca paginada e /api/s
       return sh;
     });
     assert.equal(adminView(s.read()).orders.length, 0);
-    assert.equal(s.read().orders.length, N);
+    // Pedidos frios saem da memória, mas continuam no banco: busca, relatório e turnos por SQL.
+    s.evict();
+    assert.equal(s.read().orders.length, 0);
+    assert.equal(s.orderCount(), N);
+    assert.equal(s.searchOrders({ q: 'Cliente 19999' }).orders.length, 1);
+    const old = s.ordersBetween(0, 2);
+    assert.equal(old.length, N);
+    assert.equal(report({ ...s.read(), orders: old }, 0, 2, '1970-01-01', '1970-01-01').revenue, N * 1000);
+    const totals = s.shiftTotals().get(s.read().shifts[0].id);
+    assert.equal(totals.orders, N);
+    assert.equal(totals.payments.pix, N * 1000);
+    // Reabrir carrega só o conjunto quente; nova venda segue normal e numerada em sequência.
+    const nextNumber = s.read().nextOrder;
+    s.command('cash.open', { opening: 0 });
+    const fresh = s.command('order.open', {});
+    assert.equal(fresh.number, nextNumber);
+    assert.equal(s.read().orders.length, 1);
+    assert.ok(s.getOrder(old[0].id));
+    assert.ok(s.hydrate(old[0].id));
+    assert.ok(s.read().orders.some((o) => o.id === old[0].id));
   } finally {
     s.close();
     rmSync(dir, { recursive: true, force: true });
@@ -237,4 +257,48 @@ test('HTTP: /api/orders busca global paginada e caixa só enxerga abertas e turn
   const p2 = await get('status=open&limit=3&before=' + p1.next);
   assert.ok(p2.orders.every((o) => o.number < p1.next));
   assert.equal((await get('q=%25')).orders.length, 0);
+});
+
+test('converte o banco P16 (pedidos por posição) para pedidos por id sem perder dados', () => {
+  const dir = tmp(),
+    path = join(dir, 'pos.sqlite');
+  const db = new DatabaseSync(path);
+  db.exec(`CREATE TABLE meta (key TEXT PRIMARY KEY, payload TEXT NOT NULL);
+    CREATE TABLE orders (idx INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, number INTEGER NOT NULL UNIQUE,
+      status TEXT NOT NULL, channel TEXT, table_id TEXT, card TEXT, customer TEXT, shift_id TEXT,
+      total INTEGER NOT NULL DEFAULT 0, created_at INTEGER, closed_at INTEGER, payload TEXT NOT NULL);
+    CREATE INDEX orders_closed ON orders(closed_at);`);
+  const base = initial();
+  db.prepare('INSERT INTO meta VALUES (?, ?)').run(
+    '__collections',
+    JSON.stringify(Object.keys(base).filter((k) => Array.isArray(base[k]))),
+  );
+  for (const [k, v] of Object.entries(base))
+    if (!Array.isArray(v)) db.prepare('INSERT INTO meta VALUES (?, ?)').run(k, JSON.stringify(v));
+  const o = {
+    id: 'o1',
+    number: 1,
+    status: 'open',
+    channel: 'Comanda',
+    card: '5',
+    items: [],
+    total: 0,
+    createdAt: 1,
+  };
+  db.prepare(
+    'INSERT INTO orders(idx,id,number,status,channel,card,total,created_at,payload) VALUES(0,?,?,?,?,?,?,?,?)',
+  ).run('o1', 1, 'open', 'Comanda', '5', 0, 1, JSON.stringify(o));
+  db.close();
+  const s = createStore(path);
+  try {
+    assert.equal(s.read().orders[0].card, '5');
+    assert.throws(() => s.command('order.open', { card: '5' }), /já está aberta/);
+    const db2 = new DatabaseSync(path);
+    assert.ok(!db2.prepare("SELECT 1 FROM pragma_table_info('orders') WHERE name='idx'").get());
+    assert.ok(db2.prepare("SELECT 1 FROM sqlite_master WHERE name='orders_open_card'").get());
+    db2.close();
+  } finally {
+    s.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

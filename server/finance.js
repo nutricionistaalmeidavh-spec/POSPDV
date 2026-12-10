@@ -17,10 +17,19 @@ export function requireShift(s) {
   check(sh, 'Abra o caixa antes de registrar pagamento');
   return sh;
 }
-export function shiftSummary(s, sh) {
-  const orders = s.orders.filter((o) => o.status === 'paid' && o.shiftId === sh.id);
+// `totals` (opcional) traz pagamentos/quantidade já agregados no banco; sem ele, usa os pedidos em memória.
+export function shiftSummary(s, sh, totals = null) {
   const payments = Object.fromEntries(methods.map((m) => [m, 0]));
-  for (const o of orders) for (const p of o.payments) payments[p.method] += p.amount;
+  let count = 0;
+  if (totals) {
+    for (const [m, v] of Object.entries(totals.payments)) payments[m] = (payments[m] || 0) + v;
+    count = totals.orders;
+  } else
+    for (const o of s.orders)
+      if (o.status === 'paid' && o.shiftId === sh.id) {
+        count++;
+        for (const p of o.payments) payments[p.method] += p.amount;
+      }
   const moves = s.cashMoves.filter((m) => m.shiftId === sh.id);
   const settlements = s.accounts.flatMap((a) =>
     a.settlements.filter((x) => x.shiftId === sh.id).map((x) => ({ ...x, kind: a.kind })),
@@ -35,7 +44,7 @@ export function shiftSummary(s, sh) {
     supplies,
     withdrawals,
     cashSettled,
-    orders: orders.length,
+    orders: count,
     expected: sh.opening + payments.cash + supplies - withdrawals + cashSettled,
   };
 }

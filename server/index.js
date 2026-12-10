@@ -170,13 +170,10 @@ function reportFor(s, url) {
     to = url.searchParams.get('to');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from || '') || !/^\d{4}-\d{2}-\d{2}$/.test(to || ''))
     throw new RuleError('Informe o período');
-  return report(
-    s,
-    Date.parse(from + 'T00:00:00-03:00'),
-    Date.parse(to + 'T00:00:00-03:00') + 86400000,
-    from,
-    to,
-  );
+  const start = Date.parse(from + 'T00:00:00-03:00'),
+    end = Date.parse(to + 'T00:00:00-03:00') + 86400000;
+  // Pedidos do período vêm do banco (índice por data de fechamento), não da memória.
+  return report({ ...s, orders: start < end ? store.ordersBetween(start, end) : [] }, start, end, from, to);
 }
 const isJson = (req) => /^application\/json\s*(;|$)/i.test(req.headers['content-type'] || '');
 function handler(secure = false) {
@@ -353,7 +350,7 @@ function handler(secure = false) {
             user.role === 'admin'
               ? Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)]))
               : {},
-          shiftSummaries: shiftSummaries(s, view.shifts),
+          shiftSummaries: shiftSummaries(s, view.shifts, store.shiftTotals()),
         });
       }
       if (path === '/api/command' && req.method === 'POST') {
@@ -597,8 +594,10 @@ function handler(secure = false) {
         return json(res, 200, { queued: true, id: result.id });
       }
       if (path === '/api/hardware/print' && req.method === 'POST') {
-        const p = await body(req),
-          s = store.read(),
+        const p = await body(req);
+        // Pedido antigo (fora da memória) volta temporariamente para permitir a reimpressão.
+        if (user.role !== 'cashier' && typeof p?.id === 'string') store.hydrate(p.id);
+        const s = store.read(),
           o = s.orders.find((o) => o.id === p?.id);
         if (!o || (user.role === 'cashier' && !cashierState(s).orders.some((x) => x.id === o.id)))
           return json(res, 404, { error: 'Comanda não encontrada' });
