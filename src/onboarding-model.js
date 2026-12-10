@@ -41,7 +41,7 @@ export const guides = [
         'configuracoes.html',
         '#business-form',
         'Identidade da loja As promoções podem ter dias e horários de happy hour. Ative o cardápio QR somente na rede local; clientes apenas consultam.',
-        'Abra o painel Identidade do estabelecimento e configure nome, logo e tema. Salve somente quando estiver correto.',
+        'Abra o painel Identidade do estabelecimento e configure nome, logo e tema. Salve somente quando estiver correto. Gerencie permissões, chaves offline, auditoria e comissões.',
       ),
       step(
         'configuracoes.html',
@@ -173,7 +173,7 @@ export const guides = [
         'financeiro.html',
         '#shift-actions',
         'Abra o turno',
-        'Em Caixa atual, escolha a abertura e informe o valor inicial. Confirme apenas se estiver iniciando um turno real.',
+        'Em Caixa atual, escolha a abertura e informe o valor inicial. Confirme apenas se estiver iniciando um turno real. Confira comissões a pagar e contagem por cédulas e moedas.',
       ),
       step(
         'financeiro.html',

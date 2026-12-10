@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { upgrade, operation, consumption, useStock } from './operations.js';
 import { finance, requireShift } from './finance.js';
+import { allocateCommission } from './commissions.js';
 import { allocateService } from './service.js';
 import { returnSale } from './sales-returns.js';
 import { checkout, itemBalances } from '../src/checkout-model.js';
@@ -642,6 +643,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
           o.status = 'paid';
           o.paidAt = now;
           allocateService(s, o, now);
+          allocateCommission(s, o, now);
           enqueueReceipt(s, o, now);
         }
         out = o;
@@ -716,6 +718,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         o.creditAccountId = account.id;
       }
       allocateService(s, o, now);
+      allocateCommission(s, o, now);
       enqueueReceipt(s, o, now);
       out = o;
       break;

@@ -78,6 +78,15 @@
             </div>
           </form>
           <div id="local-users"></div>
+          <h2>Controles administrativos</h2>
+          <form id="admin-controls">
+            <label class="field">Comissão do garçom sobre vendas (%)<input name="commission" type="number" min="0" max="100" step=".01" value="0" required /></label>
+            <label><input name="closeApproval" type="checkbox" /> Exigir aprovação do administrador para fechar o caixa</label>
+            <button class="btn primary">Salvar controles</button>
+          </form>
+          <button type="button" class="btn" id="admin-audit">Auditoria de operações</button>
+          <button type="button" class="btn" id="admin-diagnostics">Diagnóstico local</button>
+          <div id="admin-output"></div>
           <form id="service-form" style="margin-top: 18px">
             <div class="formrow">
               <label class="field"

@@ -4,6 +4,7 @@ import { mkdirSync, createReadStream, statSync, readFileSync, existsSync } from 
 import { resolve, extname, sep, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { publicMenu } from './public-menu.js';
+import { allowedGroup } from '../src/permissions.js';
 import { customerHistory } from './customers.js';
 import { createStore } from './store.js';
 import { createCommercial } from './commercial.js';
@@ -27,6 +28,7 @@ import { readSheet, describeSheet, previewSheet, applySheet, exportSheet } from 
 import { lanConfig, publicLan, saveLan, privateAddress } from './lan.js';
 import {
   createSessions,
+  recoverLocal,
   verifyPassword,
   publicUsers,
   cashierAllowed,
@@ -289,6 +291,14 @@ function handler(secure = false) {
           sessions.issue(res, u);
           return json(res, 200, { role: u.role });
         }
+        if (path === '/api/auth/recovery-local' && req.method === 'POST') {
+          attempts = attempts.filter((at) => Date.now() - at < 60000);
+          if (attempts.length >= 12) return json(res, 429, { error: 'Muitas tentativas; aguarde um minuto' });
+          attempts.push(Date.now());
+          const p = await body(req, 4096);
+          const result = store.command('user.recoverLocal', p, (s, _a, d) => recoverLocal(s, d, Date.now()));
+          sessions.clear(); changed(); return json(res, 200, result);
+        }
         if (path === '/api/auth/setup' && req.method === 'POST') {
           if (store.read().users.length) return json(res, 409, { error: 'Administrador já configurado' });
           const p = await body(req),
@@ -320,7 +330,7 @@ function handler(secure = false) {
         if (
           (path === '/' || path.endsWith('.html')) &&
           !cashierPages.has(path) &&
-          !(path === '/catalogo.html' && user.catalogAllowed === true)
+          !(path === '/catalogo.html' && allowedGroup(user, 'catalog'))
         ) {
           res.writeHead(302, { Location: '/index.html' });
           return res.end();
@@ -402,7 +412,8 @@ function handler(secure = false) {
             id: user.id || null,
             name: user.name,
             role: user.role,
-            catalogAllowed: user.catalogAllowed === true,
+            catalogAllowed: allowedGroup(user, 'catalog'),
+            permissions: user.permissions ?? null,
           },
           board: board(s),
           costs:
@@ -456,6 +467,27 @@ function handler(secure = false) {
         return json(res, 200, { result });
       }
       // Busca global e paginada de comandas direto no banco (índices), sem baixar o histórico.
+      if (path === '/api/admin/audit' && req.method === 'GET' && local && user?.role === 'admin') {
+        const all = store.read().events;
+        const before = Number(url.searchParams.get('before') || all.length);
+        if (!Number.isSafeInteger(before) || before < 0 || before > all.length) throw new RuleError('Página inválida');
+        const term = (url.searchParams.get('q') || '').toLowerCase().slice(0, 100);
+        const rows = []; let i = before - 1;
+        for (; i >= 0 && rows.length < 100; i--) {
+          const e = all[i];
+          if (!term || [e.action, e.actor, e.entity, e.approvedBy].some((v) => String(v || '').toLowerCase().includes(term)))
+            rows.push({ index: i, action: e.action, at: e.at, entity: e.entity, actor: e.actor, approvedBy: e.approvedBy });
+        }
+        return json(res, 200, { rows, next: i >= 0 ? i + 1 : null });
+      }
+      if (path === '/api/admin/diagnostics' && req.method === 'GET' && local && user?.role === 'admin') {
+        const s = store.read();
+        return json(res, 200, { database: 'SQLite', orders: store.orderCount(), products: s.products.length, customers: s.customers.length,
+          activeUsers: s.users.filter((u) => u.active).length, openShift: s.shifts.some((x) => x.closedAt == null),
+          pendingPrint: s.printJobs.filter((j) => ['pending', 'uncertain', 'sending'].includes(j.status)).length,
+          lan: !!remote?.listening, node: process.version, platform: process.platform, memoryMiB: Math.round(process.memoryUsage().rss / 1048576),
+          backupEnabled: s.settings.autoBackup !== false, at: Date.now() });
+      }
       if (path === '/api/customer/history' && req.method === 'GET' && local && user?.role === 'admin') {
         const id = url.searchParams.get('id');
         if (!store.read().customers.some((c) => c.id === id)) return json(res, 404, { error: 'Cliente inexistente' });

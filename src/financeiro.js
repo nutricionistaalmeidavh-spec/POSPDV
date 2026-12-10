@@ -72,6 +72,7 @@ function render() {
       button('Suprimento', () => cash('supply')),
       button('Sangria', () => cash('withdrawal')),
       button('Fechar caixa', () => cash('close'), 'primary'),
+    button('Contar cédulas e moedas', locked(closeByDenominations)),
     );
   else actions.append(button('Abrir caixa', () => cash('open'), 'primary'));
   $('shifts').innerHTML = snapshot.shifts
@@ -357,6 +358,20 @@ function detail(a) {
     d.append(row);
   }
 }
+async function closeByDenominations() {
+  const denominations = [];
+  for (const value of [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 25, 10, 5, 1]) {
+    const raw = prompt('Quantidade de ' + money(value), '0');
+    if (raw === null) return;
+    const qty = Number(raw);
+    if (!Number.isSafeInteger(qty) || qty < 0) throw Error('Quantidade inválida');
+    if (qty) denominations.push({ value, qty });
+  }
+  const counted = denominations.reduce((n, r) => n + r.value * r.qty, 0);
+  const reason = prompt('Observação do fechamento (opcional)', ''); if (reason === null) return;
+  if (!confirm('Fechar turno com ' + money(counted) + '?')) return;
+  await act('cash.close', { counted, denominations, reason }); await refresh(); feedback('Caixa fechado.');
+}
 function cash(kind) {
   mode = kind;
   const f = $('cash-form');
@@ -368,7 +383,7 @@ function cash(kind) {
     withdrawal: 'Registrar sangria',
   }[kind];
   const movement = ['supply', 'withdrawal'].includes(kind);
-  $('reason-field').hidden = !movement;
+  $('reason-field').hidden = !movement && kind !== 'close';
   f.elements.reason.required = movement;
   f.elements.amount.min = movement ? '.01' : '0';
   $('cash-dialog').showModal();
@@ -381,7 +396,7 @@ $('cash-form').onsubmit = locked(async (e) => {
     mode === 'open'
       ? { opening: n }
       : mode === 'close'
-        ? { counted: n }
+        ? { counted: n, reason: v.get('reason') }
         : { kind: mode, amount: n, reason: v.get('reason') },
   );
   $('cash-dialog').close();
