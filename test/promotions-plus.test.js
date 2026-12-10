@@ -90,3 +90,18 @@ test('Combina dois kits diferentes com SKU compartilhado sem consumir a mesma un
     80,
   );
 });
+
+test('Pesáveis e adicionais mantêm preço base e registram campanha sem descontar adicionais', () => {
+  const rows = [
+    { code: 'W', saleUnit: 'kg', qty: 0.5, basePrice: 2000, price: 2000, total: 1000 },
+    { code: 'W', saleUnit: 'kg', qty: 0.5, basePrice: 2000, price: 2000, total: 1000 },
+    { code: 'C', qty: 2, basePrice: 1000, price: 1300, total: 2600, options: ['extra'] },
+  ];
+  const rules = [
+    { id: 'weight', name: 'Peso', kind: 'weight', active: true, price: 1500, items: [{ code: 'W', qty: 1 }] },
+    { id: 'custom', name: 'Adicional', kind: 'custom', active: true, price: 1700, items: [{ code: 'C', qty: 2 }] },
+  ];
+  const applied = [];
+  assert.deepEqual(promotionDiscounts(rows, rules, applied), [250, 250, 300]);
+  assert.equal(applied.reduce((n, a) => n + a.discount, 0), 800);
+});

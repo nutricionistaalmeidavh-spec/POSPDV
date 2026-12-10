@@ -8,7 +8,9 @@ export function installPromotions(refresh) {
   const root = $('promotion-items');
   function eligible() {
     return (state?.products || []).filter(
-      (p) => p.active && (p.saleUnit || 'un') === 'un' && !p.components?.length && !p.groups?.length,
+      (p) => p.active && !p.components?.length && (fields.kind.value === 'weight'
+        ? p.saleUnit === 'kg'
+        : (p.saleUnit || 'un') === 'un' && (fields.kind.value === 'custom' ? !!p.groups?.length : !p.groups?.length)),
     );
   }
   function line(value = {}) {
@@ -30,9 +32,9 @@ export function installPromotions(refresh) {
     quantity.textContent = 'Quantidade';
     const input = document.createElement('input');
     input.type = 'number';
-    input.min = fields.kind.value === 'quantity' ? '2' : '1';
+    input.min = fields.kind.value === 'weight' ? '.001' : fields.kind.value === 'bundle' ? '1' : '2';
     input.max = '1000';
-    input.step = '1';
+    input.step = fields.kind.value === 'weight' ? '.001' : '1';
     input.required = true;
     input.value = value.qty || Number(input.min);
     quantity.append(input);
@@ -47,12 +49,14 @@ export function installPromotions(refresh) {
   }
   function resetRows(values) {
     root.replaceChildren();
-    const min = fields.kind.value === 'quantity' ? 1 : 2;
+    const min = fields.kind.value === 'bundle' ? 2 : 1;
     for (const value of values || Array.from({ length: min }, () => ({}))) line(value);
-    $('promotion-add-item').hidden = fields.kind.value === 'quantity';
+    $('promotion-add-item').hidden = fields.kind.value !== 'bundle';
+    margin();
   }
   function editor(rule) {
-    if (!eligible().length && !rule) {
+    fields.kind.value = rule?.kind || 'quantity';
+    if (!state?.products?.some((p) => p.active) && !rule) {
       feedback('Cadastre um produto simples vendido por unidade antes de criar promoções.', true);
       return;
     }
@@ -62,6 +66,7 @@ export function installPromotions(refresh) {
     fields.kind.value = rule?.kind || 'quantity';
     fields.price.value = rule ? rule.price / 100 : '';
     fields.active.checked = rule?.active !== false;
+    fields.priority.value = rule?.priority || 0;
     resetRows(rule?.items);
     $('promotion-dialog').showModal();
   }
@@ -71,12 +76,22 @@ export function installPromotions(refresh) {
     if (fields.kind.value === 'bundle' && root.children.length < 10) line();
   };
   fields.kind.onchange = () => resetRows();
+  form.addEventListener('input', margin);
+  function margin() {
+    if (!state) return;
+    const rows = [...root.children].map((r) => ({ code: r.querySelector('select').value, qty: Number(r.querySelector('input').value) }));
+    const cost = rows.reduce((n, r) => n + (state.costs?.[r.code] || 0) * r.qty, 0);
+    const revenue = Number(fields.price.value) * 100 * (fields.kind.value === 'weight' ? rows[0]?.qty || 0 : 1);
+    const known = rows.length && rows.every((r) => (state.costs?.[r.code] || 0) > 0);
+    $('promotion-margin').textContent = known && revenue > 0 ? 'Margem estimada do conjunto (antes de taxas): ' + money(Math.round(revenue - cost)) : 'Margem indisponível sem custo conhecido.';
+  }
   form.onsubmit = locked(async () => {
     const rule = {
       id: editing,
       name: fields.name.value,
       kind: fields.kind.value,
       active: fields.active.checked,
+      priority: Number(fields.priority.value),
       price: cents(fields.price.value),
       items: [...root.children].map((r) => ({
         code: r.querySelector('select').value,
@@ -101,14 +116,14 @@ export function installPromotions(refresh) {
       const label = document.createElement('span');
       const products = rule.items.map((i) => {
         const p = state.products.find((p) => p.code === i.code);
-        return i.qty + ' × ' + (p?.name || i.code);
+        return i.qty + (rule.kind === 'weight' ? ' kg de ' : ' × ') + (p?.name || i.code);
       });
       label.textContent =
         rule.name +
         ' · ' +
         products.join(' + ') +
         ' · ' +
-        money(rule.price) +
+        money(rule.price) + (rule.kind === 'weight' ? '/kg' : '') +
         ' · ' +
         (rule.active ? 'Ativa' : 'Inativa');
       div.append(

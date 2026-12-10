@@ -289,6 +289,16 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
   const inTime = (v) => Number.isFinite(v) && v >= from && v < to;
   const paid = s.orders.filter((o) => o.status === 'paid' && inTime(o.paidAt));
   const saleReturns = (s.saleReturns || []).filter((r) => inTime(r.at));
+  const campaigns = new Map();
+  for (const o of paid) {
+    for (const a of o.promotionApplied || []) {
+      const row = campaigns.get(a.id) || { id: a.id, name: a.name, orders: 0, count: 0, discount: 0 };
+      row.orders++;
+      row.count += a.count;
+      row.discount += a.discount;
+      campaigns.set(a.id, row);
+    }
+  }
   const returnedRevenue = sum(saleReturns, (r) => r.revenue);
   const returnedService = sum(saleReturns, (r) => r.serviceFee);
   const serviceLoss = sum(saleReturns, (r) => r.serviceFee - r.serviceReduction);
@@ -427,6 +437,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     gross,
     discounts,
     promotionDiscounts,
+    campaigns: [...campaigns.values()].sort((a, b) => b.discount - a.discount),
     delivery,
     cmv,
     missingCost,

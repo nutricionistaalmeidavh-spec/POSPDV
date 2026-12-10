@@ -88,6 +88,8 @@ async function refresh() {
     '<h3>Previsão de cartão das vendas selecionadas</h3>' +
     '<p class="muted">Estimativa contratual, sem confirmação bancária. Devoluções exigem revisão.</p>' +
     (r.cardForecast || []).map((p) => line(p.due + ' · Comanda #' + p.order + ' · Parcela ' + p.number + (p.needsReview ? ' · Revisar devolução' : ''), money(p.net))).join(''));
+  $('flow').insertAdjacentHTML('beforeend', '<h3>Campanhas promocionais</h3><p class="muted">Vendas com atribuição registrada, antes de devoluções.</p>' +
+    (r.campaigns || []).map((c) => line(c.name, c.orders + ' vendas · ' + c.count + ' aplicações · ' + money(c.discount) + ' em descontos')).join(''));
   $('channels').innerHTML =
     Object.entries(r.channels)
       .map(([k, v]) => line(k, money(v)))

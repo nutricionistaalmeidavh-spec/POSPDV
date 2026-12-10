@@ -139,6 +139,8 @@
                 >Tipo<select name="kind">
                   <option value="quantity">Quantidade do mesmo produto</option>
                   <option value="bundle">Kit de produtos diferentes</option>
+                  <option value="weight">Preço por kg a partir de um peso</option>
+                  <option value="custom">Quantidade de produto com adicionais</option>
                 </select></label
               >
               <div id="promotion-items"></div>
@@ -146,9 +148,11 @@
               <label class="field"
                 >Preço do conjunto (R$)<input name="price" type="number" min=".01" step=".01" required
               /></label>
+              <label class="field">Prioridade (desempate)<input name="priority" type="number" min="0" max="100" value="0" required /></label>
+              <p id="promotion-margin" role="status"></p>
               <label><input type="checkbox" name="active" checked /> Ativa</label>
               <p class="muted">
-                Somente produtos simples unitários. Não acumula descontos sobre as mesmas unidades.
+                Promoções de peso usam preço por kg; adicionais são cobrados à parte. Kits não acumulam desconto sobre a mesma unidade.
               </p>
               <div class="actions">
                 <button class="btn primary">Salvar promoção</button>

@@ -1,9 +1,8 @@
 # Roadmap Plus P0–P3
 
-P0 em andamento: verificação rápida do SQLite ao abrir, cópia SQLite diária consistente e validada, retenção e download local; migração conservadora dos recebimentos antigos com evidência de conta/movimento/lote. A restauração via painel permanece JSON. Não substitui recuperação administrativa nem homologação completa.
+- P0: backup SQLite validado e JSON, migração conservadora de compras comprovadas. Restauração nativa no painel e recuperação offline administrativa ainda pendentes.
+- P1: turnos independentes por operador autenticado (terminal lógico), consolidação e perfil gerente restrito, fechamento cego. Acesso administrativo continua local; não habilita caixas pela rede.
+- P2: cartão manual 2–12x, taxa por plano fixa/percentual absorvida ou repassada, previsão mensal das vendas selecionadas (não conciliação), histórico e líquido antes de devoluções.
+- P3: combinação ótima de kits, prioridade de desempate, preço por kg em peso mínimo e preço base promocional de produto com adicionais, margem estimada e histórico de campanhas. Etiquetas com preço embutido e combos personalizados não participam dessas regras. Limite explícito de 200 mil avaliações por componente.
 
-P3 em andamento: otimização exata de múltiplos kits compatíveis com faixas por quantidade, sem duplicar unidades; componentes independentes e limite explícito de 200 mil avaliações por componente. Produtos pesáveis, adicionais, simulação de margem e métricas ainda não estão incluídos.
-
-P1 em andamento: fechamento cego configurável para novos turnos e diferenças por forma de pagamento. Múltiplos caixas e perfil gerente pendentes.
-
-P2 pendente.
+CI e homologação Chromium pendentes. Sem nova dependência paga.

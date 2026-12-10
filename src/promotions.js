@@ -20,14 +20,14 @@ export function normalizePromotions(rules, products) {
         r.name.trim() &&
         r.name.length <= 120 &&
         typeof r.active === 'boolean' &&
-        ['quantity', 'bundle'].includes(r.kind) &&
+        ['quantity', 'bundle', 'weight', 'custom'].includes(r.kind) &&
         int(r.price, 1, 100000000),
       'Promoção inválida',
     );
     ids.add(r.id);
     check(
       Array.isArray(r.items) &&
-        (r.kind === 'quantity' ? r.items.length === 1 : r.items.length >= 2 && r.items.length <= 10) &&
+        (r.kind !== 'bundle' ? r.items.length === 1 : r.items.length >= 2 && r.items.length <= 10) &&
         new Set(r.items.map((i) => i.code)).size === r.items.length,
       'Informe os produtos da promoção sem repetir códigos',
     );
@@ -36,32 +36,41 @@ export function normalizePromotions(rules, products) {
       check(
         p &&
           (!r.active || p.active) &&
-          (p.saleUnit || 'un') === 'un' &&
           !p.components?.length &&
-          !p.groups?.length &&
-          int(i.qty, r.kind === 'quantity' ? 2 : 1, 1000),
-        'Promoções aceitam produtos unitários simples, sem adicionais',
+          (r.kind === 'weight'
+            ? p.saleUnit === 'kg' && Number.isFinite(i.qty) && i.qty >= 0.001 && i.qty <= 1000 &&
+              Math.abs(i.qty * 1000 - Math.round(i.qty * 1000)) < 1e-7
+            : (p.saleUnit || 'un') === 'un' &&
+              (r.kind === 'custom' ? !!p.groups?.length : !p.groups?.length) &&
+              int(i.qty, r.kind === 'quantity' || r.kind === 'custom' ? 2 : 1, 1000)),
+        'Produto ou quantidade incompatível com a promoção',
       );
       return { code: p.code, qty: i.qty };
     });
-    return { id: r.id, name: r.name.trim(), active: r.active, kind: r.kind, price: r.price, items };
+    const priority = r.priority ?? 0;
+    check(int(priority, 0, 100), 'Prioridade inválida');
+    return { id: r.id, name: r.name.trim(), active: r.active, kind: r.kind, price: r.price, items, ...(priority ? { priority } : {}) };
   });
 }
 
 function skuCosts(qty, price, rules) {
-  const cost = [0];
+  const cost = [0], choices = [null];
   for (let q = 1; q <= qty; q++) {
-    let best = cost[q - 1] + price;
+    let best = cost[q - 1] + price, choice = null;
     for (const r of rules) {
       const size = r.items[0].qty;
-      if (size <= q) best = Math.min(best, cost[q - size] + r.price);
+      if (size <= q && cost[q - size] + r.price < best) {
+        best = cost[q - size] + r.price;
+        choice = r;
+      }
     }
     cost.push(best);
+    choices.push(choice);
   }
-  return cost;
+  return { cost, choices };
 }
 
-export function promotionDiscounts(items, rules = []) {
+export function promotionDiscounts(items, rules = [], applied = []) {
   const discounts = items.map(() => 0);
   const eligible = new Map();
   for (let i = 0; i < items.length; i++) {
@@ -77,18 +86,37 @@ export function promotionDiscounts(items, rules = []) {
     eligible.set(row.code, group);
   }
   const groups = [...eligible.values()].filter((g) => !g.inconsistent && g.qty <= 10000);
-  const active = rules.filter((r) => r.active);
+  const active = rules.filter((r) => r.active).sort((a, b) => (b.priority || 0) - (a.priority || 0) || String(a.id || '').localeCompare(String(b.id || '')));
+  const record = (rule, count, discount) => {
+    if (!rule.id || !discount) return;
+    const old = applied.find((v) => v.id === rule.id);
+    if (old) { old.count += count; old.discount += discount; }
+    else applied.push({ id: rule.id, name: rule.name, count, discount });
+  };
+  function recordQuantity(g, q) {
+    while (q > 0) {
+      const rule = g.choices[q];
+      if (!rule) { q--; continue; }
+      const n = rule.items[0].qty;
+      record(rule, 1, n * g.price - rule.price);
+      q -= n;
+    }
+  }
   for (const g of groups) {
-    g.costs = skuCosts(
+    const result = skuCosts(
       g.qty,
       g.price,
       active.filter((r) => r.kind === 'quantity' && r.items[0].code === g.code),
     );
+    g.costs = result.cost;
+    g.choices = result.choices;
   }
   const best = groups.map((g) => g.qty * g.price - g.costs[g.qty]);
+  const remainingQuantities = groups.map((g) => g.qty);
   const kits = active
     .filter((r) => r.kind === 'bundle')
     .map((kit) => ({
+      rule: kit,
       price: kit.price,
       req: kit.items.map((r) => ({ ...r, index: groups.findIndex((g) => g.code === r.code) })),
     }))
@@ -128,7 +156,7 @@ export function promotionDiscounts(items, rules = []) {
       const kit = local[k];
       const max = Math.min(...kit.req.map((r) => Math.floor(left[r.local] / r.qty)));
       let answer;
-      for (let count = 0; count <= max; count++) {
+      for (let count = max; count >= 0; count--) {
         if (++work > 200000)
           throw Error('Combinação promocional excede o limite de cálculo; revise as regras.');
         const remaining = left.slice();
@@ -147,7 +175,9 @@ export function promotionDiscounts(items, rules = []) {
       const count = result.copies[k];
       if (!count) return;
       const consumed = kit.gross.map((v) => v * count);
-      const shares = allocateCents(consumed, sum(consumed) - kit.price * count);
+      const saving = sum(consumed) - kit.price * count;
+      record(kit.rule, count, saving);
+      const shares = allocateCents(consumed, saving);
       kit.req.forEach((r, i) => {
         remaining[r.local] -= r.qty * count;
         best[r.index] += shares[i];
@@ -156,14 +186,51 @@ export function promotionDiscounts(items, rules = []) {
     ids.forEach((index, i) => {
       const g = groups[index];
       best[index] += remaining[i] * g.price - g.costs[remaining[i]];
+      remainingQuantities[index] = remaining[i];
     });
   }
   groups.forEach((g, i) => {
+    recordQuantity(g, remainingQuantities[i]);
     const shares = allocateCents(
       g.indices.map((k) => items[k].total),
       best[i],
     );
     g.indices.forEach((k, j) => (discounts[k] = shares[j]));
   });
+  const special = new Map();
+  for (let k = 0; k < items.length; k++) {
+    const row = items[k];
+    if (row.components?.length || row.barcode) continue;
+    const kind = row.saleUnit === 'kg' ? 'weight' : row.options?.length ? 'custom' : null;
+    if (!kind || !int(row.basePrice, 0, 100000000)) continue;
+    const key = kind + ':' + row.code + ':' + row.basePrice;
+    const g = special.get(key) || { kind, code: row.code, price: row.basePrice, indices: [] };
+    g.indices.push(k);
+    special.set(key, g);
+  }
+  for (const g of special.values()) {
+    const candidates = active.filter((r) => r.kind === g.kind && r.items[0].code === g.code);
+    const weights = g.indices.map((k) => Math.round(items[k].qty * g.price));
+    const base = sum(weights);
+    const qty = g.indices.reduce((n, k) => n + Math.round(items[k].qty * 1000), 0);
+    let saving = 0;
+    if (g.kind === 'weight') {
+      let chosen;
+      for (const r of candidates) {
+        if (qty < Math.round(r.items[0].qty * 1000)) continue;
+        const discount = Math.max(0, base - Math.round(qty * r.price / 1000));
+        if (discount > saving) { saving = discount; chosen = r; }
+      }
+      if (chosen) record(chosen, 1, saving);
+    } else if (qty % 1000 === 0 && qty / 1000 <= 10000) {
+      const result = skuCosts(qty / 1000, g.price, candidates);
+      saving = base - result.cost[qty / 1000];
+      recordQuantity({ ...g, choices: result.choices }, qty / 1000);
+    }
+    if (saving > 0 && saving <= base) {
+      const shares = allocateCents(weights, saving);
+      g.indices.forEach((k, i) => { discounts[k] = shares[i]; });
+    }
+  }
   return discounts;
 }

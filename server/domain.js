@@ -41,7 +41,9 @@ const openCard = (s, card) => s.orders.find((o) => o.card === card && o.status =
 export const total = (o) => {
   o.subtotal = o.items.reduce((v, i) => v + i.total, 0);
   ok(int(o.subtotal), 'Valor fora do limite');
-  const discounts = promotionDiscounts(o.items, o.promotionRules || []);
+  const applied = [];
+  const discounts = promotionDiscounts(o.items, o.promotionRules || [], applied);
+  o.promotionApplied = applied;
   o.promotionDiscount = discounts.reduce((n, x) => n + x, 0);
   o.items.forEach((item, i) => {
     item.promotionDiscount = discounts[i];
@@ -342,6 +344,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         name: product.name,
         qty: p.qty,
         price,
+        basePrice: product.price,
         total: lineTotal,
         saleUnit: product.saleUnit || 'un',
         recipeKnown:
