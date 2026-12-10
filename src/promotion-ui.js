@@ -1,0 +1,122 @@
+import { $, act, feedback, button, locked, money } from './ui.js';
+import { cents } from './ui-model.js';
+
+export function installPromotions(refresh) {
+  let state, editing;
+  const form = $('promotion-form');
+  const fields = form.elements;
+  const root = $('promotion-items');
+  function eligible() {
+    return (state?.products || []).filter(
+      (p) => p.active && (p.saleUnit || 'un') === 'un' && !p.components?.length && !p.groups?.length,
+    );
+  }
+  function line(value = {}) {
+    const r = document.createElement('div');
+    r.className = 'formrow';
+    const label = document.createElement('label');
+    label.className = 'field';
+    label.textContent = 'Produto';
+    const select = document.createElement('select');
+    select.required = true;
+    for (const p of eligible()) select.add(new Option(p.name + ' — ' + money(p.price), p.code));
+    if (value.code && !eligible().some((p) => p.code === value.code)) {
+      select.add(new Option(value.code + ' (indisponível)', value.code));
+    }
+    if (value.code) select.value = value.code;
+    label.append(select);
+    const quantity = document.createElement('label');
+    quantity.className = 'field';
+    quantity.textContent = 'Quantidade';
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = fields.kind.value === 'quantity' ? '2' : '1';
+    input.max = '1000';
+    input.step = '1';
+    input.required = true;
+    input.value = value.qty || Number(input.min);
+    quantity.append(input);
+    r.append(label, quantity);
+    if (fields.kind.value === 'bundle') r.append(button('Remover', () => {
+      if (root.children.length > 2) r.remove();
+    }));
+    root.append(r);
+  }
+  function resetRows(values) {
+    root.replaceChildren();
+    const min = fields.kind.value === 'quantity' ? 1 : 2;
+    for (const value of values || Array.from({ length: min }, () => ({}))) line(value);
+    $('promotion-add-item').hidden = fields.kind.value === 'quantity';
+  }
+  function editor(rule) {
+    if (!eligible().length && !rule) {
+      feedback('Cadastre um produto simples vendido por unidade antes de criar promoções.', true);
+      return;
+    }
+    form.reset();
+    editing = rule?.id || crypto.randomUUID();
+    fields.name.value = rule?.name || '';
+    fields.kind.value = rule?.kind || 'quantity';
+    fields.price.value = rule ? rule.price / 100 : '';
+    fields.active.checked = rule?.active !== false;
+    resetRows(rule?.items);
+    $('promotion-dialog').showModal();
+  }
+  $('promotion-new').onclick = () => editor();
+  $('promotion-close').onclick = () => $('promotion-dialog').close();
+  $('promotion-add-item').onclick = () => {
+    if (fields.kind.value === 'bundle' && root.children.length < 10) line();
+  };
+  fields.kind.onchange = () => resetRows();
+  form.onsubmit = locked(async () => {
+    const rule = {
+      id: editing,
+      name: fields.name.value,
+      kind: fields.kind.value,
+      active: fields.active.checked,
+      price: cents(fields.price.value),
+      items: [...root.children].map((r) => ({
+        code: r.querySelector('select').value,
+        qty: Number(r.querySelector('input').value),
+      })),
+    };
+    // Releia o estado antes de gravar para não descartar regras criadas em outro terminal.
+    const fresh = await refresh(false);
+    const current = fresh.settings?.promotions || [];
+    await act('settings.promotions', { rules: [...current.filter((v) => v.id !== rule.id), rule] });
+    $('promotion-dialog').close();
+    await refresh();
+    feedback('Promoção salva. Aplica-se às próximas comandas com produtos lançados.');
+  });
+  return (snapshot) => {
+    state = snapshot;
+    const list = $('promotion-list');
+    list.replaceChildren();
+    for (const rule of state.settings?.promotions || []) {
+      const div = document.createElement('div');
+      div.className = 'detail-line';
+      const label = document.createElement('span');
+      const products = rule.items.map((i) => {
+        const p = state.products.find((p) => p.code === i.code);
+        return i.qty + ' × ' + (p?.name || i.code);
+      });
+      label.textContent = rule.name + ' · ' + products.join(' + ') + ' · ' + money(rule.price) +
+        ' · ' + (rule.active ? 'Ativa' : 'Inativa');
+      div.append(
+        label,
+        button('Editar', () => editor(rule)),
+        button('Excluir', locked(async () => {
+          if (!confirm('Excluir esta promoção das próximas vendas?')) return;
+          const fresh = await refresh(false);
+          await act('settings.promotions', {
+            rules: (fresh.settings?.promotions || []).filter((v) => v.id !== rule.id),
+          });
+          await refresh();
+          feedback('Promoção excluída.');
+        }), 'danger'),
+      );
+      list.append(div);
+    }
+    if (!list.children.length) list.textContent = 'Nenhuma promoção cadastrada.';
+  };
+}

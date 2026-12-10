@@ -98,6 +98,19 @@ function detail(o) {
     '</b></div><div class="summary-total">Total <strong>' +
     money(o.total) +
     '</strong></div>';
+  if (o.itemPayments?.length) {
+    const block = document.createElement('details');
+    const heading = document.createElement('summary');
+    heading.textContent = 'Rateio de pagamentos por produto';
+    block.append(heading);
+    for (const p of o.itemPayments) {
+      const line = document.createElement('p');
+      const item = o.items.find((i) => i.id === p.itemId);
+      line.textContent = (item?.name || 'Item') + ' · ' + (methods[p.method] || p.method) + ' · ' + money(p.amount);
+      block.append(line);
+    }
+    d.append(block);
+  }
   if (o.payments.length)
     d.insertAdjacentHTML(
       'beforeend',

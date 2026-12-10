@@ -1,9 +1,16 @@
-# Integração seletiva PDV Plus
+# Integração PDV Plus
 
-Esta branch inclui Pix estático local, recorrências de contas, Kanban financeiro, previsão de saldos a receber/pagar, filtro favorito local, até oito produtos favoritos por operador, cadastro rápido com permissões e desfazer a última remoção antes de envio à cozinha.
+Núcleo local, SQLite, funcionamento offline, sem serviços pagos obrigatórios.
 
-O QR Code não prova recebimento; operador verifica no banco. A previsão considera contas pendentes e não representa saldo bancário. Sem cobrança automática nem dependência paga.
+- Pix estático: QR Code e copia e cola, confirmação manual no banco.
+- Recorrência: 1–60 meses, valor, vencimento e competência individual, edição posterior sem liquidação.
+- Caixa rápido: favoritos por operador/dispositivo, cadastro rápido autorizado e desfazer último item pendente.
+- Financeiro: Kanban, previsão de contas e filtros favoritos.
+- F10 e pagamento avançado de comandas: divisão por valor ou por item inteiro, fiado com cliente cadastrado e vencimento; conta a receber vinculada, sem receita duplicada.
+- Taxas: percentual e fixo por crédito/débito, com absorção ou repasse explícito. O total de serviço é separado.
+- Promoções: preços por quantidade e kit de produtos simples unitários sem adicionais; melhores faixas ou um tipo de kit repetível, com faixas nos itens restantes. Regras são congeladas no primeiro item da comanda para preservar preços. Não empilha kits distintos.
+- Compras e fornecedores: PR separado.
 
-Compras e fornecedores: PR separado. Pendentes nesta integração: fiado, rateio por produto, promoções automáticas, taxas e juros.
+Limites: não há conciliação bancária/TEF, parcelamento automático de cartão, recebimento parcial de compra, estorno de vendas concluídas ou divisão de unidades de uma mesma linha em modo por item (usar divisão por valor nesse caso). Nenhuma cobrança externa automática.
 
-Validar formatação, testes Node, Chromium e compatibilidade com PR de taxa de serviço e de tour antes do merge.
+Validar CI, Chromium, persistência e compatibilidade com taxa de serviço antes do merge.

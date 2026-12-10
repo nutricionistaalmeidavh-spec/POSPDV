@@ -85,6 +85,18 @@ export const guides = [
         'Configure o Pix local',
         'Informe os dados do recebedor. A confirmação de recebimento continua manual.',
       ),
+      step(
+        'configuracoes.html',
+        '#promotion-new',
+        'Crie promoções automáticas',
+        'Configure um preço por quantidade ou kit de produtos simples. O sistema escolhe a melhor regra sem duplicar descontos.',
+      ),
+      step(
+        'configuracoes.html',
+        '#payment-fees-form',
+        'Configure taxas de cartão',
+        'Informe o percentual e valor fixo de crédito e débito, e se será absorvido pela loja ou repassado.',
+      ),
     ],
   },
   {

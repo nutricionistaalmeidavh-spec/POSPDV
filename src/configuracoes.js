@@ -1,3 +1,4 @@
+import { installPromotions } from './promotion-ui.js';
 import qrcode from './vendor/qrcode-generator.min.js';
 import { $, load, act, feedback, button, locked, escape } from './ui.js';
 async function json(path, data) {
@@ -425,6 +426,10 @@ async function backupHistory() {
   }
   if (!status.files.length) root.append('Nenhuma cópia automática registrada.');
 }
+const renderPromotions = installPromotions(async (render = true) => {
+  if (!render) return load();
+  await extraSettings();
+});
 async function extraSettings() {
   const s = await load(),
     settings = s.settings || {},
@@ -440,6 +445,7 @@ async function extraSettings() {
   $('auto-backup-form').elements.retention.value = settings.backupRetention || 14;
   $('analytics-form').elements.enabled.checked = settings.variableBps != null;
   $('analytics-form').elements.percent.value = (settings.variableBps || 0) / 100;
+  renderPromotions(s);
   const fees = settings.paymentFees || {};
   for (const method of ['credit', 'debit']) {
     const f = $('payment-fees-form').elements;
