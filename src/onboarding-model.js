@@ -40,7 +40,7 @@ export const guides = [
       step(
         'configuracoes.html',
         '#business-form',
-        'Identidade da loja As promoções podem ter dias e horários de happy hour.',
+        'Identidade da loja As promoções podem ter dias e horários de happy hour. Ative o cardápio QR somente na rede local; clientes apenas consultam.',
         'Abra o painel Identidade do estabelecimento e configure nome, logo e tema. Salve somente quando estiver correto.',
       ),
       step(
@@ -239,7 +239,7 @@ export const guides = [
       step(
         'comandas.html',
         '#details',
-        'Receba por Pix',
+        'Receba por Pix Compartilhe o comprovante não fiscal via WhatsApp ou copie o texto.',
         'Quando a chave Pix estiver configurada, gere o QR Code e confirme o recebimento no banco antes de concluir.',
       ),
       step(
@@ -379,7 +379,7 @@ export const guides = [
       step(
         'delivery.html',
         '#zone-form',
-        'Confira regiões e taxas',
+        'Confira regiões e taxas Cadastre múltiplos endereços e consulte o histórico do cliente.',
         'Se autorizado, configure as áreas atendidas e respectivas taxas. Caso contrário, solicite ao administrador.',
       ),
       step(

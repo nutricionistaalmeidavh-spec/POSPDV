@@ -446,6 +446,7 @@ async function extraSettings() {
   $('analytics-form').elements.enabled.checked = settings.variableBps != null;
   $('analytics-form').elements.percent.value = (settings.variableBps || 0) / 100;
   renderPromotions(s);
+  $('public-menu-enabled').checked = settings.publicMenu === true;
   const fees = settings.paymentFees || {};
   for (const method of ['credit', 'debit']) {
     const f = $('payment-fees-form').elements;
@@ -458,6 +459,18 @@ async function extraSettings() {
     $('pix-form').elements[key].value = pix?.[key] || (key === 'type' ? 'cpf' : '');
   await backupHistory();
 }
+$('public-menu-save').onclick = locked(async () => { await act('settings.publicMenu', { enabled: $('public-menu-enabled').checked }); await extraSettings(); feedback('Cardápio configurado.'); });
+$('public-menu-qr').onclick = locked(async () => {
+  const s = await load(); if (!s.settings.publicMenu) throw Error('Ative a consulta primeiro');
+  const lan = await json('/api/lan'); if (!lan.enabled) throw Error('Ative a rede HTTPS local primeiro');
+  const address = prompt('IP local do servidor (mesma rede Wi-Fi)'); if (!address || !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(address)) return;
+  const table = prompt('Mesa (número na lista, vazio = cardápio geral)\n' + s.tables.map((t, i) => (i + 1) + ' — ' + t.name).join('\n'), '');
+  if (table === null) return;
+  const t = table ? s.tables[Number(table) - 1] : null; if (table && !t) throw Error('Mesa inválida');
+  const url = 'https://' + address + ':' + lan.port + '/cardapio' + (t ? '?mesa=' + encodeURIComponent(t.id) : '');
+  const a = document.createElement('a'); a.href = url; a.textContent = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  $('public-menu-result').replaceChildren(qrImage(url), a);
+});
 $('payment-fees-form').onsubmit = locked(async (e) => {
   const f = e.target.elements;
   const config = Object.fromEntries(

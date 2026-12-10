@@ -49,6 +49,11 @@ export function deviceCommand(s, a, p, device, now = Date.now()) {
   return v;
 }
 export function deviceOperation(s, a, p, now) {
+  if (a === 'settings.publicMenu') {
+    check(typeof p.enabled === 'boolean', 'Configuração inválida');
+    s.settings.publicMenu = p.enabled;
+    return { publicMenu: p.enabled };
+  }
   if (a === 'settings.promotions') {
     try {
       s.settings = { ...s.settings, promotions: normalizePromotions(p.rules, s.products) };

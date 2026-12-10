@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { RuleError, total } from './domain.js';
 import { stockLogistics } from './stock-logistics.js';
+import { customerOperation, rememberAddress } from './customers.js';
 import { purchasing } from './purchases.js';
 import { planBatches, applyBatches, batchOperation } from './peripherals/batches.js';
 const check = (v, m) => {
@@ -126,6 +127,7 @@ export function estimateCost(s, code) {
   );
 }
 export function operation(s, a, p, now) {
+  if (a.startsWith('customer.')) return customerOperation(s, a, p);
   if (a.startsWith('location.') || a.startsWith('reservation.')) return stockLogistics(s, a, p, now);
   if (a.startsWith('supplier.') || a.startsWith('purchase.'))
     return purchasing(s, a, p, now, (action, data) => operation(s, action, data, now));
@@ -295,8 +297,13 @@ export function operation(s, a, p, now) {
           phone: p.phone,
           address: isDelivery ? p.address : customer?.address || '',
         };
-        if (customer) Object.assign(customer, v);
-        else s.customers.push(v);
+        if (customer) {
+          if (isDelivery) rememberAddress(customer, p.address);
+          Object.assign(customer, v);
+        } else {
+          rememberAddress(v, isDelivery ? p.address : '');
+          s.customers.push(v);
+        }
         o.customerId = v.id;
       }
       return o;

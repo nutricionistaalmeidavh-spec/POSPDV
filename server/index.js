@@ -3,6 +3,8 @@ import { createServer as createHttps } from 'node:https';
 import { mkdirSync, createReadStream, statSync, readFileSync, existsSync } from 'node:fs';
 import { resolve, extname, sep, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { publicMenu } from './public-menu.js';
+import { customerHistory } from './customers.js';
 import { createStore } from './store.js';
 import { createCommercial } from './commercial.js';
 import { createPairings } from './pairing.js';
@@ -226,6 +228,14 @@ function handler(secure = false) {
         changed();
         return json(res, 200, { recovered: true });
       }
+      if (path === '/cardapio' && req.method === 'GET') {
+        const s = store.read();
+        if (!(local || secure) || s.settings.publicMenu !== true || !commercial.status().active) return json(res, 404, { error: 'Cardápio indisponível' });
+        const tableId = url.searchParams.get('mesa');
+        if (tableId && !s.tables.some((t) => t.id === tableId)) return json(res, 404, { error: 'Mesa inexistente' });
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" });
+        return res.end(publicMenu(s, tableId));
+      }
       if (path === '/api/pairing/redeem' && req.method === 'POST' && secure) {
         const p = await body(req, 4096);
         const token = pairings.consume(p.code, p.role, verifyDevice);
@@ -446,6 +456,14 @@ function handler(secure = false) {
         return json(res, 200, { result });
       }
       // Busca global e paginada de comandas direto no banco (índices), sem baixar o histórico.
+      if (path === '/api/customer/history' && req.method === 'GET' && local && user?.role === 'admin') {
+        const id = url.searchParams.get('id');
+        if (!store.read().customers.some((c) => c.id === id)) return json(res, 404, { error: 'Cliente inexistente' });
+        const before = Number(url.searchParams.get('before') || Number.MAX_SAFE_INTEGER);
+        if (!Number.isSafeInteger(before) || before < 1) throw new RuleError('Página inválida');
+        const rows = store.customerOrders(id, before, 51);
+        return json(res, 200, { orders: customerHistory(rows.slice(0, 50)), next: rows.length > 50 ? rows[49].number : null });
+      }
       if (path === '/api/orders' && req.method === 'GET') {
         const num = (k) => {
           const v = url.searchParams.get(k);
