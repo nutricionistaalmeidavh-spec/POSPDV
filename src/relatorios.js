@@ -82,6 +82,12 @@ async function refresh() {
         ),
       )
       .join('');
+  $('flow').insertAdjacentHTML('beforeend',
+    '<h3>Líquido por forma (vendas do período, antes de devoluções)</h3>' +
+    Object.entries(r.netByPayment || {}).map(([k, v]) => line(k, money(v))).join('') +
+    '<h3>Previsão de cartão das vendas selecionadas</h3>' +
+    '<p class="muted">Estimativa contratual, sem confirmação bancária. Devoluções exigem revisão.</p>' +
+    (r.cardForecast || []).map((p) => line(p.due + ' · Comanda #' + p.order + ' · Parcela ' + p.number + (p.needsReview ? ' · Revisar devolução' : ''), money(p.net))).join(''));
   $('channels').innerHTML =
     Object.entries(r.channels)
       .map(([k, v]) => line(k, money(v)))

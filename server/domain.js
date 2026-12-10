@@ -1,3 +1,4 @@
+import { cardSchedule } from './card-forecast.js';
 import { randomUUID } from 'node:crypto';
 import { upgrade, operation, consumption, useStock } from './operations.js';
 import { finance, requireShift } from './finance.js';
@@ -681,6 +682,10 @@ export function execute(s, action, p = {}, now = Date.now()) {
       o.payments = result.payments.map(({ method, amount }) => ({ method, amount }));
       o.itemPayments = result.itemPayments;
       o.paymentFees = result.fees;
+      if (result.cardPlan) {
+        o.cardPlan = result.cardPlan;
+        o.cardSchedule = cardSchedule(result.cardPlan, new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now));
+      }
       o.feeTotal = result.feeTotal;
       o.passedFees = result.passedFees;
       o.deferredAmount = result.deferred;

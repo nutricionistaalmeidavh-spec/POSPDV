@@ -455,6 +455,7 @@ async function extraSettings() {
   renderPromotions(s);
   $('blind-cash-form').elements.enabled.checked = settings.blindCashClose === true;
   const fees = settings.paymentFees || {};
+  renderCreditPlans(fees.creditPlans || []);
   for (const method of ['credit', 'debit']) {
     const f = $('payment-fees-form').elements;
     f[method + 'Bps'].value = (fees[method]?.bps || 0) / 100;
@@ -471,6 +472,25 @@ $('blind-cash-form').onsubmit = locked(async (e) => {
   await extraSettings();
   feedback('Política salva para os próximos turnos.');
 });
+function renderCreditPlans(plans) {
+  const root = $('credit-plan-fields');
+  root.replaceChildren();
+  for (let n = 2; n <= 12; n++) {
+    const row = document.createElement('fieldset');
+    row.dataset.installments = String(n);
+    row.innerHTML = '<legend>' + n + 'x</legend><div class="formrow">' +
+      '<label><input type="checkbox" data-enabled /> Disponível</label>' +
+      '<label class="field">Taxa/juros (%)<input type="number" data-bps min="0" max="100" step=".01" required /></label>' +
+      '<label class="field">Fixo (R$)<input type="number" data-fixed min="0" step=".01" required /></label>' +
+      '<label><input type="checkbox" data-passed /> Repassar</label></div>';
+    const plan = plans.find((v) => v.installments === n);
+    row.querySelector('[data-enabled]').checked = !!plan;
+    row.querySelector('[data-bps]').value = (plan?.bps || 0) / 100;
+    row.querySelector('[data-fixed]').value = (plan?.fixed || 0) / 100;
+    row.querySelector('[data-passed]').checked = !!plan?.passed;
+    root.append(row);
+  }
+}
 $('payment-fees-form').onsubmit = locked(async (e) => {
   const f = e.target.elements;
   const config = Object.fromEntries(
@@ -483,6 +503,12 @@ $('payment-fees-form').onsubmit = locked(async (e) => {
       },
     ]),
   );
+  config.creditPlans = [...$('credit-plan-fields').children].filter((r) => r.querySelector('[data-enabled]').checked).map((r) => ({
+    installments: Number(r.dataset.installments),
+    bps: Math.round(Number(r.querySelector('[data-bps]').value) * 100),
+    fixed: Math.round(Number(r.querySelector('[data-fixed]').value) * 100),
+    passed: r.querySelector('[data-passed]').checked,
+  }));
   await act('settings.paymentFees', { config });
   await extraSettings();
   feedback('Taxas salvas.');

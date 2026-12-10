@@ -1,3 +1,4 @@
+import { cardForecast } from './card-forecast.js';
 import { advancedFinance } from './finance-advanced.js';
 import { addMonths } from './recurrence.js';
 import { randomUUID } from 'node:crypto';
@@ -450,6 +451,10 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     channels,
     hours,
     payments,
+    cardForecast: cardForecast(paid),
+    netByPayment: Object.fromEntries(Object.entries(payments).map(([method, gross]) => [
+      method, gross - sum(paid, (o) => sum((o.paymentFees || []).filter((f) => f.method === method), (f) => f.amount)),
+    ])),
     waiters: [...waiters.values()],
     drivers: [...drivers.values()].map((x) => ({
       ...x,
