@@ -2,7 +2,7 @@ import { renderAdvancedFinance } from './finance-advanced-ui.js';
 import { installRecurrence } from './recurrence-ui.js';
 import { accountBalance, filterAccounts, financeBuckets, projectedFlow } from './finance-board.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
-import { cents } from './ui-model.js';
+import { cents, brDate } from './ui-model.js';
 let snapshot, mode, accountId, selected, serviceRecipient, serviceRequest;
 const dt = (n) => (n == null ? '—' : new Date(n).toLocaleString('pt-BR'));
 const balance = accountBalance;
@@ -144,7 +144,7 @@ function render() {
       ' · ' +
       (a.cancelled ? 'Cancelada' : balance(a) ? 'Em aberto' : 'Liquidada') +
       '</small></td><td>' +
-      escape(a.due) +
+      escape(brDate(a.due)) +
       '</td><td>' +
       money(balance(a)) +
       '</td>';
@@ -276,7 +276,13 @@ function renderPlanning() {
     column.append(heading);
     for (const a of entries) {
       const card = button(
-        a.name + ' · ' + (a.kind === 'payable' ? 'A pagar' : 'A receber') + ' · ' + money(balance(a)),
+        a.name +
+          ' · ' +
+          (a.kind === 'payable' ? 'A pagar' : 'A receber') +
+          ' · vence ' +
+          brDate(a.due) +
+          ' · ' +
+          money(balance(a)),
         () => {
           selected = a.id;
           render();
@@ -286,7 +292,7 @@ function renderPlanning() {
       card.style.display = 'block';
       card.style.width = '100%';
       card.style.whiteSpace = 'normal';
-      card.title = 'Vencimento: ' + a.due;
+      card.title = 'Vencimento: ' + brDate(a.due);
       column.append(card);
     }
     board.append(column);

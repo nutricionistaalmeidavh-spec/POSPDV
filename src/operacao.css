@@ -565,3 +565,10 @@ dialog h2 {
 .formrow a.btn {
   align-self: end;
 }
+/* Linha de relatório com tabelas largas: cada painel ocupa a largura toda. */
+.layout.layout-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.layout-wide .listbox {
+  overflow-x: auto;
+}

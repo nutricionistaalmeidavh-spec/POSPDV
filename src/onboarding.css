@@ -158,3 +158,15 @@ body > #pospdv-help-center {
     outline: 3px solid Highlight !important;
   }
 }
+@media (max-width: 760px) {
+  .top #pospdv-help-center {
+    flex-shrink: 1;
+    min-width: 0;
+    padding: 6px 10px;
+    font-size: 0;
+  }
+  .top #pospdv-help-center::after {
+    content: 'Ajuda';
+    font-size: 13px;
+  }
+}

@@ -319,6 +319,12 @@ export const guides = [
       ),
       step(
         'kds.html',
+        '#board',
+        'Navegue pelas páginas da fila',
+        'Cada coluna mostra até 8 pedidos e rola por dentro. Com mais pedidos, use Anterior e Próxima no rodapé da coluna; o número no topo sempre mostra o total. Trocar o setor volta todas as colunas para a primeira página.',
+      ),
+      step(
+        'kds.html',
         '#n-pre',
         'Inicie o preparo',
         'Use a ação de início no cartão do pedido quando a produção começar. Observe o tempo de preparo.',

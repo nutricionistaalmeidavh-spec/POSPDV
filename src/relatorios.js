@@ -1,5 +1,5 @@
 import { livePage, $, metric, money, escape, feedback } from './ui.js';
-import { previousPeriod, commercialBreakdown, menuEngineering } from './analytics-model.js';
+import { previousPeriod, commercialBreakdown, menuEngineering, paymentLabel } from './analytics-model.js';
 const form = $('period'),
   today = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
@@ -54,11 +54,11 @@ async function refresh() {
       ['Receita bruta', r.gross],
       ['Descontos', -r.discounts],
       ['Entrega', r.delivery],
-      ['Outras receitas', r.otherIncome],
+      ['Outras receitas (por competência)', r.otherIncome],
       ['CMV apurado', -r.cmv],
       ['Perdas', -r.waste],
       ['Cancelamentos (custo)', -r.cancelledCost],
-      ['Despesas operacionais', -r.expenses],
+      ['Despesas operacionais (por competência)', -r.expenses],
       ['Taxas de pagamento absorvidas', -(r.absorbedFees || 0)],
     ]
       .map(([k, v]) => line(k, money(v)))
@@ -67,26 +67,23 @@ async function refresh() {
     money(r.operatingResult) +
     '</strong></div>';
   $('warning').textContent = r.missingCost
-    ? 'Atenção: ' + r.missingCost + ' item(ns) sem custo confiável. Resultado parcial, não lucro contábil.'
-    : 'Resultado gerencial, não substitui contabilidade.';
+    ? 'Atenção: ' +
+      r.missingCost +
+      ' item(ns) sem custo confiável. Resultado parcial, não lucro contábil. Contas a pagar e a receber entram pela data de competência, mesmo em aberto.'
+    : 'Resultado gerencial, não substitui contabilidade. Contas a pagar e a receber entram pela data de competência, mesmo em aberto.';
   $('flow').innerHTML =
     line('Devoluções de vendas no período', money(r.returnedRevenue || 0)) +
     line('Recebimentos (todos os meios)', money(r.cashIn)) +
     line('Pagamentos de contas', money(r.cashOut)) +
     line('Fluxo líquido registrado', money(r.cashIn - r.cashOut)) +
     Object.entries(r.payments)
-      .map(([k, v]) =>
-        line(
-          { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro' }[k],
-          money(v),
-        ),
-      )
+      .map(([k, v]) => line(paymentLabel(k), money(v)))
       .join('');
   $('flow').insertAdjacentHTML(
     'beforeend',
     '<h3>Líquido por forma (vendas do período, antes de devoluções)</h3>' +
       Object.entries(r.netByPayment || {})
-        .map(([k, v]) => line(k, money(v)))
+        .map(([k, v]) => line(paymentLabel(k), money(v)))
         .join('') +
       '<h3>Previsão de cartão das vendas selecionadas</h3>' +
       '<p class="muted">Estimativa contratual, sem confirmação bancária. Devoluções exigem revisão.</p>' +
@@ -325,12 +322,7 @@ function renderAnalytics(r) {
   bars($('channel-chart'), r.channels);
   bars(
     $('payment-chart'),
-    Object.fromEntries(
-      Object.entries(r.payments).map(([k, v]) => [
-        { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outros' }[k],
-        v,
-      ]),
-    ),
+    Object.fromEntries(Object.entries(r.payments).map(([k, v]) => [paymentLabel(k), v])),
   );
   const heat = $('heatmap');
   heat.replaceChildren();

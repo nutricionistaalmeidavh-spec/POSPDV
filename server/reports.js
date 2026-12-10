@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import { RuleError } from './domain.js';
-import { commercialBreakdown, menuEngineering } from '../src/analytics-model.js';
+import { commercialBreakdown, menuEngineering, paymentLabel } from '../src/analytics-model.js';
 const brl = (n) => (n / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmt = (v) => new Date(v).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 export function rows(r) {
@@ -14,17 +14,17 @@ export function rows(r) {
     ['Taxas repassadas', r.passedFees || 0],
     ['Vendas fiado', r.deferred || 0],
     ...Object.entries(r.netByPayment || {}).map(([method, net]) => [
-      'Líquido ' + method + ' (antes de devoluções)',
+      'Líquido ' + paymentLabel(method) + ' (antes de devoluções)',
       net,
     ]),
     ['Taxas de entrega', r.delivery],
     ['Taxa de serviço recebida (fora da receita)', r.serviceFees || 0],
     ['Taxa de serviço repassada', r.servicePaid || 0],
-    ['Outras receitas', r.otherIncome],
+    ['Outras receitas (por competência)', r.otherIncome],
     ['CMV apurado', -r.cmv],
     ['Perdas', -r.waste],
     ['Custos de cancelamentos', -r.cancelledCost],
-    ['Despesas operacionais', -r.expenses],
+    ['Despesas operacionais (por competência)', -r.expenses],
     ['Resultado gerencial parcial', r.operatingResult],
     ['Recebimentos (todos os meios)', r.cashIn],
     ['Pagamentos de contas', -r.cashOut],
@@ -155,7 +155,7 @@ function datasets(r) {
         x.id,
         fmt(x.at),
         x.recipient,
-        x.method,
+        paymentLabel(x.method),
         x.amount / 100,
         x.actor,
         x.reason,
@@ -311,7 +311,7 @@ export function serviceReceipt(p, business = {}) {
     doc.text('Identificador: ' + p.id);
     doc.text('Recebedor: ' + p.recipient);
     doc.text('Data: ' + fmt(p.at));
-    doc.text('Meio: ' + ({ pix: 'Pix', cash: 'Dinheiro', other: 'Outro' }[p.method] || p.method));
+    doc.text('Meio: ' + paymentLabel(p.method));
     doc.text('Responsável: ' + (p.actor || '—'));
     doc.text('Referência: ' + p.reason);
     doc

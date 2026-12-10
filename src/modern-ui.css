@@ -171,7 +171,8 @@
   .app:has(.pdv-sidebar) {
     display: grid;
     grid-template-columns: 224px minmax(0, 1fr);
-    grid-template-rows: auto auto auto 1fr auto auto;
+    /* topo, navegação, faixa, ações rápidas, corpo (1fr), status, atalhos */
+    grid-template-rows: auto auto auto auto 1fr auto auto;
   }
   .app.sidebar-collapsed {
     grid-template-columns: 64px minmax(0, 1fr);
@@ -184,7 +185,7 @@
     display: flex;
     flex-direction: column;
     grid-column: 1;
-    grid-row: 1 / 7;
+    grid-row: 1 / 8;
   }
   .app .body .foto,
   .app .body .fields {
