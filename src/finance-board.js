@@ -1,4 +1,5 @@
-export const accountBalance = (account) => account.amount - account.settlements.reduce((n, p) => n + p.amount, 0);
+export const accountBalance = (account) =>
+  account.amount - account.settlements.reduce((n, p) => n + p.amount, 0);
 
 export function accountStatus(account, today) {
   if (account.cancelled) return 'cancelled';

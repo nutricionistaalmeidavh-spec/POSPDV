@@ -364,7 +364,10 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const removed = s.undoItems.find((v) => v.orderId === o.id && v.id === p.itemId);
       ok(removed && o.lastRemovedId === p.itemId, 'Remoção não pode mais ser desfeita');
       ok(!removed.item.sent && !o.items.some((v) => v.id === p.itemId), 'Item indisponível');
-      ok(s.products.some((v) => v.code === removed.item.code && v.active), 'Produto inativo');
+      ok(
+        s.products.some((v) => v.code === removed.item.code && v.active),
+        'Produto inativo',
+      );
       o.items.splice(removed.index, 0, JSON.parse(JSON.stringify(removed.item)));
       clearUndo(s, o);
       o.closeRequested = false;

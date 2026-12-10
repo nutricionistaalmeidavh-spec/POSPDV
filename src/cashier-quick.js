@@ -96,5 +96,7 @@ export async function quickCustomer(customers) {
     },
   );
   if (!value) return null;
-  return value.customerId ? { customerId: value.customerId } : { customer: value.customer, phone: value.phone };
+  return value.customerId
+    ? { customerId: value.customerId }
+    : { customer: value.customer, phone: value.phone };
 }
