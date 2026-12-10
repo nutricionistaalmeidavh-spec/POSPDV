@@ -42,6 +42,61 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(base + '/catalogo.html');
+  await page.locator('#metrics').getByText('Produtos cadastrados').waitFor();
+  await page.locator('input[name=name]').fill('Café expresso');
+  await page.locator('input[name=price]').fill('5.50');
+  const [savedCoffee] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/api/command') && r.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Salvar no cardápio' }).click(),
+  ]);
+  assert.equal(savedCoffee.status(), 200, await savedCoffee.text());
+  await page.locator('#feedback').waitFor();
+  assert.equal(await page.locator('#feedback').innerText(), 'Produto disponível no cardápio.');
+  const catalog = await (await fetch(base + '/api/state')).json();
+  const coffee = catalog.products.find((p) => p.name === 'Café expresso');
+  assert.ok(coffee.code);
+  assert.equal(coffee.price, 550);
+  assert.equal(coffee.stockQty, null);
+  assert.equal(coffee.active, true);
+  await page.getByRole('button', { name: '+ Novo produto' }).click();
+  await page.locator('input[name=name]').fill('Suco natural');
+  await page.locator('input[name=price]').fill('8.00');
+  await page.locator('input[name=stockQty]').fill('12');
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 640;
+    const ctx = canvas.getContext('2d');
+    const data = ctx.createImageData(640, 640);
+    let seed = 12345;
+    for (let i = 0; i < data.data.length; i += 4) {
+      for (let j = 0; j < 3; j++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        data.data[i + j] = seed >>> 24;
+      }
+      data.data[i + 3] = 255;
+    }
+    ctx.putImageData(data, 0, 0);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await page.locator('#foto-input').setInputFiles({
+    name: 'foto.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(photo, 'base64'),
+  });
+  await page.waitForFunction(() =>
+    document.querySelector('#foto-prev').style.backgroundImage.includes('data:'),
+  );
+  await page.getByRole('button', { name: 'Salvar no cardápio' }).click();
+  await page.waitForFunction(
+    () => document.querySelector('#editor-title').textContent === 'Editar Suco natural',
+  );
+  const juice = (await (await fetch(base + '/api/state')).json()).products.find(
+    (p) => p.name === 'Suco natural',
+  );
+  assert.equal(juice.stockQty, 12);
+  assert.ok(juice.image.length > 65536);
+  assert.ok(juice.image.length <= 400000);
   await page.goto(base + '/financeiro.html');
   await page.getByRole('button', { name: 'Abrir caixa' }).click();
   await page.locator('#cash-form input[name=amount]').fill('100');

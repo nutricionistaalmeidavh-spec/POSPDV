@@ -33,7 +33,8 @@ export async function load() {
             'relatorios.html',
             'configuracoes.html',
             'garcom.html',
-          ].includes(a.getAttribute('href'))
+          ].includes(a.getAttribute('href')) &&
+          !(a.getAttribute('href') === 'catalogo.html' && s.actor.catalogAllowed)
         )
           a.hidden = true;
     }

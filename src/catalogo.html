@@ -81,48 +81,57 @@
             <h2 id="editor-title">Novo produto</h2>
             <form id="form">
               <div class="formrow">
-                <label class="field">Código<input name="code" required maxlength="50" /></label
+                <label class="field">Nome do produto<input name="name" required maxlength="120" /></label
                 ><label class="field"
                   >Preço (R$)<input name="price" type="number" min="0" max="100000" step="0.01" required
                 /></label>
               </div>
-              <div class="formrow">
-                <label class="field">Nome do produto<input name="name" required maxlength="120" /></label>
-              </div>
-              <div class="formrow">
-                <label class="field"
-                  >Estação de preparo<input
-                    name="station"
-                    list="stations"
-                    maxlength="40"
-                    required
-                    value="Chapa"
-                  /><datalist id="stations">
-                    <option>Chapa</option>
-                    <option>Fritura</option>
-                    <option>Bebidas</option>
-                    <option>Nenhum</option>
-                  </datalist></label
-                ><label class="field"
-                  >Unidade de venda<select name="saleUnit">
-                    <option value="un">Unidade</option>
-                    <option value="kg">Quilo (kg)</option>
-                  </select></label
-                ><label class="field"
-                  >Validade de etiqueta (dias)<input
-                    name="shelfLifeDays"
-                    type="number"
-                    min="0"
-                    max="999"
-                    value="0"
-                    required /></label
-                ><label class="field"
-                  >Disponibilidade<select name="active">
-                    <option value="true">Ativo</option>
-                    <option value="false">Inativo</option>
-                  </select></label
-                >
-              </div>
+              <label class="field"
+                >Quantidade disponível (opcional)<input
+                  name="stockQty"
+                  type="number"
+                  min="0"
+                  max="100000"
+                  step="1"
+                  placeholder="Sem controle de quantidade"
+              /></label>
+              <details id="advanced" class="group">
+                <summary>Configurações avançadas (opcionais)</summary>
+                <div class="formrow">
+                  <label class="field"
+                    >Código<input name="code" maxlength="50" placeholder="Gerado automaticamente"
+                  /></label>
+                  <label class="field"
+                    >Estação de preparo<input name="station" list="stations" maxlength="40" value="Chapa" />
+                    <datalist id="stations">
+                      <option>Chapa</option>
+                      <option>Fritura</option>
+                      <option>Bebidas</option>
+                      <option>Nenhum</option>
+                    </datalist></label
+                  >
+                  <label class="field"
+                    >Unidade de venda<select name="saleUnit">
+                      <option value="un">Unidade</option>
+                      <option value="kg">Quilo (kg)</option>
+                    </select></label
+                  >
+                  <label class="field"
+                    >Validade de etiqueta (dias)<input
+                      name="shelfLifeDays"
+                      type="number"
+                      min="0"
+                      max="999"
+                      value="0"
+                  /></label>
+                  <label class="field"
+                    >Disponibilidade<select name="active">
+                      <option value="true">Ativo</option>
+                      <option value="false">Inativo</option>
+                    </select></label
+                  >
+                </div>
+              </details>
               <div class="foto-field">
                 <div class="foto-prev" id="foto-prev" aria-hidden="true">Sem foto</div>
                 <div>
@@ -133,20 +142,20 @@
                 </div>
               </div>
               <div class="subhead">
-                <h3>Adicionais e variações</h3>
+                <h3>Adicionais e variações (opcional)</h3>
                 <button class="btn" type="button" id="add-group">+ Grupo</button>
               </div>
               <p class="muted">Defina quantas opções podem ser selecionadas e o valor de cada adicional.</p>
               <div id="groups"></div>
               <div class="subhead">
-                <h3>Composição do combo</h3>
+                <h3>Composição do combo (opcional)</h3>
                 <button class="btn" type="button" id="add-component">+ Componente</button>
               </div>
               <p class="muted">Adicione produtos simples do catálogo. O preço final é definido acima.</p>
               <div id="components"></div>
               <div class="actions" style="margin-top: 18px">
-                <button class="btn primary" type="submit">Salvar produto</button
-                ><button class="btn" type="button" id="reset">Limpar</button>
+                <button class="btn primary" type="submit">Salvar no cardápio</button
+                ><button class="btn" type="button" id="reset-product">Limpar</button>
               </div>
             </form>
           </section>
