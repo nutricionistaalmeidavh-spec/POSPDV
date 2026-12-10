@@ -1,0 +1,26 @@
+appId: br.com.artisys.pospdv
+productName: POSPDV
+asar: false
+npmRebuild: false
+directories:
+  output: dist
+files:
+  - desktop/**
+  - server/**
+  - src/**
+  - package.json
+extraResources:
+  - from: build-runtime/node.exe
+    to: runtime/node.exe
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: POSPDV-Setup-${version}.exe
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false
