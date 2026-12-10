@@ -46,3 +46,18 @@ tr.sel td{background:#fde6d4}
 .keys .finalizar{flex:1;min-width:220px;background:var(--or);color:#fff;border:0;font-size:18px;font-weight:600;flex-direction:row}
 
 .nav{overflow-x:auto;white-space:nowrap}.nav button{flex-shrink:0}.status a.aberto{text-decoration:none}.status a.closed{color:#ffddad;background:#873b13}
+/* Prioridade alta UI: estado do caixa, menu, responsivo */
+.banner{gap:24px}.banner.fechado{background:linear-gradient(100deg,#3a3a3a 70%,#555);font-size:30px}
+.banner .abrir{margin-left:auto;background:#fff;color:#F26B1D;border-radius:10px;padding:12px 26px;font:700 18px Inter,system-ui;text-transform:none;text-decoration:none}
+.aberto i{flex-shrink:0}.status a.closed{background:none;color:#ffb38a}.status a.closed i{background:#e0262b}
+.card input:disabled{background:#f4f4f4;border-color:#ccc}
+.nav{position:relative}.menu{position:absolute;top:124px;left:22px;z-index:20;background:#2a2a2a;border:1px solid #444;border-radius:10px;box-shadow:0 10px 30px #0006;display:grid;grid-template-columns:1fr 1fr;padding:8px;min-width:420px}
+.menu a{color:#fff;text-decoration:none;padding:12px 16px;border-radius:8px;font-weight:600}.menu a:hover,.menu a:focus-visible{background:#F26B1D;outline:0}
+.app{position:relative}
+@media(max-width:1600px){.nav .sec{display:none}}
+@media(max-width:1100px){.nav{gap:6px}.nav button{padding:10px 12px;font-size:15px}.top{gap:16px}}
+@media(max-width:760px){.hide-m{display:none}.top{gap:12px;padding:0 12px}.logo{font-size:22px}.btn-sair{padding:8px 14px}.nav{padding:0 12px}.clock{display:none}
+.banner{height:auto;min-height:64px;padding:12px 16px;font-size:22px;flex-wrap:wrap}.banner.fechado{font-size:18px}.banner .abrir{margin-left:0;padding:10px 18px;font-size:16px}
+.foto{display:none}.fields{width:100%}.cupom{min-width:0;width:100%}.status{flex-wrap:wrap;gap:10px;padding:12px}.total{width:100%;margin:0;padding:8px 16px}
+.keys button{width:calc(33.33% - 8px);height:76px}.keys .finalizar{width:100%;min-width:0;height:64px}.menu{left:12px;right:12px;min-width:0;top:124px}}
+.menu[hidden]{display:none}.btn-sair{white-space:nowrap}

@@ -1,0 +1,11 @@
+/* Shell unificado POSPDV Pro — mesma direção visual do PDV (cabeçalho escuro, destaque laranja) */
+.shell .brand{background:#1c1c1c;color:#fff;flex-direction:row;align-items:center;gap:10px;padding:0 20px;font:700 24px Inter,system-ui,sans-serif;font-style:normal;border-bottom:1px solid #333}
+.shell .brand em{font-style:normal;color:#F26B1D}
+.shell .topbar{background:#1c1c1c;color:#fff;border-bottom:1px solid #333}
+.shell .topbar .pill{background:#2a2a2a;border:1px solid #444}
+.shell .side{background:#2a2a2a}
+.shell .side a.on{background:#F26B1D}
+.page-head{background:linear-gradient(100deg,#F26B1D 70%,#ff8a3d)}
+.btn.primary{background:#F26B1D;border-color:#F26B1D}
+.shell{min-height:100vh;height:auto}
+@media(max-width:680px){.shell{display:block}.shell .brand{display:flex;height:56px}.shell .topbar{min-height:52px;padding:8px 12px;font-size:15px}.shell .side{flex-direction:row;overflow-x:auto;padding:0}.shell .side a,.shell .side a.on{margin:0;padding:12px;white-space:nowrap;border-radius:0}.shell .main{padding:10px}.head{flex-wrap:wrap}.head h1{font-size:24px}.resumo{flex-wrap:wrap;gap:12px}}

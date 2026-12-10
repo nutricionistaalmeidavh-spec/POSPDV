@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>POSPDV — Cozinha (KDS)</title>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POSPDV — Cozinha (KDS)</title>
 <link rel="stylesheet" href="nexus.css">
 <style>
 .main{color:#fff}
@@ -7,7 +7,7 @@
 .seg button{background:none;border:0;color:#fff;padding:12px 26px;font-size:17px;font-weight:600}
 .seg .on{background:var(--or)}
 select{background:#333;color:#fff;border:1px solid #555;border-radius:8px;padding:12px 16px;font-size:16px}
-.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-height:calc(100vh - 250px)}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;min-height:calc(100vh - 250px)}
 .col{border-radius:12px 12px 6px 6px;overflow:hidden;display:flex;flex-direction:column}
 .col h2{margin:0;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;color:#fff;font:700 26px Inter}
 .col h2 span{background:#fff;border-radius:6px;padding:0 8px;font-size:22px}
@@ -30,13 +30,13 @@ select{background:#333;color:#fff;border:1px solid #555;border-radius:8px;paddin
 .resumo{margin-top:10px;background:#1f1f1f;border:1px solid #444;border-radius:10px;display:flex;align-items:center;gap:28px;padding:12px 22px;font-size:17px}
 .resumo b.n{color:#fff;border-radius:6px;padding:4px 12px;margin-right:8px}
 .resumo .grow{flex:1}.media{font:700 32px Inter}
-</style></head>
+</style><link rel="stylesheet" href="shell.css"></head>
 <body><div class="shell">
-<div class="brand">🍔 <div>POSPDV<small>PDV RESTAURANTE</small></div></div>
-<div class="topbar">☰ <b class="pill" style="font-size:19px">Restaurante ArtiSys</b> | <span style="font-size:26px">Cozinha (KDS)</span><div class="grow"></div><span class="pill"><i class="dot"></i><span id="kds-status">Conectando...</span></span><span class="pill">👤 ADMIN</span></div>
+<div class="brand"><svg width="34" height="29" viewBox="0 0 24 20" fill="none" stroke="#F26B1D" stroke-width="2" aria-hidden="true"><path d="M2 9a10 7 0 0 1 20 0z M2 12h20 M3 16h18a2 2 0 0 1-2 3H5a2 2 0 0 1-2-3z"/></svg><span>POSPDV <em>Pro</em></span></div>
+<header class="topbar"><b>POSPDV | Cozinha (KDS)</b><div class="grow"></div><span class="pill"><i class="dot"></i><span id="kds-status">Conectando...</span></span><span class="pill">ADMIN</span></header>
 <nav class="side"><a href="index.html" >Caixa</a><a href="catalogo.html" >Produtos e combos</a><a href="mesas.html" >Mesas</a><a href="comandas.html" >Comandas</a><a href="kds.html" class="on" aria-current="page">Cozinha (KDS)</a><a href="estoque.html" >Estoque</a><a href="fichas.html" >Fichas técnicas</a><a href="delivery.html" >Delivery</a><a href="garcom.html" >Garçons</a><a href="financeiro.html" >Financeiro</a><a href="relatorios.html" >Relatórios e BI</a><a href="equipamentos.html" >Equipamentos</a><a href="configuracoes.html" >Configurações</a></nav>
 <main class="main">
-<div class="head"><div class="ico">👨‍🍳</div><div><h1>Cozinha (KDS)</h1><p>Acompanhe e gerencie os pedidos em tempo real</p></div><div class="grow"></div>
+<div class="head"><div><h1>Cozinha (KDS)</h1><p>Acompanhe e gerencie os pedidos em tempo real</p></div><div class="grow"></div>
 <div class="seg"><button class="on">Kanban</button><button>Lista</button></div>
 <select aria-label="Setor"><option>Todos os setores</option><option>Chapa</option><option>Fritura</option><option>Bebidas</option></select></div>
 <div class="board" id="board"></div>

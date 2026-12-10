@@ -1,12 +1,12 @@
 import {startLive} from './realtime.js';
 import {state,command,money,escape} from './api.js';
 const $=id=>document.getElementById(id);
-let data,order=null,selected=null,last=null,qty=1,busy=false;
+let caixaAberto=false,data,order=null,selected=null,last=null,qty=1,busy=false;
 const fmt=n=>(n/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
-const qfmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:3});
+const qfmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:Number.isInteger(n)?0:3,maximumFractionDigits:3});
 function render(){
- $('atendente').textContent=data?.actor?.name||'ADMIN';if(data?.actor?.role==='cashier'){for(const b of document.querySelectorAll('.nav button'))if(['Produtos','Estoque','BI'].includes(b.textContent.trim()))b.hidden=true;document.querySelector('[aria-label="Configurações"]').hidden=true;}const shift=data?.shifts?.find(x=>x.closedAt==null);$('cash-state').textContent=shift?'CAIXA ABERTO':'CAIXA FECHADO';$('cash-state').classList.toggle('closed',!shift);
- $('banner').textContent=last?.name||'Caixa livre';$('foto').textContent=last?.name||'Foto do produto';
+ $('atendente').textContent=data?.actor?.name||'ADMIN';if(data?.actor?.role==='cashier'){for(const b of document.querySelectorAll('.nav button'))if(['Produtos','Estoque','BI'].includes(b.textContent.trim()))b.hidden=true;document.querySelector('[aria-label="Configurações"]').hidden=true;}const shift=data?.shifts?.find(x=>x.closedAt==null);caixaAberto=!!shift;$('cash-text').textContent=shift?'CAIXA ABERTO':'CAIXA FECHADO';$('cash-state').classList.toggle('closed',!shift);
+ $('banner').classList.toggle('fechado',!shift);$('abrir-caixa').hidden=!!shift;$('banner-text').textContent=!shift?'Caixa fechado — abra o turno para vender':(last?.name||'Caixa livre');$('barcode').disabled=!shift;$('barcode').placeholder=shift?'':'Abra o caixa para registrar vendas';$('foto').textContent=last?.name||'Foto do produto';
  $('qtd').textContent=qfmt(qty);$('unit').textContent=fmt(last?.price||0);$('tot').textContent=fmt((last?.price||0)*qty);
  const items=order?.items||[];
  $('itens').innerHTML=items.map((i,n)=>'<tr class="'+(selected===i.id?'sel':'')+'" data-id="'+escape(i.id)+'"><td>'+(n+1)+'</td><td>'+escape(i.name)+(i.options.length?' + '+escape(i.options.join(', ')):'')+'</td><td>'+qfmt(i.qty)+'</td><td>'+fmt(i.price)+'</td><td class="r">'+fmt(i.total)+'</td></tr>').join('');
@@ -18,6 +18,7 @@ async function refresh(){data=await state();const saved=sessionStorage.getItem('
 async function ensure(){if(!order){order=await command('order.open',{});sessionStorage.setItem('pospdv-order',order.id);}return order;}
 async function run(fn){if(busy||!data)return;busy=true;try{await fn();await refresh();}catch(e){alert(e.message);}finally{busy=false;}}
 async function add(code){
+ if(!caixaAberto)throw Error('Caixa fechado. Abra o turno no Financeiro antes de vender.');
  let p=data.products.find(x=>x.code===code.trim()&&x.active),label=null,weightedQty=null;if(!p&&/^2\d{12}$/.test(code.trim())){const res=await fetch('/api/hardware/label',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:code.trim()})});const v=await res.json();if(!res.ok)throw Error(v.error);p=data.products.find(x=>x.code===v.code&&x.active);label=code.trim();weightedQty=v.qty;}if(!p)throw Error('Produto não encontrado: '+code);
  const options=[];for(const g of p.groups){const list=g.options.map((a,i)=>(i+1)+'. '+a.name+' ('+money(a.price)+')').join('\n');const val=prompt(g.name+' — escolha '+g.min+' a '+g.max+' (números separados por vírgula)\n'+list,'');if(val===null)return;
  const indices=val.trim()?val.split(',').map(x=>Number(x.trim())-1):[];if(indices.some(i=>!Number.isInteger(i)||!g.options[i]))throw Error('Adicional inválido');options.push(...indices.map(i=>g.options[i].id));}
@@ -29,7 +30,7 @@ const actions={
  F6:async()=>{const c=prompt('Nome do cliente:',order?.customer||'');if(c!==null){const o=await ensure();await command('order.customer',{id:o.id,customer:c});}},
  F7:async()=>{if(!order)return;const v=prompt('Desconto em reais:',String(order.discount/100));if(v!==null&&v.trim())await command('order.discount',{id:order.id,amount:Math.round(Number(v.replace(',','.'))*100)});},
  F8:async()=>{if(!order)return;if(confirm('Enviar os itens pendentes à cozinha?'))await command('order.send',{id:order.id});},
- F9:async()=>{if(!order?.items.length)return;const raw=prompt('Pagamento: dinheiro=cash, Pix=pix, crédito=credit, débito=debit. Para dividir, use pix:10,00;cash:20,00','');if(!raw?.trim())return;
+ F9:async()=>{if(!caixaAberto)throw Error('Caixa fechado. Abra o turno no Financeiro antes de finalizar a venda.');if(!order?.items.length)return;const raw=prompt('Pagamento: dinheiro=cash, Pix=pix, crédito=credit, débito=debit. Para dividir, use pix:10,00;cash:20,00','');if(!raw?.trim())return;
  const payments=raw.includes(':')?raw.split(';').map(x=>{const [method,v]=x.split(':');return {method:method.trim(),amount:Math.round(Number(v?.trim().replace(',','.'))*100)};}):[{method:raw.trim(),amount:order.total}];
  if(confirm('Registrar pagamento manual de '+money(order.total)+'?')){await command('order.pay',{id:order.id,payments});sessionStorage.removeItem('pospdv-order');last=null;selected=null;}},
  F10:async()=>actions.F9(),
@@ -47,3 +48,5 @@ function clock(){const d=new Date();$('clock').textContent=d.toLocaleDateString(
 clock();setInterval(clock,1000);startLive({refresh,canRefresh:()=>!busy,status:s=>{$('realtime-status').textContent=s==='live'?'Tempo real':'Reconectando • HTTP';}});$('barcode').focus();
 
 document.querySelector('.btn-sair').onclick=async()=>{if(!confirm('Encerrar sessão?'))return;const s=await(await fetch('/api/auth/status')).json();if(s.required){await fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});location.replace('/login.html');}else location.reload();};
+
+const menuBtn=$('menu-btn'),menu=$('menu');menuBtn.onclick=e=>{e.stopPropagation();menu.hidden=!menu.hidden;menuBtn.setAttribute('aria-expanded',String(!menu.hidden));};document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)){menu.hidden=true;menuBtn.setAttribute('aria-expanded','false');}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){menu.hidden=true;menuBtn.setAttribute('aria-expanded','false');menuBtn.focus();}});
