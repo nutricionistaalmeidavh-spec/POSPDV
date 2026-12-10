@@ -105,10 +105,7 @@ export function purchasing(s, action, p, now, move) {
       check(ing && ing.unit === line.unit && int(ing.qty + line.qty), 'Saldo ou ingrediente inválido');
       if (line.lot) {
         check(line.expires >= today(now), 'Lote vencido: ' + line.lot);
-        check(
-          !s.batches.some((b) => b.code === line.code && b.lot === line.lot),
-          'Lote já cadastrado: ' + line.lot,
-        );
+        check(!s.batches.some((b) => b.code === line.code && b.lot === line.lot), 'Lote já cadastrado: ' + line.lot);
       }
     }
     for (const line of old.lines) {
