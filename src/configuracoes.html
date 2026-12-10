@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="nexus.css" />
     <link rel="stylesheet" href="operacao.css" />
     <link rel="stylesheet" href="shell.css" />
+    <link rel="stylesheet" href="modern-ui.css" />
   </head>
   <body class="light">
     <div class="shell">
@@ -138,7 +139,9 @@
                 ><input name="generate" type="checkbox" /> Gerar certificado local (renova e substitui o
                 anterior)</label
               >
-              <div class="formrow">
+              <details class="advanced-settings">
+                <summary>Importar certificado próprio (avançado)</summary>
+                <div class="formrow">
                 <label class="field"
                   >Ou certificado PEM/CRT<input name="cert" type="file" accept=".pem,.crt" /></label
                 ><label class="field">Chave PEM/KEY<input name="key" type="file" accept=".pem,.key" /></label
@@ -146,6 +149,7 @@
                   >CA pública (opcional para importação)<input name="ca" type="file" accept=".pem,.crt"
                 /></label>
               </div>
+              </details>
               <button class="btn primary">Salvar configuração de rede</button>
             </form>
             <div id="cert-alert" class="group" hidden>
@@ -174,7 +178,7 @@
         <div class="layout" style="margin-top: 14px">
           <section class="panel">
             <h2>Backup e restauração</h2>
-            <p>
+            <p class="muted">
               O backup é um arquivo JSON com checksum e contém toda a base operacional. Guarde-o em local
               protegido.
             </p>
@@ -239,5 +243,6 @@
       </main>
     </div>
     <script type="module" src="configuracoes.js"></script>
+    <script type="module" src="modern-ui.js"></script>
   </body>
 </html>

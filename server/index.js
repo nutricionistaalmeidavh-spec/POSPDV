@@ -73,6 +73,8 @@ const remoteFiles = new Set([
   '/kds.js',
   '/api.js',
   '/operacao.css',
+  '/modern-ui.css',
+  '/modern-ui.js',
   '/nexus.css',
   '/realtime.js',
 ]);
