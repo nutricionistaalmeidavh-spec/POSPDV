@@ -242,7 +242,7 @@ function renderUsers(users) {
         }),
       ),
     );
-    if (u.role === 'cashier')
+    if (['cashier', 'manager'].includes(u.role))
       a.append(
         button(
           u.catalogAllowed ? 'Revogar edição do cardápio' : 'Autorizar edição do cardápio',
@@ -253,7 +253,7 @@ function renderUsers(users) {
           }),
         ),
       );
-    if (u.role === 'cashier') a.append(button('Permissões', () => editPermissions(u)));
+    if (['cashier', 'manager'].includes(u.role)) a.append(button('Permissões', () => editPermissions(u)));
     if (u.active)
       a.append(
         button(

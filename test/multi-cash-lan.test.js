@@ -98,6 +98,9 @@ test('LAN exige opt-in HTTPS e credencial de caixa; administração segue local'
   const sa = JSON.parse((await call('/api/state', undefined, ac)).body);
   const sb = JSON.parse((await call('/api/state', undefined, bc)).body);
   assert.notEqual(sa.currentShiftId, sb.currentShiftId);
+  for (const path of ['/index.html', '/financeiro.html', '/finance-advanced-ui.js', '/ofx.js']) {
+    assert.equal((await call(path, undefined, ac)).status, 200, path);
+  }
   assert.equal(sa.shifts.length, 1);
   assert.equal(sb.shifts.length, 1);
   assert.equal((await call('/api/backup', undefined, ac)).status, 403);
