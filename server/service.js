@@ -37,7 +37,8 @@ export function allocateService(s, o, now) {
   o.serviceAllocations = [];
   for (const x of recipients) {
     cumulative += x.weight;
-    const next = Math.round((o.serviceFee * cumulative) / totalWeight);
+    const divisor = BigInt(totalWeight);
+    const next = Number((2n * BigInt(o.serviceFee) * BigInt(cumulative) + divisor) / (2n * divisor));
     const amount = next - allocated;
     allocated = next;
     if (!amount) continue;
