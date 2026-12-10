@@ -1,4 +1,5 @@
 import { confirmPix } from './pix-dialog.js';
+import { advancedPayment } from './checkout-ui.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
 import { searchOrders } from './api.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
@@ -10,7 +11,7 @@ let snapshot,
   remote = null,
   searchSeq = 0;
 const statuses = { open: 'Em aberto', paid: 'Paga', cancelled: 'Cancelada', merged: 'Unida' },
-  methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro' };
+  methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro', fiado: 'Fiado' };
 const order = () =>
   snapshot.orders.find((o) => o.id === selected) || remote?.orders.find((o) => o.id === selected);
 const local = (o) =>
@@ -134,6 +135,21 @@ function detail(o) {
       button('Atender no caixa', () => openCash(o.id), 'primary'),
       send,
       pay,
+      button('Pagamento avançado', locked(async () => {
+        if (!o.items.length) throw Error('Comanda vazia');
+        let current = o;
+        if (current.serviceEnabled && current.serviceFee && !confirm('Cliente aceita a taxa de serviço?')) {
+          await act('order.service', { id: current.id, enabled: false });
+          await refresh();
+          current = snapshot.orders.find((v) => v.id === o.id);
+          if (!current) throw Error('Comanda indisponível');
+        }
+        const checkout = await advancedPayment(current, snapshot);
+        if (!checkout) return;
+        await act('order.pay', { id: current.id, checkout });
+        await refresh();
+        feedback('Pagamento registrado.');
+      })),
       button(
         'Cancelar',
         () => {

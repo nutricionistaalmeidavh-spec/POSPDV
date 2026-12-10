@@ -124,6 +124,21 @@
           </p>
         </section>
         <section class="panel" style="margin-bottom: 14px">
+          <h2>Taxas e juros de cartão</h2>
+          <form id="payment-fees-form">
+            <p>Taxas aplicadas no pagamento avançado. Percentual e valor fixo por forma de cartão.</p>
+            <div class="formrow">
+              <label class="field">Crédito (%)<input name="creditBps" type="number" min="0" max="100" step=".01" required /></label>
+              <label class="field">Crédito fixo (R$)<input name="creditFixed" type="number" min="0" step=".01" required /></label>
+              <label><input type="checkbox" name="creditPassed" /> Repassar ao cliente</label>
+            </div>
+            <div class="formrow">
+              <label class="field">Débito (%)<input name="debitBps" type="number" min="0" max="100" step=".01" required /></label>
+              <label class="field">Débito fixo (R$)<input name="debitFixed" type="number" min="0" step=".01" required /></label>
+              <label><input type="checkbox" name="debitPassed" /> Repassar ao cliente</label>
+            </div>
+            <button class="btn primary">Salvar taxas de cartão</button>
+          </form>
           <h2>Recebimento Pix</h2>
           <p>Gere QR Code local. O recebimento continua sujeito à conferência manual no banco.</p>
           <form id="pix-form">

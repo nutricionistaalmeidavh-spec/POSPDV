@@ -1,5 +1,6 @@
 import { readFavorites, chooseFavorites, quickProduct, quickCustomer } from './cashier-quick.js';
 import { confirmPix } from './pix-dialog.js';
+import { advancedPayment } from './checkout-ui.js';
 import { startLive } from './realtime.js';
 import { state, command, money, escape, searchOrders } from './api.js';
 const $ = (id) => document.getElementById(id);
@@ -291,7 +292,19 @@ const actions = {
       selected = null;
     }
   },
-  F10: async () => actions.F9(),
+  F10: async () => {
+    if (!caixaAberto || !order?.items.length) throw Error('Abra o caixa e adicione itens');
+    if (order.serviceEnabled && order.serviceFee && !confirm('Cliente aceita a taxa de serviço de ' + money(order.serviceFee) + '?')) {
+      await command('order.service', { id: order.id, enabled: false });
+      await refresh();
+    }
+    const checkout = await advancedPayment(order, data);
+    if (!checkout) return;
+    await command('order.pay', { id: order.id, checkout });
+    sessionStorage.removeItem('pospdv-order');
+    last = null;
+    selected = null;
+  },
   F11: () => {
     if (order) sessionStorage.setItem('pospdv-print-order', order.id);
     location.href = 'equipamentos.html';

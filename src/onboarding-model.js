@@ -224,6 +224,12 @@ export const guides = [
         'Receba por Pix',
         'Quando a chave Pix estiver configurada, gere o QR Code e confirme o recebimento no banco antes de concluir.',
       ),
+      step(
+        'index.html',
+        '[data-k="F10"]',
+        'Pagamento avançado',
+        'F10 permite dividir por valor ou produto, usar fiado com cliente cadastrado e conferir taxas de cartão antes de receber.',
+      ),
     ],
   },
   {
