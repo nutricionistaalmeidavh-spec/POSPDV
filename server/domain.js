@@ -35,9 +35,9 @@ const total = (o) => {
 function dispatch(s, o, now) {
   const totals = new Map();
   for (const item of o.items.filter((i) => !i.sent)) {
-    const product = s.products.find((p) => p.code === item.code);
     const codes = [{ code: item.code, qty: item.qty }];
-    for (const c of product?.components || []) codes.push({ code: c.code, qty: c.qty * item.qty });
+    for (const c of item.components || [])
+      if (c.code) codes.push({ code: c.code, qty: c.qty * item.qty });
     for (const c of codes) {
       const p = s.products.find((x) => x.code === c.code);
       if (p?.stockQty != null)
@@ -117,6 +117,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
             Math.abs(stockQty * 1000 - Math.round(stockQty * 1000)) < 1e-7),
         'Quantidade inválida (de 0 a 100.000, até três casas decimais)',
       );
+      ok(p.station == null || typeof p.station === 'string', 'Estação de preparo inválida');
       const station = p.station?.trim() || previous?.station || 'Chapa';
       ok(txt(station, 40), 'Setor inválido');
       const groups = p.groups ?? previous?.groups ?? [],
@@ -279,7 +280,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const components = product.components.map((c) => {
         const x = find(s.products, 'code', c.code);
         ok(x.active && !x.components.length, 'Componente indisponível');
-        return { name: x.name, station: x.station, qty: c.qty };
+        return { code: x.code, name: x.name, station: x.station, qty: c.qty };
       });
       o.closeRequested = false;
       o.items.push({
