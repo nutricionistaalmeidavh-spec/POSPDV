@@ -1,14 +1,16 @@
 import { startLive } from './realtime.js';
 import { state, command, money, escape } from './api.js';
 const $ = (id) => document.getElementById(id);
-let data,
+let caixaAberto = false,
+  data,
   order = null,
   selected = null,
   last = null,
   qty = 1,
   busy = false;
 const fmt = (n) => (n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const qfmt = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 3 });
+const qfmt = (n) =>
+  n.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 3, maximumFractionDigits: 3 });
 function render() {
   $('atendente').textContent = data?.actor?.name || 'ADMIN';
   if (data?.actor?.role === 'cashier') {
@@ -17,10 +19,19 @@ function render() {
     document.querySelector('[aria-label="Configurações"]').hidden = true;
   }
   const shift = data?.shifts?.find((x) => x.closedAt == null);
-  $('cash-state').textContent = shift ? 'CAIXA ABERTO' : 'CAIXA FECHADO';
+  caixaAberto = !!shift;
+  $('cash-text').textContent = shift ? 'CAIXA ABERTO' : 'CAIXA FECHADO';
   $('cash-state').classList.toggle('closed', !shift);
-  $('banner').textContent = last?.name || 'Caixa livre';
-  $('foto').textContent = last?.name || 'Foto do produto';
+  $('banner').classList.toggle('fechado', !shift);
+  $('abrir-caixa').hidden = !!shift;
+  $('banner-text').textContent = !shift
+    ? 'Caixa fechado — abra o turno para vender'
+    : last?.name || 'Caixa livre';
+  $('barcode').disabled = !shift;
+  $('barcode').placeholder = shift ? '' : 'Abra o caixa para registrar vendas';
+  $('foto').style.backgroundImage = last?.image ? 'url(' + last.image + ')' : '';
+  $('foto').classList.toggle('tem', !!last?.image);
+  $('foto').textContent = last?.image ? '' : last?.name || 'Leia um código para começar';
   $('qtd').textContent = qfmt(qty);
   $('unit').textContent = fmt(last?.price || 0);
   $('tot').textContent = fmt((last?.price || 0) * qty);
@@ -82,6 +93,7 @@ async function run(fn) {
   }
 }
 async function add(code) {
+  if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de vender.');
   let p = data.products.find((x) => x.code === code.trim() && x.active),
     label = null,
     weightedQty = null;
@@ -179,6 +191,7 @@ const actions = {
     if (confirm('Enviar os itens pendentes à cozinha?')) await command('order.send', { id: order.id });
   },
   F9: async () => {
+    if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de finalizar a venda.');
     if (!order?.items.length) return;
     const raw = prompt(
       'Pagamento: dinheiro=cash, Pix=pix, crédito=credit, débito=debit. Para dividir, use pix:10,00;cash:20,00',
@@ -275,7 +288,7 @@ startLive({
   refresh,
   canRefresh: () => !busy,
   status: (s) => {
-    $('realtime-status').textContent = s === 'live' ? 'Tempo real' : 'Reconectando • HTTP';
+    $('realtime-status').textContent = s === 'live' ? 'Tempo real' : 'Reconectando…';
   },
 });
 $('barcode').focus();
@@ -292,3 +305,24 @@ document.querySelector('.btn-sair').onclick = async () => {
     location.replace('/login.html');
   } else location.reload();
 };
+
+const menuBtn = $('menu-btn'),
+  menu = $('menu');
+menuBtn.onclick = (e) => {
+  e.stopPropagation();
+  menu.hidden = !menu.hidden;
+  menuBtn.setAttribute('aria-expanded', String(!menu.hidden));
+};
+document.addEventListener('click', (e) => {
+  if (!menu.hidden && !menu.contains(e.target)) {
+    menu.hidden = true;
+    menuBtn.setAttribute('aria-expanded', 'false');
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !menu.hidden) {
+    menu.hidden = true;
+    menuBtn.setAttribute('aria-expanded', 'false');
+    menuBtn.focus();
+  }
+});

@@ -1,5 +1,6 @@
 import { $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents } from './ui-model.js';
+let fotoAtual = '';
 let snapshot,
   editing = null;
 const form = $('form');
@@ -67,6 +68,7 @@ function addComponent(c = { code: '', qty: 1 }) {
 }
 function edit(p) {
   editing = p?.code || null;
+  setFoto(p?.image || '');
   form.reset();
   form.elements.code.readOnly = !!p;
   for (const k of ['code', 'name', 'station'])
@@ -156,6 +158,7 @@ form.onsubmit = locked(async (e) => {
     station: v.get('station'),
     saleUnit: v.get('saleUnit'),
     shelfLifeDays: Number(v.get('shelfLifeDays')),
+    image: fotoAtual,
     active: v.get('active') === 'true',
     groups,
     components,
@@ -176,3 +179,34 @@ load()
     render();
   })
   .catch((e) => feedback(e.message, true));
+
+function setFoto(src) {
+  fotoAtual = src || '';
+  const el = document.getElementById('foto-prev');
+  if (!el) return;
+  el.style.backgroundImage = fotoAtual ? 'url(' + fotoAtual + ')' : '';
+  el.textContent = fotoAtual ? '' : 'Sem foto';
+}
+document.getElementById('foto-input')?.addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const img = await createImageBitmap(f);
+    const k = Math.min(1, 480 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k);
+    c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    let q = 0.85,
+      url = c.toDataURL('image/jpeg', q);
+    while (url.length > 380000 && q > 0.4) {
+      q -= 0.1;
+      url = c.toDataURL('image/jpeg', q);
+    }
+    setFoto(url);
+  } catch {
+    feedback('Não foi possível ler a imagem.', true);
+  }
+});
+document.getElementById('foto-remover')?.addEventListener('click', () => setFoto(''));

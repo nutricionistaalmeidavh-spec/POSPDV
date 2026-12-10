@@ -36,6 +36,7 @@ function render() {
         '<span>' +
         rows.length +
         '</span></h2><div class="list">' +
+        (rows.length ? '' : '<p class="vazio">Nenhum pedido</p>') +
         rows
           .map(
             (t) =>
@@ -90,9 +91,9 @@ function render() {
     })
     .join('');
   const done = snapshot.tickets.filter((t) => Number.isFinite(t.prepMs));
-  $('media').textContent = mmss(
-    done.length ? Math.round(done.reduce((s, t) => s + t.prepMs, 0) / done.length / 1000) : 0,
-  );
+  $('media').textContent = done.length
+    ? mmss(Math.round(done.reduce((s, t) => s + t.prepMs, 0) / done.length / 1000))
+    : '—';
 }
 async function refresh() {
   if (busy) return;
