@@ -7,10 +7,10 @@ copyFileSync(process.execPath, join(dir, 'node.exe'));
 console.log('Node ' + process.version + ' empacotado.');
 
 async function commercialKey() {
-  const response = await fetch(
-    'https://pdv-artisys.sistema-artisys.workers.dev/v1/petshop/public-key',
-    { redirect: 'error', signal: AbortSignal.timeout(15000) },
-  );
+  const response = await fetch('https://pdv-artisys.sistema-artisys.workers.dev/v1/petshop/public-key', {
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+  });
   if (!response.ok) throw Error('Chave pública da Central indisponível');
   const { kty, crv, x, y } = await response.json();
   if (kty !== 'EC' || crv !== 'P-256' || !/^[A-Za-z0-9_-]{43}$/.test(x) || !/^[A-Za-z0-9_-]{43}$/.test(y))

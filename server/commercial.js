@@ -4,7 +4,10 @@ import { join } from 'node:path';
 
 const CENTRAL = 'https://pdv-artisys.sistema-artisys.workers.dev';
 const PRODUCT = 'POSPDV';
-const emailOf = (v) => String(v || '').trim().toLowerCase();
+const emailOf = (v) =>
+  String(v || '')
+    .trim()
+    .toLowerCase();
 const emailValid = (v) => v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const codeValid = (v) => typeof v === 'string' && /^\d{6}$/.test(v);
 const dateValid = (v) => typeof v === 'string' && Number.isFinite(Date.parse(v));

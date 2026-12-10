@@ -10,7 +10,8 @@ async function init() {
     form.hidden = true;
     activation.hidden = false;
     document.getElementById('title').textContent = 'Liberar POSPDV';
-    document.getElementById('intro').textContent = 'Informe o e-mail e o código enviados pela Central ArtiSys.';
+    document.getElementById('intro').textContent =
+      'Informe o e-mail e o código enviados pela Central ArtiSys.';
     return;
   }
   const s = await (await fetch('/api/auth/status')).json();

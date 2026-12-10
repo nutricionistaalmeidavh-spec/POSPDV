@@ -34,7 +34,9 @@ const commercialRequired = process.env.POSPDV_COMMERCIAL_REQUIRED === '1';
 const commercial = createCommercial({
   dir,
   required: commercialRequired,
-  key: commercialRequired ? JSON.parse(readFileSync(new URL('./commercial-key.json', import.meta.url))) : null,
+  key: commercialRequired
+    ? JSON.parse(readFileSync(new URL('./commercial-key.json', import.meta.url)))
+    : null,
 });
 // Login local só pode ser desligado em execução de teste (NODE_ENV=test). Fora disso é ignorado.
 const authOffRequested = process.env.POSPDV_LOCAL_AUTH === '0';
@@ -193,7 +195,12 @@ function handler(secure = false) {
       }
       if (local && commercialRequired && req.method === 'POST' && path === '/api/commercial/recovery/request')
         return json(res, 200, await commercial.requestRecovery(await body(req)));
-      if (local && commercialRequired && req.method === 'POST' && path === '/api/commercial/recovery/verify') {
+      if (
+        local &&
+        commercialRequired &&
+        req.method === 'POST' &&
+        path === '/api/commercial/recovery/verify'
+      ) {
         const p = await body(req);
         if (typeof p.password !== 'string' || p.password.length < 10 || p.password.length > 128)
           throw new RuleError('Senha deve ter 10–128 caracteres');
