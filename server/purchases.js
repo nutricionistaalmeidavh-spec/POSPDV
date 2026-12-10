@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
 import { finance } from './finance.js';
 import { today } from './peripherals/batches.js';
@@ -120,13 +121,15 @@ export function purchasing(s, action, p, now, move) {
       check(line && int(r.qty, 1), 'Item ou quantidade inválida');
       const before = received(line.code);
       check(before + r.qty <= line.qty, 'Quantidade acima do saldo a receber');
-      check(!line.lot || r.qty === line.qty, 'Receba integralmente a linha que possui lote definido');
       const ing = s.ingredients.find((v) => v.code === line.code);
       check(ing && ing.unit === line.unit && int(ing.qty + r.qty), 'Saldo ou ingrediente inválido');
       check(ing.unit !== 'un' || r.qty % 1000 === 0, 'Unidades exigem quantidade inteira');
       if (line.lot) {
         check(line.expires >= today(now), 'Lote vencido: ' + line.lot);
-        check(!s.batches.some((b) => b.code === line.code && b.lot === line.lot), 'Lote já cadastrado');
+        const existing = s.batches.find((b) => b.code === line.code && b.lot === line.lot);
+        check(!existing || (existing.purchaseId === old.id && existing.cost === line.cost &&
+          existing.manufactured === line.manufactured && existing.expires === line.expires),
+          'Lote já cadastrado com origem ou dados diferentes');
       }
       const total = Math.round(((before + r.qty) * line.cost) / 1000) - Math.round((before * line.cost) / 1000);
       return { ...line, qty: r.qty, total };
@@ -135,8 +138,16 @@ export function purchasing(s, action, p, now, move) {
     const total = lines.reduce((n, l) => n + l.total, 0);
     for (const line of lines) {
       if (line.lot) {
-        const b = move('batch.receive', line);
-        b.purchaseId = old.id;
+        let b = s.batches.find((x) => x.code === line.code && x.lot === line.lot);
+        if (b) {
+          move('stock.move', { code: line.code, kind: 'purchase', qty: line.qty, cost: line.cost,
+            reason: 'Complemento do lote ' + line.lot });
+          b.qty += line.qty;
+        } else {
+          b = move('batch.receive', line);
+          b.purchaseId = old.id;
+        }
+        line.batchId = b.id;
       } else {
         move('stock.move', {
           code: line.code,
@@ -172,6 +183,64 @@ export function purchasing(s, action, p, now, move) {
     const complete = old.lines.every((l) => received(l.code) + (lines.find((x) => x.code === l.code)?.qty || 0) === l.qty);
     old.status = complete ? 'received' : 'partial';
     if (complete) old.receivedAt = now;
+    return old;
+  }
+  if (action === 'purchase.return') {
+    check(uuid(p.returnId) && text(p.reason, 500), 'Devolução inválida');
+    const returns = old.returns || [];
+    const signature = JSON.stringify({ receiptId: p.receiptId, lines: p.lines, reason: p.reason });
+    const previous = returns.find((r) => r.id === p.returnId);
+    if (previous) {
+      check(previous.signature === signature, 'Reenvio de devolução divergente');
+      return old;
+    }
+    const receipt = (old.receipts || []).find((r) => r.id === p.receiptId);
+    check(receipt && Array.isArray(p.lines) && p.lines.length &&
+      new Set(p.lines.map((l) => l?.code)).size === p.lines.length, 'Recebimento inválido');
+    const lines = p.lines.map((r) => {
+      const original = receipt.lines.find((l) => l.code === r?.code);
+      check(original && int(r.qty, 1), 'Item ou quantidade inválida');
+      const returned = returns.filter((x) => x.receiptId === receipt.id)
+        .reduce((n, x) => n + (x.lines.find((l) => l.code === r.code)?.qty || 0), 0);
+      check(returned + r.qty <= original.qty, 'Quantidade acima do saldo devolvível');
+      const i = s.ingredients.find((x) => x.code === r.code);
+      check(i && i.qty >= r.qty && (i.unit !== 'un' || r.qty % 1000 === 0), 'Estoque insuficiente');
+      const batch = original.batchId ? s.batches.find((b) => b.id === original.batchId) : null;
+      if (original.lot) check(batch && batch.qty >= r.qty, 'Saldo do lote insuficiente');
+      else check(i.qty - s.batches.filter((b) => b.code === i.code).reduce((n, b) => n + b.qty, 0) >= r.qty, 'Saldo sem lote insuficiente');
+      const total = Math.round((returned + r.qty) * original.total / original.qty) -
+        Math.round(returned * original.total / original.qty);
+      return { code: r.code, qty: r.qty, total, batchId: batch?.id || null, cost: original.cost };
+    });
+    const total = lines.reduce((n, l) => n + l.total, 0);
+    const payable = receipt.accountId && s.accounts.find((a) => a.id === receipt.accountId && !a.cancelled);
+    check(!total || payable, 'Conta do recebimento indisponível');
+    const settled = payable?.settlements.reduce((n, x) => n + x.amount, 0) || 0;
+    const offset = Math.min(total, (payable?.amount || 0) - settled);
+    for (const l of lines) {
+      const i = s.ingredients.find((x) => x.code === l.code);
+      if (l.batchId) s.batches.find((b) => b.id === l.batchId).qty -= l.qty;
+      i.qty -= l.qty;
+      s.movements.push({ id: randomUUID(), code: l.code, kind: 'supplier_return', delta: -l.qty,
+        reason: p.reason.trim(), at: now, balance: i.qty, unitCost: l.cost, purchaseId: old.id,
+        receiptId: receipt.id, returnId: p.returnId, batchId: l.batchId });
+    }
+    if (offset) {
+      payable.amount -= offset;
+      payable.purchaseReturnOffset = (payable.purchaseReturnOffset || 0) + offset;
+    }
+    let refundAccountId = null;
+    if (total > offset) {
+      const refund = { id: randomUUID(), kind: 'receivable', category: 'inventory_return',
+        name: ('Crédito fornecedor: ' + old.supplierName).slice(0, 120), amount: total - offset,
+        due: old.due, competence: today(now), createdAt: now, settlements: [], cancelled: false,
+        purchaseId: old.id, supplierId: old.supplierId, returnId: p.returnId };
+      s.accounts.push(refund);
+      refundAccountId = refund.id;
+    }
+    old.returns = [...returns, { id: p.returnId, receiptId: receipt.id, signature, lines, total, offset,
+      refundAccountId, reason: p.reason.trim(), at: now }];
+    old.updatedAt = Math.max(now, old.updatedAt + 1);
     return old;
   }
   throw new RuleError('Operação de compras desconhecida');

@@ -89,7 +89,7 @@ export function validateBackup(b) {
                 r.lines.every((l) => num(l.qty) && l.qty > 0 && num(l.total)) &&
                 r.lines.reduce((n, l) => n + l.total, 0) === r.total &&
                 (r.total === 0 ||
-                  s.accounts.some((a) => a.id === r.accountId && a.purchaseId === p.id && a.amount === r.total)),
+                  s.accounts.some((a) => a.id === r.accountId && a.purchaseId === p.id && a.amount + (a.purchaseReturnOffset || 0) === r.total)),
             ) &&
             p.lines.every((l) => {
               const qty = p.receipts.reduce((n, r) => n + (r.lines.find((x) => x.code === l.code)?.qty || 0), 0);

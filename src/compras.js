@@ -56,6 +56,8 @@ async function refresh() {
     }
     if (['draft', 'partial'].includes(p.status))
       controls.push(button('Conferir e receber', () => receive(p), 'success'));
+    if (p.receipts?.length)
+      controls.push(button('Devolver ao fornecedor', () => returnPurchase(p), 'danger'));
     const detail = p.lines.map((l) => l.name + ' × ' + l.qty / 1000 + ' ' + l.unit).join(', ');
     row(
       $('purchases'),
@@ -84,7 +86,7 @@ function receive(p) {
     input.type = 'number';
     input.min = 0;
     input.max = remaining / 1000;
-    input.step = l.lot ? remaining / 1000 : l.unit === 'un' ? 1 : 0.001;
+    input.step = l.unit === 'un' ? 1 : 0.001;
     input.value = remaining / 1000;
     input.required = true;
     inputs.push({ code: l.code, input });
@@ -108,6 +110,52 @@ function receive(p) {
   });
   dialog.append(form);
   document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
+function returnPurchase(p) {
+  const dialog = document.createElement('dialog');
+  const form = document.createElement('form');
+  const title = document.createElement('h2');
+  title.textContent = 'Devolução ao fornecedor';
+  const receipt = document.createElement('select');
+  for (const r of p.receipts)
+    receipt.add(new Option(new Date(r.at).toLocaleString('pt-BR') + ' · ' + money(r.total), r.id));
+  const list = document.createElement('div');
+  let inputs = [];
+  function render() {
+    list.replaceChildren();
+    inputs = [];
+    const r = p.receipts.find((x) => x.id === receipt.value);
+    for (const l of r.lines) {
+      const returned = (p.returns || []).filter((x) => x.receiptId === r.id).reduce(
+        (n, x) => n + (x.lines.find((v) => v.code === l.code)?.qty || 0), 0);
+      if (l.qty === returned) continue;
+      const label = document.createElement('label');
+      label.className = 'field';
+      label.textContent = l.name + ' · máximo ' + (l.qty - returned) / 1000;
+      const input = document.createElement('input');
+      input.type = 'number'; input.min = 0; input.max = (l.qty - returned) / 1000;
+      input.step = l.unit === 'un' ? 1 : 0.001; input.value = 0; input.required = true;
+      inputs.push({ code: l.code, input }); label.append(input); list.append(label);
+    }
+  }
+  receipt.onchange = render;
+  const reason = document.createElement('textarea');
+  reason.required = true; reason.maxLength = 500; reason.placeholder = 'Motivo da devolução';
+  const submit = document.createElement('button'); submit.textContent = 'Confirmar devolução'; submit.className = 'btn danger';
+  form.append(title, receipt, list, reason, submit, button('Cancelar', () => dialog.close()));
+  render();
+  const returnId = crypto.randomUUID();
+  form.onsubmit = locked(async (e) => {
+    e.preventDefault();
+    const lines = inputs.filter((x) => Number(x.input.value) > 0).map((x) => ({ code: x.code, qty: milli(x.input.value) }));
+    if (!lines.length || !reason.value.trim()) throw Error('Informe quantidade e motivo');
+    if (!confirm('Confirmar saída do estoque e ajuste financeiro?')) return;
+    await act('purchase.return', { id: p.id, receiptId: receipt.value, returnId, lines, reason: reason.value });
+    dialog.close(); await refresh(); feedback('Devolução registrada.');
+  });
+  dialog.append(form); document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.showModal();
 }
