@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';import {createServer} from 'node:net';import {once} from 'node:events';import {printRaw} from '../server/hardware.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {mkdtempSync,rmSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';import {createServer} from 'node:net';import {once} from 'node:events';import {printRaw} from '../server/hardware.js';import {request as httpRequest} from 'node:http';
 test('HTTP: local administration, waiter authentication, scoped read and commands',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'pospdv-http-'));const token='a'.repeat(40);
  const child=spawn(process.execPath,['server/index.js'],{env:{...process.env,PORT:'0',POSPDV_DATA_DIR:dir,POSPDV_LAN:'0',POSPDV_WAITERS:JSON.stringify({Ana:token})},stdio:['ignore','pipe','pipe']});t.after(async()=>{if(child.exitCode===null){child.kill();await once(child,'exit');}rmSync(dir,{recursive:true,force:true});});
@@ -13,7 +13,7 @@ test('HTTP: local administration, waiter authentication, scoped read and command
  assert.equal((await post('/api/waiter/command','order.requestClose',{id},auth)).status,200);
  const state=await (await fetch(base+'/api/waiter/state',{headers:auth})).json();assert.equal(state.actor,'Ana');assert.equal(state.orders[0].closeRequested,true);assert.equal(state.movements,undefined);
  assert.equal((await post('/api/command','order.cancel',{id,reason:'x'},{Origin:'https://evil.example'})).status,403);
- assert.equal((await fetch(base+'/api/state',{headers:{Host:'evil.example'}})).status,403);
+ const spoofed=await new Promise((resolve,reject)=>{const req=httpRequest(base+'/api/state',{headers:{Host:'evil.example'}},res=>{res.resume();resolve(res.statusCode);});req.on('error',reject);req.end();});assert.equal(spoofed,403);
  for(const path of ['garcom.html','estoque.html','fichas.html','delivery.html','equipamentos.html'])assert.equal((await fetch(base+'/'+path)).status,200,path);
 });
 test('ESC/POS raw sends payload to TCP mock printer',async t=>{const chunks=[];const server=createServer(s=>{s.on('data',c=>chunks.push(c));});server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());await printRaw('127.0.0.1','Cupom teste',server.address().port);assert.match(Buffer.concat(chunks).toString('ascii'),/Cupom teste/);assert.equal(Buffer.concat(chunks)[0],27);});
