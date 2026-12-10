@@ -17,9 +17,9 @@ jobs:
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
-      SOURCE_SHA: 016126ac8db7c93377ee2c5ae44b2a17019e11db
-      WINDOWS_RUN: '48600348679'
-      CI_RUN: '48600348936'
+      SOURCE_SHA: 920412afe121da41f0815e90da71c1aead627788
+      WINDOWS_RUN: '48606306417'
+      CI_RUN: '48606306695'
     steps:
       - name: Wait for the exact approved main revision and commercial NSIS tests
         shell: bash
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: POSPDV-Windows
-          run-id: '48600348679'
+          run-id: '48606306417'
           github-token: ${{ github.token }}
           path: release
       - name: Publish tested installer and checksum
