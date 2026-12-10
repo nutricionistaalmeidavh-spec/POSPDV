@@ -42,7 +42,7 @@ export function waiterState(s) {
       })),
   };
 }
-export function waiterCommand(s, action, p, actor, now = Date.now()) {
+export function waiterCommand(s, action, p, actor, now = Date.now(), waiterId = null) {
   if (!['order.open', 'order.add', 'order.remove', 'order.send', 'order.requestClose'].includes(action))
     throw new RuleError('Operação não autorizada para garçom');
   if (action === 'order.open') {
@@ -56,6 +56,13 @@ export function waiterCommand(s, action, p, actor, now = Date.now()) {
   } else if (!s.orders.some((o) => o.id === p.id && o.status === 'open' && (o.table || o.card)))
     throw new RuleError('Comanda indisponível');
   const out = execute(s, action, p, now);
+  if (action === 'order.open') {
+    out.waiter = actor;
+    out.waiterId = waiterId;
+    out.serviceBps = s.settings.serviceBps ?? 0;
+    out.serviceEnabled = out.serviceBps > 0;
+    out.serviceFee = 0;
+  }
   s.events.at(-1).actor = actor;
   if (action === 'order.add') out.items.at(-1).actor = actor;
   return out;
