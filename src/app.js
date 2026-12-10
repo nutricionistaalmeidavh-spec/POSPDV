@@ -1,3 +1,4 @@
+import { readFavorites, chooseFavorites, quickProduct, quickCustomer } from './cashier-quick.js';
 import { confirmPix } from './pix-dialog.js';
 import { startLive } from './realtime.js';
 import { state, command, money, escape, searchOrders } from './api.js';
@@ -12,6 +13,25 @@ let caixaAberto = false,
 const fmt = (n) => (n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qfmt = (n) =>
   n.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 3, maximumFractionDigits: 3 });
+const favoriteKey = () => 'pospdv-favorites:' + (data?.actor?.id || data?.actor?.name || 'local');
+function renderQuickActions() {
+  const root = $('favorite-products');
+  root.replaceChildren();
+  for (const code of readFavorites(localStorage, favoriteKey())) {
+    const p = data.products.find((v) => v.code === code && v.active);
+    if (!p) continue;
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.type = 'button';
+    b.textContent = p.name;
+    b.disabled = !caixaAberto;
+    b.onclick = () => run(() => add(p.code));
+    root.append(b);
+  }
+  $('undo-remove').disabled = !order?.lastRemovedId;
+  $('quick-product').hidden = data.actor?.role === 'cashier' && !data.actor.catalogAllowed;
+  $('quick-customer').disabled = !caixaAberto || !!order?.delivery;
+}
 function render() {
   $('atendente').textContent = data?.actor?.name || 'ADMIN';
   if (data?.actor?.role === 'cashier') {
@@ -76,6 +96,7 @@ function render() {
         '</td></tr>',
     )
     .join('');
+  renderQuickActions();
   $('count').textContent = '(' + items.length + ' itens)';
   $('subtotal').textContent = money(order?.subtotal || 0);
   $('total').textContent = money(order?.total || 0);
@@ -177,6 +198,32 @@ async function add(code) {
   selected = order.items.at(-1).id;
   qty = 1;
 }
+$('edit-favorites').onclick = () =>
+  run(async () => {
+    const value = await chooseFavorites(data.products, readFavorites(localStorage, favoriteKey()));
+    if (value) localStorage.setItem(favoriteKey(), JSON.stringify(value));
+  });
+$('quick-product').onclick = () =>
+  run(async () => {
+    const value = await quickProduct($('barcode').value);
+    if (!value) return;
+    const p = await command('product.save', value);
+    await refresh();
+    $('barcode').value = p.code;
+    $('barcode').focus();
+  });
+$('quick-customer').onclick = () =>
+  run(async () => {
+    const value = await quickCustomer(data.customers || []);
+    if (!value) return;
+    const o = await ensure();
+    await command('order.customer', { id: o.id, ...value });
+  });
+async function undoRemove() {
+  if (!order?.lastRemovedId) return;
+  await command('order.undoRemove', { id: order.id, itemId: order.lastRemovedId });
+}
+$('undo-remove').onclick = () => run(undoRemove);
 const actions = {
   F5: () => $('barcode').focus(),
   F2: async () => {
@@ -275,6 +322,12 @@ $('itens').onclick = (e) => {
   }
 };
 document.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return;
+  if (e.ctrlKey && e.key.toLowerCase() === 'z' && !e.target.matches('input,textarea')) {
+    e.preventDefault();
+    run(undoRemove);
+    return;
+  }
   if (actions[e.key] && !(e.key === 'Delete' && e.target.matches('input,textarea'))) {
     e.preventDefault();
     run(actions[e.key]);

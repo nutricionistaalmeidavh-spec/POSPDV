@@ -76,6 +76,7 @@ const cashierActions = new Set([
   'order.open',
   'order.add',
   'order.remove',
+  'order.undoRemove',
   'order.customer',
   'order.card',
   'order.discount',

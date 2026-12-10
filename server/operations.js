@@ -13,6 +13,7 @@ const find = (a, key, val) => {
 };
 export function upgrade(s) {
   s.ingredients ??= [];
+  s.undoItems ??= [];
   s.recipes ??= [];
   s.movements ??= [];
   s.drivers ??= [];
@@ -270,6 +271,7 @@ export function operation(s, a, p, now) {
         };
         if (customer) Object.assign(customer, v);
         else s.customers.push(v);
+        o.customerId = v.id;
       }
       return o;
     }

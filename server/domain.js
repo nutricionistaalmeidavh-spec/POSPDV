@@ -40,7 +40,13 @@ const total = (o) => {
   o.total = o.subtotal - o.discount + (o.delivery?.fee || 0);
   ok(int(o.total), 'Valor fora do limite');
 };
+function clearUndo(s, o) {
+  if (!o.lastRemovedId) return;
+  s.undoItems = s.undoItems.filter((v) => v.orderId !== o.id);
+  o.lastRemovedId = null;
+}
 function dispatch(s, o, now) {
+  clearUndo(s, o);
   const totals = new Map();
   for (const item of o.items.filter((i) => !i.sent)) {
     const codes = [{ code: item.code, qty: item.qty }];
@@ -307,6 +313,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         ok(x.active && !x.components.length, 'Componente indisponível');
         return { code: x.code, name: x.name, station: x.station, qty: c.qty };
       });
+      clearUndo(s, o);
       o.closeRequested = false;
       o.items.push({
         id: id(),
@@ -338,16 +345,56 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const i = find(o.items, 'id', p.itemId);
       ok(!i.sent, 'Item já enviado à cozinha');
       ok(o.subtotal - i.total >= o.discount, 'Remova o desconto primeiro');
+      clearUndo(s, o);
+      s.undoItems.push({
+        id: i.id,
+        orderId: o.id,
+        index: o.items.findIndex((x) => x.id === i.id),
+        item: JSON.parse(JSON.stringify(i)),
+      });
+      o.lastRemovedId = i.id;
       o.closeRequested = false;
-      o.items = o.items.filter((x) => x !== i);
+      o.items = o.items.filter((x) => x.id !== i.id);
+      total(o);
+      out = o;
+      break;
+    }
+    case 'order.undoRemove': {
+      const o = open(s, p.id);
+      const removed = s.undoItems.find((v) => v.orderId === o.id && v.id === p.itemId);
+      ok(removed && o.lastRemovedId === p.itemId, 'Remoção não pode mais ser desfeita');
+      ok(!removed.item.sent && !o.items.some((v) => v.id === p.itemId), 'Item indisponível');
+      ok(s.products.some((v) => v.code === removed.item.code && v.active), 'Produto inativo');
+      o.items.splice(removed.index, 0, JSON.parse(JSON.stringify(removed.item)));
+      clearUndo(s, o);
+      o.closeRequested = false;
       total(o);
       out = o;
       break;
     }
     case 'order.customer': {
       const o = open(s, p.id);
-      ok(typeof p.customer === 'string' && p.customer.length <= 120, 'Cliente inválido');
-      o.customer = p.customer;
+      if (p.customerId) {
+        ok(!o.delivery, 'Altere o cliente do delivery na tela de entregas');
+        const customer = find(s.customers, 'id', p.customerId);
+        o.customer = customer.name;
+        o.customerId = customer.id;
+      } else {
+        ok(typeof p.customer === 'string' && p.customer.length <= 120, 'Cliente inválido');
+        o.customer = p.customer.trim();
+        o.customerId = null;
+        if (p.phone != null && p.phone !== '') {
+          ok(!o.delivery && txt(o.customer), 'Informe o nome do cliente');
+          ok(typeof p.phone === 'string' && /^[+0-9 ().-]{8,40}$/.test(p.phone), 'Telefone inválido');
+          const phone = p.phone.replace(/\D/g, '');
+          ok(phone.length >= 8 && phone.length <= 15, 'Telefone inválido');
+          const previous = s.customers.find((v) => v.phone?.replace(/\D/g, '') === phone);
+          ok(!previous || previous.name === o.customer, 'Telefone já cadastrado; selecione o cliente existente');
+          const customer = previous || { id: id(), name: o.customer, phone, address: '' };
+          if (!previous) s.customers.push(customer);
+          o.customerId = customer.id;
+        }
+      }
       out = o;
       break;
     }
@@ -405,6 +452,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
     case 'order.cancel': {
       const o = open(s, p.id);
       ok(txt(p.reason, 500), 'Informe o motivo');
+      clearUndo(s, o);
       o.status = 'cancelled';
       o.cancelledAt = now;
       o.reason = p.reason;
@@ -436,6 +484,8 @@ export function execute(s, action, p = {}, now = Date.now()) {
         b = active(s, p.to);
       ok(a && b && a !== b, 'União inválida');
       ok(int(a.subtotal + b.subtotal), 'Valor fora do limite');
+      clearUndo(s, a);
+      clearUndo(s, b);
       b.items.push(...a.items);
       b.discount += a.discount;
       total(b);
