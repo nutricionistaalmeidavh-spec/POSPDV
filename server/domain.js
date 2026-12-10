@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { upgrade, operation, consumption, useStock } from './operations.js';
 import { finance, requireShift } from './finance.js';
+import { allocateService } from './service.js';
 import { deviceOperation } from './devices.js';
 import { userOperation } from './auth.js';
 import { enqueueTicket, enqueueReceipt, printOperation } from './peripherals/queue.js';
@@ -378,6 +379,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       if (!previous || !d) {
         o.serviceBps = d ? (s.settings.serviceBps ?? 0) : 0;
         o.serviceEnabled = o.serviceBps > 0;
+        o.serviceMode = s.settings.serviceMode || 'individual';
       }
       total(o);
       out = o;
@@ -427,6 +429,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       o.payments = p.payments;
       o.status = 'paid';
       o.paidAt = now;
+      allocateService(s, o, now);
       enqueueReceipt(s, o, now);
       out = o;
       break;
@@ -474,9 +477,12 @@ export function execute(s, action, p = {}, now = Date.now()) {
         b.waiterId = a.waiterId;
         b.serviceBps = a.serviceBps;
         b.serviceEnabled = a.serviceEnabled;
+        b.serviceMode = a.serviceMode;
       } else if (a.waiter && b.waiter) {
         ok(
-          a.serviceBps === b.serviceBps && a.serviceEnabled === b.serviceEnabled,
+          a.serviceBps === b.serviceBps &&
+            a.serviceEnabled === b.serviceEnabled &&
+            (a.serviceMode || 'individual') === (b.serviceMode || 'individual'),
           'Iguale as opções de taxa de serviço antes de unir mesas',
         );
       }
