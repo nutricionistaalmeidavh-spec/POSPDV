@@ -1,0 +1,131 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+
+const dir = mkdtempSync(join(tmpdir(), 'pospdv-plus-'));
+const child = spawn(process.execPath, ['server/index.js'], {
+  env: {
+    ...process.env,
+    POSPDV_LOCAL_AUTH: '0',
+    NODE_ENV: 'test',
+    PORT: '0',
+    POSPDV_DATA_DIR: dir,
+    POSPDV_LAN: '0',
+  },
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+let browser;
+try {
+  const base = await new Promise((resolve, reject) => {
+    let output = '';
+    const timer = setTimeout(() => reject(Error('Servidor não iniciou')), 10000);
+    child.stdout.on('data', (b) => {
+      output += b;
+      const m = output.match(/http:\/\/127\.0\.0\.1:\d+/);
+      if (m) {
+        clearTimeout(timer);
+        resolve(m[0]);
+      }
+    });
+    child.once('exit', () => reject(Error('Servidor encerrou')));
+  });
+  const cmd = async (action, data) => {
+    const r = await fetch(base + '/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, data }),
+    });
+    const j = await r.json();
+    assert.equal(r.status, 200, j.error);
+    return j.result;
+  };
+  const read = async () => (await fetch(base + '/api/state')).json();
+  await cmd('product.save', { code: 'A', name: 'Lanche A', price: 1000, station: 'Nenhum' });
+  await cmd('product.save', { code: 'B', name: 'Suco B', price: 800, station: 'Nenhum' });
+  await cmd('cash.open', { opening: 0 });
+  browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('dialog', (d) => d.accept());
+
+  await page.goto(base + '/configuracoes.html');
+  await page.locator('#promotion-list', { hasText: 'Nenhuma promoção' }).waitFor();
+  await page.locator('#promotion-new').click();
+  const promo = page.locator('#promotion-form');
+  await promo.locator('[name="name"]').fill('Dois lanches');
+  await promo.locator('#promotion-items select').selectOption('A');
+  await promo.locator('#promotion-items input').fill('2');
+  await promo.locator('[name="price"]').fill('15');
+  await promo.getByRole('button', { name: 'Salvar promoção' }).click();
+  await page.locator('#promotion-list', { hasText: 'Dois lanches' }).waitFor();
+  await page.locator('#promotion-new').click();
+  await promo.locator('[name="name"]').fill('Lanche e suco');
+  await promo.locator('[name="kind"]').selectOption('bundle');
+  await promo.locator('#promotion-items select').nth(0).selectOption('A');
+  await promo.locator('#promotion-items select').nth(1).selectOption('B');
+  await promo.locator('[name="price"]').fill('12');
+  await promo.getByRole('button', { name: 'Salvar promoção' }).click();
+  await page.locator('#promotion-list', { hasText: 'Lanche e suco' }).waitFor();
+  await page.locator('[name="creditBps"]').fill('5');
+  await page.locator('#payment-fees-form').getByRole('button', { name: 'Salvar taxas de cartão' }).click();
+  await page.locator('#feedback', { hasText: 'Taxas salvas' }).waitFor();
+
+  let o = await cmd('order.open', {});
+  o = await cmd('order.customer', { id: o.id, customer: 'Cliente Teste', phone: '16999999999' });
+  await cmd('order.add', { id: o.id, code: 'A', qty: 2 });
+  o = await cmd('order.add', { id: o.id, code: 'B', qty: 1 });
+  assert.equal(o.total, 2200);
+  assert.equal(o.promotionDiscount, 600);
+  await page.goto(base + '/index.html');
+  await page.evaluate((id) => sessionStorage.setItem('pospdv-order', id), o.id);
+  await page.reload();
+  await page.locator('#comanda-atual', { hasText: '#' + o.number }).waitFor();
+  await page.locator('[data-k="F10"]').click();
+  const payment = page.locator('dialog.advanced-checkout');
+  await payment.waitFor();
+  await payment.locator('[name="mode"]').selectOption('items');
+  await payment.locator('[data-item] select').nth(0).selectOption('credit');
+  await payment.locator('[data-item] select').nth(1).selectOption('fiado');
+  await payment.locator('[data-submit]').click();
+  await payment.waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => !sessionStorage.getItem('pospdv-order'));
+  let state = await read();
+  const paid = state.orders.find((x) => x.id === o.id);
+  assert.equal(paid.status, 'paid');
+  assert.ok(paid.deferredAmount > 0);
+  assert.ok(paid.feeTotal > 0);
+  assert.equal(paid.itemPayments.reduce((n, p) => n + p.amount, 0), paid.total);
+  assert.equal(state.accounts.find((a) => a.orderId === paid.id).amount, paid.deferredAmount);
+
+  await page.goto(base + '/financeiro.html');
+  await page.locator('#new-account').click();
+  const form = page.locator('#account-form');
+  await form.locator('[name="name"]').fill('Energia variável');
+  await form.locator('[name="amount"]').fill('100');
+  await form.locator('[name="due"]').fill('2027-01-10');
+  await form.locator('[name="competence"]').fill('2027-01-01');
+  await form.locator('[name="repeat"]').fill('2');
+  await form.locator('[name="customMonths"]').check();
+  await form.locator('[data-amount]').nth(1).fill('125');
+  await form.locator('[data-due]').nth(1).fill('2027-02-15');
+  await form.getByRole('button', { name: 'Salvar conta' }).click();
+  await page.locator('#account-dialog').waitFor({ state: 'hidden' });
+  state = await read();
+  const accounts = state.accounts.filter((a) => a.name === 'Energia variável');
+  assert.deepEqual(accounts.map((a) => a.amount), [10000, 12500]);
+  assert.equal(accounts[1].due, '2027-02-15');
+  assert.deepEqual(errors, []);
+  console.log('Chromium Plus: promoções, fiado, rateio, cartão e recorrência personalizada aprovados.');
+} finally {
+  await browser?.close();
+  if (child.exitCode === null) {
+    child.kill();
+    await once(child, 'exit');
+  }
+  rmSync(dir, { recursive: true, force: true });
+}

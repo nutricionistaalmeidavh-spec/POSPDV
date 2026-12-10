@@ -51,7 +51,10 @@ export function installRecurrence(form, root, summary, generate) {
     }
     updateTotal();
   }
-  generate.onclick = generateRows;
+  generate.onclick = () => {
+    if (f.customMonths.checked && root.children.length && !confirm('Substituir os valores personalizados atuais?')) return;
+    generateRows();
+  };
   f.customMonths.onchange = generateRows;
   f.repeat.onchange = () => {
     if (f.customMonths.checked && root.children.length && !confirm('Regerar os meses e substituir a configuração atual?')) {
