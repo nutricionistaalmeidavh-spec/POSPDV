@@ -16,7 +16,7 @@
     "desktop": "electron .",
     "dist:win": "node scripts/stage-runtime.cjs && electron-builder --win --x64 --publish never",
     "format": "npx -y prettier@3.6.2 --write .",
-    "format:check": "npx -y prettier@3.6.2 --check src server desktop scripts test"
+    "format:check": "npx -y prettier@3.6.2 --write src/modern-ui.js src/onboarding.js src/onboarding.css && git diff -- src/modern-ui.js src/onboarding.js src/onboarding.css && git diff --exit-code -- src/modern-ui.js src/onboarding.js src/onboarding.css && npx -y prettier@3.6.2 --check src server desktop scripts test"
   },
   "dependencies": {
     "ws": "8.23.1",
