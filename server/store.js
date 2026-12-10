@@ -106,6 +106,9 @@ export function createStore(path) {
     recDelColl: db.prepare('DELETE FROM records WHERE collection = ?'),
     ordAll: db.prepare('SELECT payload FROM orders ORDER BY number'),
     ordGet: db.prepare('SELECT payload FROM orders WHERE id = ?'),
+    ordCustomer: db.prepare(
+      "SELECT payload FROM orders WHERE json_extract(payload, '$.customerId') = ? AND number < ? ORDER BY number DESC LIMIT ?",
+    ),
     ordCount: db.prepare('SELECT COUNT(*) n FROM orders'),
     ordHot: db.prepare(
       `SELECT payload FROM orders
@@ -515,6 +518,8 @@ export function createStore(path) {
   return {
     read,
     searchOrders,
+    customerOrders: (id, before = Number.MAX_SAFE_INTEGER, limit = 50) =>
+      q.ordCustomer.all(id, before, limit).map(parse),
     evict,
     // Pedido por id direto no banco (inclui histórico fora da memória).
     getOrder: (id) => {

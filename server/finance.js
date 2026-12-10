@@ -1,5 +1,6 @@
 import { cardForecast } from './card-forecast.js';
 import { cashContext, openCashFor } from './cash-context.js';
+import { countCash } from './commissions.js';
 import { advancedFinance } from './finance-advanced.js';
 import { addMonths } from './recurrence.js';
 import { randomUUID } from 'node:crypto';
@@ -96,6 +97,19 @@ export function finance(s, a, p, now) {
         'Quite as comandas parcialmente pagas antes de fechar o turno',
       );
       check(amount(p.counted, 0), 'Contagem inválida');
+      if (p.denominations != null) {
+        let counted;
+        try {
+          counted = countCash(p.denominations);
+        } catch (e) {
+          throw new RuleError(e.message);
+        }
+        check(counted === p.counted, 'Contagem diverge do total');
+      }
+      check(
+        p.reason == null || (typeof p.reason === 'string' && p.reason.length <= 500),
+        'Observação inválida',
+      );
       const summary = shiftSummary(s, sh);
       let reconciliation;
       if (sh.blind || p.counts !== undefined) {
@@ -127,6 +141,8 @@ export function finance(s, a, p, now) {
         ...(reconciliation ? { reconciliation } : {}),
         closedAt: now,
         counted: p.counted,
+        denominations: p.denominations || null,
+        closeReason: p.reason?.trim() || '',
         expected: summary.expected,
         difference: p.counted - summary.expected,
         summary,
@@ -260,7 +276,7 @@ export function finance(s, a, p, now) {
       const v = s.accounts.find((x) => x.id === p.id);
       check(
         v &&
-          !['service', 'sale_credit', 'sale_refund', 'inventory_return'].includes(v.category) &&
+          !['service', 'sale_credit', 'sale_refund', 'inventory_return', 'commission'].includes(v.category) &&
           !v.purchaseId &&
           !v.cancelled &&
           !v.settlements.length &&
@@ -318,7 +334,9 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       (a) => !a.cancelled && a.competence >= startDate && a.competence <= endDate,
     ),
     expenses = sum(
-      accounts.filter((a) => a.kind === 'payable' && ['operating', 'other'].includes(a.category)),
+      accounts.filter(
+        (a) => a.kind === 'payable' && ['operating', 'other', 'commission'].includes(a.category),
+      ),
       (a) => a.amount,
     ),
     otherIncome = sum(

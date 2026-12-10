@@ -141,6 +141,41 @@ function detail(o) {
     );
   if (o.status === 'open' && o.payments.length)
     d.append(document.createTextNode('Saldo pendente: ' + money(outstanding(o))));
+  if (o.status === 'paid') {
+    d.append(
+      button(
+        'Compartilhar comprovante',
+        locked(async () => {
+          const c = snapshot.customers.find((v) => v.id === o.customerId);
+          const summary = [
+            'POSPDV · Comprovante não fiscal #' + o.number,
+            ...o.items.map((i) => i.qty + '× ' + i.name + ' · ' + money(i.total)),
+            'Total: ' + money(o.total),
+            ...(o.returns || []).map((r) => 'Devolução: ' + money(r.amount)),
+          ].join('\n');
+          const raw = prompt(
+            'Telefone com DDD (WhatsApp), ou deixe vazio para copiar',
+            c?.phone || o.delivery?.phone || '',
+          );
+          if (raw === null) return;
+          if (!raw.trim()) {
+            await navigator.clipboard.writeText(summary);
+            feedback('Comprovante copiado.');
+            return;
+          }
+          let phone = raw.replace(/\D/g, '');
+          if (phone.length === 10 || phone.length === 11) phone = '55' + phone;
+          if (!/^[0-9]{12,15}$/.test(phone)) throw Error('Telefone inválido');
+          if (confirm('Abrir WhatsApp com o comprovante? Revise antes de enviar.'))
+            window.open(
+              'https://wa.me/' + phone + '?text=' + encodeURIComponent(summary),
+              '_blank',
+              'noopener,noreferrer',
+            );
+        }),
+      ),
+    );
+  }
   if (o.reason)
     d.insertAdjacentHTML('beforeend', '<p class="danger-text">Motivo: ' + escape(o.reason) + '</p>');
   if (o.status === 'paid' && snapshot.actor?.role === 'admin') {

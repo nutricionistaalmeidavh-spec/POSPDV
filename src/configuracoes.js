@@ -1,3 +1,4 @@
+import { permissionGroups } from './permissions.js';
 import { installPromotions } from './promotion-ui.js';
 import qrcode from './vendor/qrcode-generator.min.js';
 import { $, load, act, feedback, button, locked, escape } from './ui.js';
@@ -252,9 +253,88 @@ function renderUsers(users) {
           }),
         ),
       );
+    if (u.role === 'cashier') a.append(button('Permissões', () => editPermissions(u)));
+    if (u.active)
+      a.append(
+        button(
+          'Gerar chave de recuperação offline',
+          locked(async () => {
+            if (!confirm('Gerar chave de uso único e invalidar a anterior? Guarde-a fora do computador.'))
+              return;
+            const result = await act('user.recoveryGenerate', { id: u.id });
+            const dialog = document.createElement('dialog');
+            const p = document.createElement('p');
+            p.textContent = 'Chave exibida uma única vez. Guarde em local seguro.';
+            const key = document.createElement('input');
+            key.readOnly = true;
+            key.value = result.code;
+            key.style.width = '100%';
+            dialog.append(
+              p,
+              key,
+              button(
+                'Copiar',
+                locked(async () => {
+                  await navigator.clipboard.writeText(key.value);
+                }),
+              ),
+              button('Fechar', () => dialog.close()),
+            );
+            document.body.append(dialog);
+            dialog.addEventListener('close', () => dialog.remove(), { once: true });
+            dialog.showModal();
+          }),
+        ),
+      );
     row.append(label, a);
     $('local-users').append(row);
   }
+}
+function editPermissions(u) {
+  const dialog = document.createElement('dialog'),
+    form = document.createElement('form');
+  const h = document.createElement('h2');
+  h.textContent = 'Permissões de ' + u.name;
+  form.append(h);
+  const names = {
+    orders: 'Comandas e mesas',
+    discounts: 'Descontos e cancelamentos',
+    payment: 'Receber pagamentos',
+    cash: 'Operações de caixa',
+    customers: 'Cadastro de clientes',
+    delivery: 'Delivery',
+    kitchen: 'Cozinha',
+    catalog: 'Editar catálogo',
+  };
+  const fields = Object.keys(permissionGroups).map((k) => {
+    const field = document.createElement('input');
+    field.type = 'checkbox';
+    field.checked = u.permissions ? u.permissions.includes(k) : k !== 'catalog' || u.catalogAllowed;
+    const label = document.createElement('label');
+    label.className = 'field';
+    label.append(field, document.createTextNode(names[k]));
+    form.append(label);
+    return [k, field];
+  });
+  const save = document.createElement('button');
+  save.textContent = 'Salvar permissões';
+  save.className = 'btn primary';
+  form.append(
+    save,
+    button('Cancelar', () => dialog.close()),
+  );
+  form.onsubmit = locked(async () => {
+    await act('user.permissions', {
+      id: u.id,
+      permissions: fields.filter(([, f]) => f.checked).map(([k]) => k),
+    });
+    dialog.close();
+    await devices();
+  });
+  dialog.append(form);
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
 }
 $('user-form').onsubmit = locked(async (e) => {
   await act('user.create', Object.fromEntries(new FormData(e.target)));
@@ -459,6 +539,9 @@ async function extraSettings() {
   $('analytics-form').elements.enabled.checked = settings.variableBps != null;
   $('analytics-form').elements.percent.value = (settings.variableBps || 0) / 100;
   renderPromotions(s);
+  $('admin-controls').elements.commission.value = (settings.commissionBps || 0) / 100;
+  $('admin-controls').elements.closeApproval.checked = settings.cashCloseApproval === true;
+  $('public-menu-enabled').checked = settings.publicMenu === true;
   $('multi-cash-form').elements.enabled.checked = settings.multiCash === true;
   $('blind-cash-form').elements.enabled.checked = settings.blindCashClose === true;
   const fees = settings.paymentFees || {};
@@ -474,6 +557,96 @@ async function extraSettings() {
     $('pix-form').elements[key].value = pix?.[key] || (key === 'type' ? 'cpf' : '');
   await backupHistory();
 }
+$('admin-controls').onsubmit = locked(async (e) => {
+  const fields = e.target.elements;
+  await act('settings.adminControls', {
+    commissionBps: Math.round(Number(fields.commission.value) * 100),
+    cashCloseApproval: fields.closeApproval.checked,
+  });
+  await extraSettings();
+  feedback('Controles salvos.');
+});
+$('admin-diagnostics').onclick = locked(async () => {
+  const data = await json('/api/admin/diagnostics');
+  const root = $('admin-output');
+  const pre = document.createElement('pre');
+  pre.textContent = JSON.stringify(data, null, 2);
+  root.replaceChildren(pre);
+  root.append(
+    button(
+      'Copiar diagnóstico',
+      locked(async () => navigator.clipboard.writeText(pre.textContent)),
+    ),
+  );
+});
+$('admin-audit').onclick = locked(async () => {
+  const q = prompt('Buscar por operação, usuário ou entidade (vazio = todas)', '');
+  if (q === null) return;
+  const root = $('admin-output'),
+    list = document.createElement('div');
+  let next = null;
+  const more = button(
+    'Mais registros',
+    locked(async () => page()),
+  );
+  async function page() {
+    const data = await json(
+      '/api/admin/audit?q=' + encodeURIComponent(q) + (next === null ? '' : '&before=' + next),
+    );
+    for (const e of data.rows) {
+      const row = document.createElement('p');
+      row.textContent =
+        new Date(e.at).toLocaleString('pt-BR') +
+        ' · ' +
+        (e.actor || 'Sistema') +
+        ' · ' +
+        e.action +
+        ' · ' +
+        (e.entity || '') +
+        (e.approvedBy ? ' · Aprovado por ' + e.approvedBy : '');
+      list.append(row);
+    }
+    next = data.next;
+    more.hidden = next === null;
+  }
+  root.replaceChildren(list, more);
+  await page();
+  root.append(
+    button(
+      'Copiar registros exibidos',
+      locked(async () => navigator.clipboard.writeText(list.innerText)),
+    ),
+  );
+});
+$('public-menu-save').onclick = locked(async () => {
+  await act('settings.publicMenu', { enabled: $('public-menu-enabled').checked });
+  await extraSettings();
+  feedback('Cardápio configurado.');
+});
+$('public-menu-qr').onclick = locked(async () => {
+  const s = await load();
+  if (!s.settings.publicMenu) throw Error('Ative a consulta primeiro');
+  const lan = await json('/api/lan');
+  if (!lan.enabled) throw Error('Ative a rede HTTPS local primeiro');
+  const address = prompt('IP local do servidor (mesma rede Wi-Fi)');
+  if (!address || !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(address)) return;
+  const table = prompt(
+    'Mesa (número na lista, vazio = cardápio geral)\n' +
+      s.tables.map((t, i) => i + 1 + ' — ' + t.name).join('\n'),
+    '',
+  );
+  if (table === null) return;
+  const t = table ? s.tables[Number(table) - 1] : null;
+  if (table && !t) throw Error('Mesa inválida');
+  const url =
+    'https://' + address + ':' + lan.port + '/cardapio' + (t ? '?mesa=' + encodeURIComponent(t.id) : '');
+  const a = document.createElement('a');
+  a.href = url;
+  a.textContent = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  $('public-menu-result').replaceChildren(qrImage(url), a);
+});
 $('multi-cash-form').onsubmit = locked(async (e) => {
   await act('settings.multiCash', { enabled: e.target.elements.enabled.checked });
   await extraSettings();

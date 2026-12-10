@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
+import { reverseCommission } from './commissions.js';
 import { returnPreview } from '../src/returns-model.js';
 
 const check = (v, m) => {
@@ -108,7 +109,9 @@ export function returnSale(s, p, now, finance) {
     serviceReduction += reduce;
   }
   for (const { product, qty } of stock) product.stockQty = (Math.round(product.stockQty * 1000) + qty) / 1000;
+  const commissionReduction = reverseCommission(s, o, preview.revenue);
   const record = {
+    commissionReduction,
     ...preview,
     id: p.returnId,
     orderId: o.id,

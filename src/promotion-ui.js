@@ -32,7 +32,7 @@ export function installPromotions(refresh) {
     quantity.textContent = 'Quantidade';
     const input = document.createElement('input');
     input.type = 'number';
-    input.min = fields.kind.value === 'weight' ? '.001' : fields.kind.value === 'bundle' ? '1' : '2';
+    input.min = fields.kind.value === 'weight' ? '.001' : fields.kind.value === 'bundle' || fields.days.value.trim() ? '1' : '2';
     input.max = '1000';
     input.step = fields.kind.value === 'weight' ? '.001' : '1';
     input.required = true;
@@ -66,6 +66,9 @@ export function installPromotions(refresh) {
     fields.kind.value = rule?.kind || 'quantity';
     fields.price.value = rule ? rule.price / 100 : '';
     fields.active.checked = rule?.active !== false;
+    fields.days.value = rule?.schedule?.days.join(',') || '';
+    fields.start.value = rule?.schedule?.start || '';
+    fields.end.value = rule?.schedule?.end || '';
     fields.priority.value = rule?.priority || 0;
     resetRows(rule?.items);
     $('promotion-dialog').showModal();
@@ -76,21 +79,26 @@ export function installPromotions(refresh) {
     if (fields.kind.value === 'bundle' && root.children.length < 10) line();
   };
   fields.kind.onchange = () => resetRows();
-  form.addEventListener('input', margin);
-  function margin() {
-    if (!state) return;
-    const rows = [...root.children].map((r) => ({ code: r.querySelector('select').value, qty: Number(r.querySelector('input').value) }));
-    const cost = rows.reduce((n, r) => n + (state.costs?.[r.code] || 0) * r.qty, 0);
-    const revenue = Number(fields.price.value) * 100 * (fields.kind.value === 'weight' ? rows[0]?.qty || 0 : 1);
-    const known = rows.length && rows.every((r) => (state.costs?.[r.code] || 0) > 0);
-    $('promotion-margin').textContent = known && revenue > 0 ? 'Margem estimada do conjunto (antes de taxas): ' + money(Math.round(revenue - cost)) : 'Margem indisponível sem custo conhecido.';
-  }
+  fields.days.oninput = () => {
+    for (const r of root.children)
+      r.querySelector('input').min = fields.kind.value === 'weight' ? '.001' :
+        fields.kind.value === 'bundle' || fields.days.value.trim() ? '1' : '2';
+  };
   form.onsubmit = locked(async () => {
     const rule = {
       id: editing,
       name: fields.name.value,
       kind: fields.kind.value,
       active: fields.active.checked,
+      ...(fields.days.value.trim() || fields.start.value || fields.end.value
+        ? {
+            schedule: {
+              days: fields.days.value.split(',').map((x) => (x.trim() === '' ? -1 : Number(x))),
+              start: fields.start.value,
+              end: fields.end.value,
+            },
+          }
+        : {}),
       priority: Number(fields.priority.value),
       price: cents(fields.price.value),
       items: [...root.children].map((r) => ({
@@ -125,7 +133,10 @@ export function installPromotions(refresh) {
         ' · ' +
         money(rule.price) + (rule.kind === 'weight' ? '/kg' : '') +
         ' · ' +
-        (rule.active ? 'Ativa' : 'Inativa');
+        (rule.active ? 'Ativa' : 'Inativa') +
+        (rule.schedule
+          ? ' · ' + rule.schedule.days.join(',') + ' · ' + rule.schedule.start + '–' + rule.schedule.end
+          : '');
       div.append(
         label,
         button('Editar', () => editor(rule)),

@@ -7,6 +7,26 @@ const sum = (a) => a.reduce((n, x) => n + x, 0);
 
 // Otimização exata por componentes de kits que compartilham produtos; faixas nos itens restantes.
 // Não há consumo duplo: um item participa de uma regra de cada vez.
+export function activePromotions(rules, now) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(now));
+  const get = (key) => parts.find((p) => p.type === key)?.value;
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+  const time = get('hour') + ':' + get('minute');
+  return rules.filter((r) => {
+    if (!r.active) return false;
+    if (!r.schedule) return true;
+    const { days, start, end } = r.schedule;
+    return start < end
+      ? days.includes(day) && time >= start && time < end
+      : (days.includes(day) && time >= start) || (days.includes((day + 6) % 7) && time < end);
+  });
+}
 export function normalizePromotions(rules, products) {
   check(Array.isArray(rules) && rules.length <= 50, 'Cadastre até 50 promoções');
   const ids = new Set();
@@ -42,14 +62,26 @@ export function normalizePromotions(rules, products) {
               Math.abs(i.qty * 1000 - Math.round(i.qty * 1000)) < 1e-7
             : (p.saleUnit || 'un') === 'un' &&
               (r.kind === 'custom' ? !!p.groups?.length : !p.groups?.length) &&
-              int(i.qty, r.kind === 'quantity' || r.kind === 'custom' ? 2 : 1, 1000)),
+              int(i.qty, (r.kind === 'quantity' || r.kind === 'custom') && !r.schedule ? 2 : 1, 1000)),
         'Produto ou quantidade incompatível com a promoção',
       );
       return { code: p.code, qty: i.qty };
     });
     const priority = r.priority ?? 0;
     check(int(priority, 0, 100), 'Prioridade inválida');
-    return { id: r.id, name: r.name.trim(), active: r.active, kind: r.kind, price: r.price, items, ...(priority ? { priority } : {}) };
+    let schedule;
+    if (r.schedule != null) {
+      const { days, start, end } = r.schedule;
+      const clock = (v) => typeof v === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
+      check(
+        Array.isArray(days) && days.length > 0 && days.length <= 7 &&
+          new Set(days).size === days.length && days.every((d) => int(d, 0, 6)) &&
+          clock(start) && clock(end) && start !== end,
+        'Horário promocional inválido',
+      );
+      schedule = { days: [...days].sort(), start, end };
+    }
+    return { id: r.id, name: r.name.trim(), active: r.active, kind: r.kind, price: r.price, items, ...(priority ? { priority } : {}), ...(schedule ? { schedule } : {}) };
   });
 }
 

@@ -165,4 +165,3 @@ export function checkout(order, config, request) {
   check(!cardPlan || cardPlan.net >= 0, 'Valor líquido inválido');
   return { total, payments, itemPayments, fees, feeTotal, passedFees, deferred: grouped.get('fiado') || 0, cardPlan };
 }
-}
