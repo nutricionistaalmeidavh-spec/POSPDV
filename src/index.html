@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FoodPDV Pro — Vendas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo"><svg width="40" height="34" viewBox="0 0 24 20" fill="none" stroke="#F26B1D" stroke-width="2" aria-hidden="true"><path d="M2 9a10 7 0 0 1 20 0z M2 12h20 M3 16h18a2 2 0 0 1-2 3H5a2 2 0 0 1-2-3z"/></svg>FoodPDV <span>Pro</span></div>
+    <i class="sep"></i><div><b>Atendente:</b> <span id="atendente">ADMIN</span></div>
+    <i class="sep"></i><div><b>Loja:</b> <span id="loja">Matriz</span></div>
+    <div class="grow"></div>
+    <button class="icon round" aria-label="Ajuda">?</button>
+    <button class="icon" aria-label="Configurações"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+    <button class="btn-sair">⇥ Sair</button>
+  </header>
+  <nav class="nav">
+    <button class="icon" aria-label="Menu">☰</button>
+    <button class="active">Vendas (PDV)</button><button>Produtos</button><button>Clientes</button><button>Relatórios</button>
+    <div class="grow"></div><div class="clock" id="clock"></div>
+  </nav>
+  <div class="banner" id="banner">—</div>
+  <main class="body">
+    <div class="foto" id="foto">Foto do produto</div>
+    <div class="fields">
+      <div class="card"><label for="barcode">||||| Código de Barras (F5)</label><input id="barcode" autocomplete="off"></div>
+      <div class="card row"><b>Quantidade</b><div class="qty"><button id="menos" aria-label="Diminuir">−</button><b id="qtd">1,000</b><button id="mais" class="fill" aria-label="Aumentar">+</button></div></div>
+      <div class="card row"><b>Valor Unitário</b><b class="v1" id="unit">0,00</b></div>
+      <div class="card row"><b>Valor Total</b><b class="v2" id="tot">0,00</b></div>
+    </div>
+    <section class="cupom">
+      <div class="cupom-h"><b>🛒︎ Itens do Cupom</b><span id="count">(0 itens)</span></div>
+      <table><thead><tr><th>#</th><th>Descrição</th><th>Qtd</th><th>Vlr Unit.</th><th class="r">Vlr Total</th></tr></thead><tbody id="itens"></tbody></table>
+    </section>
+  </main>
+  <div class="status">
+    <span class="aberto"><i></i>PDV ABERTO</span><span>Cliente: Consumidor Final (F6)</span><span>Mesa/Comanda: —</span>
+    <div class="grow"></div>
+    <div><div>Subtotal</div><b class="sub" id="subtotal">R$ 0,00</b></div>
+    <div class="total"><div>Total</div><b id="total">R$ 0,00</b></div>
+  </div>
+  <div class="keys">
+    <button data-k="F2">Consultar Produto<span>F2</span></button>
+    <button data-k="F6">Cliente<span>(F6)</span></button>
+    <button data-k="F7">Desconto<span>(F7)</span></button>
+    <button data-k="F8">Cupom / Vale<span>(F8)</span></button>
+    <button data-k="F10">Pagamento<span>(F10)</span></button>
+    <button data-k="F11">Imprimir<span>(F11)</span></button>
+    <button data-k="Delete">Cancelar Item<span>(Del)</span></button>
+    <button data-k="F12">Cancelar Venda<span>(F12)</span></button>
+    <button data-k="F9" class="finalizar">✓ Finalizar Venda (F9)</button>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
