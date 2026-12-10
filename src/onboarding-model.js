@@ -241,8 +241,8 @@ export const guides = [
     admin: true,
     steps: [
       step(
-        'garcom.html',
-        '#login',
+        'configuracoes.html',
+        '#setup-network',
         'Abra o acesso do garçom',
         'O garçom abre comandas por mesa ou cartão com sua credencial. O responsável é vinculado automaticamente; confira o serviço separado do total e solicite o fechamento ao caixa.',
       ),
