@@ -7,16 +7,22 @@ export function cardSchedule(plan, date) {
   const gross = allocateCents(weights, plan.gross);
   const net = allocateCents(weights, plan.net);
   return gross.map((amount, i) => ({
-    number: i + 1, due: addMonths(date, i + 1), gross: amount, net: net[i],
+    number: i + 1,
+    due: addMonths(date, i + 1),
+    gross: amount,
+    net: net[i],
   }));
 }
 export function cardForecast(orders) {
   const rows = [];
   for (const o of orders) {
     if (o.status !== 'paid' || !o.cardSchedule?.length) continue;
-    for (const entry of o.cardSchedule) rows.push({
-      order: o.number, ...entry, needsReview: !!o.returns?.length,
-    });
+    for (const entry of o.cardSchedule)
+      rows.push({
+        order: o.number,
+        ...entry,
+        needsReview: !!o.returns?.length,
+      });
   }
   return rows.sort((a, b) => a.due.localeCompare(b.due) || a.order - b.order || a.number - b.number);
 }

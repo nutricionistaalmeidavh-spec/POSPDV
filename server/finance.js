@@ -484,9 +484,18 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     hours,
     payments,
     cardForecast: cardForecast(paid),
-    netByPayment: Object.fromEntries(Object.entries(payments).map(([method, gross]) => [
-      method, gross - sum(paid, (o) => sum((o.paymentFees || []).filter((f) => f.method === method), (f) => f.amount)),
-    ])),
+    netByPayment: Object.fromEntries(
+      Object.entries(payments).map(([method, gross]) => [
+        method,
+        gross -
+          sum(paid, (o) =>
+            sum(
+              (o.paymentFees || []).filter((f) => f.method === method),
+              (f) => f.amount,
+            ),
+          ),
+      ]),
+    ),
     waiters: [...waiters.values()],
     drivers: [...drivers.values()].map((x) => ({
       ...x,

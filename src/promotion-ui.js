@@ -8,9 +8,13 @@ export function installPromotions(refresh) {
   const root = $('promotion-items');
   function eligible() {
     return (state?.products || []).filter(
-      (p) => p.active && !p.components?.length && (fields.kind.value === 'weight'
-        ? p.saleUnit === 'kg'
-        : (p.saleUnit || 'un') === 'un' && (fields.kind.value === 'custom' ? !!p.groups?.length : !p.groups?.length)),
+      (p) =>
+        p.active &&
+        !p.components?.length &&
+        (fields.kind.value === 'weight'
+          ? p.saleUnit === 'kg'
+          : (p.saleUnit || 'un') === 'un' &&
+            (fields.kind.value === 'custom' ? !!p.groups?.length : !p.groups?.length)),
     );
   }
   function line(value = {}) {
@@ -32,7 +36,12 @@ export function installPromotions(refresh) {
     quantity.textContent = 'Quantidade';
     const input = document.createElement('input');
     input.type = 'number';
-    input.min = fields.kind.value === 'weight' ? '.001' : fields.kind.value === 'bundle' || fields.days.value.trim() ? '1' : '2';
+    input.min =
+      fields.kind.value === 'weight'
+        ? '.001'
+        : fields.kind.value === 'bundle' || fields.days.value.trim()
+          ? '1'
+          : '2';
     input.max = '1000';
     input.step = fields.kind.value === 'weight' ? '.001' : '1';
     input.required = true;
@@ -42,7 +51,10 @@ export function installPromotions(refresh) {
     if (fields.kind.value === 'bundle')
       r.append(
         button('Remover', () => {
-          if (root.children.length > 2) { r.remove(); margin(); }
+          if (root.children.length > 2) {
+            r.remove();
+            margin();
+          }
         }),
       );
     root.append(r);
@@ -76,22 +88,36 @@ export function installPromotions(refresh) {
   $('promotion-new').onclick = () => editor();
   $('promotion-close').onclick = () => $('promotion-dialog').close();
   $('promotion-add-item').onclick = () => {
-    if (fields.kind.value === 'bundle' && root.children.length < 10) { line(); margin(); }
+    if (fields.kind.value === 'bundle' && root.children.length < 10) {
+      line();
+      margin();
+    }
   };
   fields.kind.onchange = () => resetRows();
   fields.days.oninput = () => {
     for (const r of root.children)
-      r.querySelector('input').min = fields.kind.value === 'weight' ? '.001' :
-        fields.kind.value === 'bundle' || fields.days.value.trim() ? '1' : '2';
+      r.querySelector('input').min =
+        fields.kind.value === 'weight'
+          ? '.001'
+          : fields.kind.value === 'bundle' || fields.days.value.trim()
+            ? '1'
+            : '2';
   };
   form.addEventListener('input', margin);
   function margin() {
     if (!state) return;
-    const rows = [...root.children].map((r) => ({ code: r.querySelector('select').value, qty: Number(r.querySelector('input').value) }));
+    const rows = [...root.children].map((r) => ({
+      code: r.querySelector('select').value,
+      qty: Number(r.querySelector('input').value),
+    }));
     const cost = rows.reduce((n, r) => n + (state.costs?.[r.code] || 0) * r.qty, 0);
-    const revenue = Number(fields.price.value) * 100 * (fields.kind.value === 'weight' ? rows[0]?.qty || 0 : 1);
+    const revenue =
+      Number(fields.price.value) * 100 * (fields.kind.value === 'weight' ? rows[0]?.qty || 0 : 1);
     const known = rows.length && rows.every((r) => (state.costs?.[r.code] || 0) > 0);
-    $('promotion-margin').textContent = known && revenue > 0 ? 'Margem estimada do conjunto (antes de taxas): ' + money(Math.round(revenue - cost)) : 'Margem indisponível sem custo conhecido.';
+    $('promotion-margin').textContent =
+      known && revenue > 0
+        ? 'Margem estimada do conjunto (antes de taxas): ' + money(Math.round(revenue - cost))
+        : 'Margem indisponível sem custo conhecido.';
   }
   form.onsubmit = locked(async () => {
     const rule = {
@@ -140,7 +166,8 @@ export function installPromotions(refresh) {
         ' · ' +
         products.join(' + ') +
         ' · ' +
-        money(rule.price) + (rule.kind === 'weight' ? '/kg' : '') +
+        money(rule.price) +
+        (rule.kind === 'weight' ? '/kg' : '') +
         ' · ' +
         (rule.active ? 'Ativa' : 'Inativa') +
         (rule.schedule

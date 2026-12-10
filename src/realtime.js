@@ -77,7 +77,11 @@ export function startLive({
     if (stopped) return;
     disconnect();
     const scheme = env.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = scheme + '//' + env.location.host + (token === null ? (scheme === 'wss:' ? '/ws/cashier' : '/ws/admin') : '/ws/' + role);
+    const url =
+      scheme +
+      '//' +
+      env.location.host +
+      (token === null ? (scheme === 'wss:' ? '/ws/cashier' : '/ws/admin') : '/ws/' + role);
     let ws;
     try {
       ws = new env.WebSocket(url);

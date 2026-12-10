@@ -96,12 +96,18 @@ export function userOperation(s, a, p, now) {
     delete u.recoveryHash;
     u.credentialVersion++;
   } else if (a === 'user.catalogPermission') {
-    check(['cashier', 'manager'].includes(u.role) && typeof p.allowed === 'boolean', 'Permissão de catálogo inválida');
+    check(
+      ['cashier', 'manager'].includes(u.role) && typeof p.allowed === 'boolean',
+      'Permissão de catálogo inválida',
+    );
     u.catalogAllowed = p.allowed;
     if (Array.isArray(u.permissions))
       u.permissions = [...u.permissions.filter((k) => k !== 'catalog'), ...(p.allowed ? ['catalog'] : [])];
   } else if (a === 'user.disable') {
-    check(!s.shifts.some((sh) => sh.closedAt == null && sh.operatorId === u.id && sh.terminalId !== 'legacy'), 'Feche o caixa deste operador antes de desativá-lo');
+    check(
+      !s.shifts.some((sh) => sh.closedAt == null && sh.operatorId === u.id && sh.terminalId !== 'legacy'),
+      'Feche o caixa deste operador antes de desativá-lo',
+    );
     check(
       u.role !== 'admin' || s.users.filter((x) => x.active && x.role === 'admin').length > 1,
       'Não é possível revogar o último administrador',
@@ -211,12 +217,18 @@ export function createSessions(store, { secure = false } = {}) {
       sessions.set(token, { id: u.id, version: u.credentialVersion, expires: now + lifetime });
       res.setHeader(
         'Set-Cookie',
-        'pos_session=' + token + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200' + (secure ? '; Secure' : ''),
+        'pos_session=' +
+          token +
+          '; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200' +
+          (secure ? '; Secure' : ''),
       );
     },
     logout(req, res) {
       sessions.delete(cookie(req));
-      res.setHeader('Set-Cookie', 'pos_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' + (secure ? '; Secure' : ''));
+      res.setHeader(
+        'Set-Cookie',
+        'pos_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' + (secure ? '; Secure' : ''),
+      );
     },
     clear() {
       sessions.clear();

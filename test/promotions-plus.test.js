@@ -99,9 +99,19 @@ test('Pesáveis e adicionais mantêm preço base e registram campanha sem descon
   ];
   const rules = [
     { id: 'weight', name: 'Peso', kind: 'weight', active: true, price: 1500, items: [{ code: 'W', qty: 1 }] },
-    { id: 'custom', name: 'Adicional', kind: 'custom', active: true, price: 1700, items: [{ code: 'C', qty: 2 }] },
+    {
+      id: 'custom',
+      name: 'Adicional',
+      kind: 'custom',
+      active: true,
+      price: 1700,
+      items: [{ code: 'C', qty: 2 }],
+    },
   ];
   const applied = [];
   assert.deepEqual(promotionDiscounts(rows, rules, applied), [250, 250, 300]);
-  assert.equal(applied.reduce((n, a) => n + a.discount, 0), 800);
+  assert.equal(
+    applied.reduce((n, a) => n + a.discount, 0),
+    800,
+  );
 });

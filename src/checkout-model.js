@@ -47,16 +47,24 @@ export function normalizeFees(input = {}) {
   check(Array.isArray(plans) && plans.length <= 11, 'Planos de cartão inválidos');
   const seen = new Set();
   if (plans.length)
-    result.creditPlans = plans.map((p) => {
-      check(
-        p && Number.isInteger(p.installments) && p.installments >= 2 && p.installments <= 12 &&
-          !seen.has(p.installments) && validAmount(p.bps) && p.bps <= 10000 &&
-          validAmount(p.fixed) && typeof p.passed === 'boolean',
-        'Plano de cartão inválido',
-      );
-      seen.add(p.installments);
-      return { installments: p.installments, bps: p.bps, fixed: p.fixed, passed: p.passed };
-    }).sort((a, b) => a.installments - b.installments);
+    result.creditPlans = plans
+      .map((p) => {
+        check(
+          p &&
+            Number.isInteger(p.installments) &&
+            p.installments >= 2 &&
+            p.installments <= 12 &&
+            !seen.has(p.installments) &&
+            validAmount(p.bps) &&
+            p.bps <= 10000 &&
+            validAmount(p.fixed) &&
+            typeof p.passed === 'boolean',
+          'Plano de cartão inválido',
+        );
+        seen.add(p.installments);
+        return { installments: p.installments, bps: p.bps, fixed: p.fixed, passed: p.passed };
+      })
+      .sort((a, b) => a.installments - b.installments);
   return result;
 }
 export function itemBalances(order) {
@@ -155,13 +163,26 @@ export function checkout(order, config, request) {
   }
   const credit = payments.find((p) => p.method === 'credit');
   const creditFee = fees.find((p) => p.method === 'credit');
-  const cardPlan = credit?.amount && installments > 1 ? {
-    installments, gross: credit.amount,
-    net: credit.amount - (creditFee?.amount || 0),
-    fee: creditFee?.amount || 0,
-    passed: !!creditFee?.passed,
-    rule: { ...plan },
-  } : null;
+  const cardPlan =
+    credit?.amount && installments > 1
+      ? {
+          installments,
+          gross: credit.amount,
+          net: credit.amount - (creditFee?.amount || 0),
+          fee: creditFee?.amount || 0,
+          passed: !!creditFee?.passed,
+          rule: { ...plan },
+        }
+      : null;
   check(!cardPlan || cardPlan.net >= 0, 'Valor líquido inválido');
-  return { total, payments, itemPayments, fees, feeTotal, passedFees, deferred: grouped.get('fiado') || 0, cardPlan };
+  return {
+    total,
+    payments,
+    itemPayments,
+    fees,
+    feeTotal,
+    passedFees,
+    deferred: grouped.get('fiado') || 0,
+    cardPlan,
+  };
 }

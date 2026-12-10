@@ -714,7 +714,10 @@ export function execute(s, action, p = {}, now = Date.now()) {
       o.paymentFees = result.fees;
       if (result.cardPlan) {
         o.cardPlan = result.cardPlan;
-        o.cardSchedule = cardSchedule(result.cardPlan, new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now));
+        o.cardSchedule = cardSchedule(
+          result.cardPlan,
+          new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now),
+        );
       }
       o.feeTotal = result.feeTotal;
       o.passedFees = result.passedFees;

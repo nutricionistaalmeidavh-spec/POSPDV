@@ -20,42 +20,78 @@ test('LAN exige opt-in HTTPS e credencial de caixa; administração segue local'
   saveLan(dir, { enabled: true, port, generate: true });
   const ca = JSON.parse(readFileSync(join(dir, 'lan.json'), 'utf8')).ca;
   const store = createStore(join(dir, 'pos.sqlite'));
-  store.command('user.create', { name: 'Admin', username: 'admin', password: 'admin-password', role: 'admin' });
+  store.command('user.create', {
+    name: 'Admin',
+    username: 'admin',
+    password: 'admin-password',
+    role: 'admin',
+  });
   for (const username of ['caixa-a', 'caixa-b'])
     store.command('user.create', { name: username, username, password: 'caixa-password', role: 'cashier' });
   store.command('settings.multiCash', { enabled: true, lan: true });
   store.close();
-  const child = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, NODE_ENV: 'test', POSPDV_LOCAL_AUTH: '1', PORT: '0', POSPDV_DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'inherit'] });
+  const child = spawn(process.execPath, ['server/index.js'], {
+    env: { ...process.env, NODE_ENV: 'test', POSPDV_LOCAL_AUTH: '1', PORT: '0', POSPDV_DATA_DIR: dir },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
   t.after(async () => {
-    if (child.exitCode === null) { child.kill(); await once(child, 'exit'); }
+    if (child.exitCode === null) {
+      child.kill();
+      await once(child, 'exit');
+    }
     rmSync(dir, { recursive: true, force: true });
   });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error('timeout')), 10000);
     child.stdout.on('data', (b) => {
-      if (/http:\/\/127\.0\.0\.1:\d+/.test(String(b))) { clearTimeout(timer); resolve(); }
+      if (/http:\/\/127\.0\.0\.1:\d+/.test(String(b))) {
+        clearTimeout(timer);
+        resolve();
+      }
     });
-    child.once('exit', () => { clearTimeout(timer); reject(Error('servidor encerrado')); });
+    child.once('exit', () => {
+      clearTimeout(timer);
+      reject(Error('servidor encerrado'));
+    });
   });
-  const call = (path, data, cookie = '') => new Promise((resolve, reject) => {
-    const req = request({ hostname: '127.0.0.1', port, path, ca, method: data === undefined ? 'GET' : 'POST',
-      headers: { Cookie: cookie, ...(data === undefined ? {} : { 'Content-Type': 'application/json' }) } },
-      (res) => {
-        const chunks = [];
-        res.on('data', (b) => chunks.push(b));
-        res.on('end', () => resolve({ status: res.statusCode, cookie: res.headers['set-cookie']?.[0], body: Buffer.concat(chunks).toString() }));
-      });
-    req.on('error', reject);
-    req.end(data === undefined ? undefined : JSON.stringify(data));
-  });
+  const call = (path, data, cookie = '') =>
+    new Promise((resolve, reject) => {
+      const req = request(
+        {
+          hostname: '127.0.0.1',
+          port,
+          path,
+          ca,
+          method: data === undefined ? 'GET' : 'POST',
+          headers: { Cookie: cookie, ...(data === undefined ? {} : { 'Content-Type': 'application/json' }) },
+        },
+        (res) => {
+          const chunks = [];
+          res.on('data', (b) => chunks.push(b));
+          res.on('end', () =>
+            resolve({
+              status: res.statusCode,
+              cookie: res.headers['set-cookie']?.[0],
+              body: Buffer.concat(chunks).toString(),
+            }),
+          );
+        },
+      );
+      req.on('error', reject);
+      req.end(data === undefined ? undefined : JSON.stringify(data));
+    });
   assert.equal((await call('/api/state')).status, 401);
-  assert.equal((await call('/api/auth/login', { username: 'admin', password: 'admin-password' })).status, 401);
+  assert.equal(
+    (await call('/api/auth/login', { username: 'admin', password: 'admin-password' })).status,
+    401,
+  );
   const a = await call('/api/auth/login', { username: 'caixa-a', password: 'caixa-password' });
   const b = await call('/api/auth/login', { username: 'caixa-b', password: 'caixa-password' });
   assert.equal(a.status, 200);
   assert.equal(b.status, 200);
   assert.match(a.cookie, /; Secure/);
-  const ac = a.cookie.split(';')[0], bc = b.cookie.split(';')[0];
+  const ac = a.cookie.split(';')[0],
+    bc = b.cookie.split(';')[0];
   const cmd = (cookie, action, data) => call('/api/command', { action, data }, cookie);
   assert.equal((await cmd(ac, 'cash.open', { opening: 100 })).status, 200);
   assert.equal((await cmd(bc, 'cash.open', { opening: 200 })).status, 200);

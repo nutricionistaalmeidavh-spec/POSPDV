@@ -75,7 +75,7 @@ export function createRealtime(
     timeout.unref();
     ws.on('close', () => clearTimeout(timeout));
     if (path === '/ws/admin' || path === '/ws/cashier') {
-      ws.verify = () => path === '/ws/admin' ? authorizeAdmin(req) : authorizeCashier(req);
+      ws.verify = () => (path === '/ws/admin' ? authorizeAdmin(req) : authorizeCashier(req));
       ready(ws);
       clearTimeout(timeout);
     }

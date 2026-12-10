@@ -34,7 +34,8 @@ export async function load() {
             'configuracoes.html',
             'garcom.html',
           ].includes(a.getAttribute('href')) &&
-          !(a.getAttribute('href') === 'catalogo.html' && s.actor.catalogAllowed) && !(s.actor.role === 'manager' && a.getAttribute('href') === 'relatorios.html')
+          !(a.getAttribute('href') === 'catalogo.html' && s.actor.catalogAllowed) &&
+          !(s.actor.role === 'manager' && a.getAttribute('href') === 'relatorios.html')
         )
           a.hidden = true;
     }

@@ -221,7 +221,7 @@ function renderUsers(users) {
       ' · ' +
       u.username +
       ' · ' +
-      ({ admin: 'Administrador', manager: 'Gerente', cashier: 'Caixa' }[u.role]) +
+      { admin: 'Administrador', manager: 'Gerente', cashier: 'Caixa' }[u.role] +
       ' · ' +
       (u.active ? 'Ativo' : 'Revogado');
     const a = document.createElement('div');
@@ -510,13 +510,33 @@ async function backupHistory() {
     a.href = '/api/backup/automatic/file?name=' + encodeURIComponent(name);
     a.className = 'btn';
     a.textContent = 'SQLite · ' + name.slice(7, 17);
-    root.append(a, button('Conferir e restaurar', locked(async () => {
-      const preview = await json('/api/restore/native', { name, preview: true });
-      if (prompt('Cópia ' + name + '\nProdutos: ' + preview.products + '\nComandas: ' + preview.orders + '\nContas: ' + preview.accounts + '\nSubstituir a base? Digite RESTAURAR.') !== 'RESTAURAR') return;
-      await json('/api/restore/native', { name, checksum: preview.checksum, confirm: 'RESTAURAR' });
-      alert('Cópia restaurada. A base anterior foi preservada. Entre novamente.');
-      location.replace('/login.html');
-    }), 'danger'));
+    root.append(
+      a,
+      button(
+        'Conferir e restaurar',
+        locked(async () => {
+          const preview = await json('/api/restore/native', { name, preview: true });
+          if (
+            prompt(
+              'Cópia ' +
+                name +
+                '\nProdutos: ' +
+                preview.products +
+                '\nComandas: ' +
+                preview.orders +
+                '\nContas: ' +
+                preview.accounts +
+                '\nSubstituir a base? Digite RESTAURAR.',
+            ) !== 'RESTAURAR'
+          )
+            return;
+          await json('/api/restore/native', { name, checksum: preview.checksum, confirm: 'RESTAURAR' });
+          alert('Cópia restaurada. A base anterior foi preservada. Entre novamente.');
+          location.replace('/login.html');
+        }),
+        'danger',
+      ),
+    );
   }
 }
 const renderPromotions = installPromotions(async (render = true) => {
@@ -650,7 +670,8 @@ $('public-menu-qr').onclick = locked(async () => {
 });
 $('multi-cash-form').onsubmit = locked(async (e) => {
   const f = e.target.elements;
-  if (f.lan.checked && !f.enabled.checked) throw Error('Ative caixas independentes para permitir terminais LAN');
+  if (f.lan.checked && !f.enabled.checked)
+    throw Error('Ative caixas independentes para permitir terminais LAN');
   await act('settings.multiCash', { enabled: f.enabled.checked, lan: f.lan.checked });
   await extraSettings();
   feedback('Política de caixas salva.');
@@ -666,7 +687,10 @@ function renderCreditPlans(plans) {
   for (let n = 2; n <= 12; n++) {
     const row = document.createElement('fieldset');
     row.dataset.installments = String(n);
-    row.innerHTML = '<legend>' + n + 'x</legend><div class="formrow">' +
+    row.innerHTML =
+      '<legend>' +
+      n +
+      'x</legend><div class="formrow">' +
       '<label><input type="checkbox" data-enabled /> Disponível</label>' +
       '<label class="field">Taxa/juros (%)<input type="number" data-bps min="0" max="100" step=".01" required /></label>' +
       '<label class="field">Fixo (R$)<input type="number" data-fixed min="0" step=".01" required /></label>' +
@@ -691,12 +715,14 @@ $('payment-fees-form').onsubmit = locked(async (e) => {
       },
     ]),
   );
-  config.creditPlans = [...$('credit-plan-fields').children].filter((r) => r.querySelector('[data-enabled]').checked).map((r) => ({
-    installments: Number(r.dataset.installments),
-    bps: Math.round(Number(r.querySelector('[data-bps]').value) * 100),
-    fixed: Math.round(Number(r.querySelector('[data-fixed]').value) * 100),
-    passed: r.querySelector('[data-passed]').checked,
-  }));
+  config.creditPlans = [...$('credit-plan-fields').children]
+    .filter((r) => r.querySelector('[data-enabled]').checked)
+    .map((r) => ({
+      installments: Number(r.dataset.installments),
+      bps: Math.round(Number(r.querySelector('[data-bps]').value) * 100),
+      fixed: Math.round(Number(r.querySelector('[data-fixed]').value) * 100),
+      passed: r.querySelector('[data-passed]').checked,
+    }));
   await act('settings.paymentFees', { config });
   await extraSettings();
   feedback('Taxas salvas.');

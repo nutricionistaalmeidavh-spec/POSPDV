@@ -597,7 +597,10 @@ export function createStore(path) {
         // O resultado devolvido é uma cópia desacoplada do estado vivo.
         return result === undefined ? result : JSON.parse(JSON.stringify(result));
       } catch (e) {
-        if (begun) { db.exec('ROLLBACK'); revert(); }
+        if (begun) {
+          db.exec('ROLLBACK');
+          revert();
+        }
         throw e;
       } finally {
         dirty = null;

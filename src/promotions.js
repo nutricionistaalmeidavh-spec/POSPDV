@@ -58,7 +58,10 @@ export function normalizePromotions(rules, products) {
           (!r.active || p.active) &&
           !p.components?.length &&
           (r.kind === 'weight'
-            ? p.saleUnit === 'kg' && Number.isFinite(i.qty) && i.qty >= 0.001 && i.qty <= 1000 &&
+            ? p.saleUnit === 'kg' &&
+              Number.isFinite(i.qty) &&
+              i.qty >= 0.001 &&
+              i.qty <= 1000 &&
               Math.abs(i.qty * 1000 - Math.round(i.qty * 1000)) < 1e-7
             : (p.saleUnit || 'un') === 'un' &&
               (r.kind === 'custom' ? !!p.groups?.length : !p.groups?.length) &&
@@ -74,21 +77,37 @@ export function normalizePromotions(rules, products) {
       const { days, start, end } = r.schedule;
       const clock = (v) => typeof v === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
       check(
-        Array.isArray(days) && days.length > 0 && days.length <= 7 &&
-          new Set(days).size === days.length && days.every((d) => int(d, 0, 6)) &&
-          clock(start) && clock(end) && start !== end,
+        Array.isArray(days) &&
+          days.length > 0 &&
+          days.length <= 7 &&
+          new Set(days).size === days.length &&
+          days.every((d) => int(d, 0, 6)) &&
+          clock(start) &&
+          clock(end) &&
+          start !== end,
         'Horário promocional inválido',
       );
       schedule = { days: [...days].sort(), start, end };
     }
-    return { id: r.id, name: r.name.trim(), active: r.active, kind: r.kind, price: r.price, items, ...(priority ? { priority } : {}), ...(schedule ? { schedule } : {}) };
+    return {
+      id: r.id,
+      name: r.name.trim(),
+      active: r.active,
+      kind: r.kind,
+      price: r.price,
+      items,
+      ...(priority ? { priority } : {}),
+      ...(schedule ? { schedule } : {}),
+    };
   });
 }
 
 function skuCosts(qty, price, rules) {
-  const cost = [0], choices = [null];
+  const cost = [0],
+    choices = [null];
   for (let q = 1; q <= qty; q++) {
-    let best = cost[q - 1] + price, choice = null;
+    let best = cost[q - 1] + price,
+      choice = null;
     for (const r of rules) {
       const size = r.items[0].qty;
       if (size <= q && cost[q - size] + r.price < best) {
@@ -118,17 +137,26 @@ export function promotionDiscounts(items, rules = [], applied = []) {
     eligible.set(row.code, group);
   }
   const groups = [...eligible.values()].filter((g) => !g.inconsistent && g.qty <= 10000);
-  const active = rules.filter((r) => r.active).sort((a, b) => (b.priority || 0) - (a.priority || 0) || String(a.id || '').localeCompare(String(b.id || '')));
+  const active = rules
+    .filter((r) => r.active)
+    .sort(
+      (a, b) => (b.priority || 0) - (a.priority || 0) || String(a.id || '').localeCompare(String(b.id || '')),
+    );
   const record = (rule, count, discount) => {
     if (!rule.id || !discount) return;
     const old = applied.find((v) => v.id === rule.id);
-    if (old) { old.count += count; old.discount += discount; }
-    else applied.push({ id: rule.id, name: rule.name, count, discount });
+    if (old) {
+      old.count += count;
+      old.discount += discount;
+    } else applied.push({ id: rule.id, name: rule.name, count, discount });
   };
   function recordQuantity(g, q) {
     while (q > 0) {
       const rule = g.choices[q];
-      if (!rule) { q--; continue; }
+      if (!rule) {
+        q--;
+        continue;
+      }
       const n = rule.items[0].qty;
       record(rule, 1, n * g.price - rule.price);
       q -= n;
@@ -250,8 +278,11 @@ export function promotionDiscounts(items, rules = [], applied = []) {
       let chosen;
       for (const r of candidates) {
         if (qty < Math.round(r.items[0].qty * 1000)) continue;
-        const discount = Math.max(0, base - Math.round(qty * r.price / 1000));
-        if (discount > saving) { saving = discount; chosen = r; }
+        const discount = Math.max(0, base - Math.round((qty * r.price) / 1000));
+        if (discount > saving) {
+          saving = discount;
+          chosen = r;
+        }
       }
       if (chosen) record(chosen, 1, saving);
     } else if (qty % 1000 === 0 && qty / 1000 <= 10000) {
@@ -261,7 +292,9 @@ export function promotionDiscounts(items, rules = [], applied = []) {
     }
     if (saving > 0 && saving <= base) {
       const shares = allocateCents(weights, saving);
-      g.indices.forEach((k, i) => { discounts[k] = shares[i]; });
+      g.indices.forEach((k, i) => {
+        discounts[k] = shares[i];
+      });
     }
   }
   return discounts;

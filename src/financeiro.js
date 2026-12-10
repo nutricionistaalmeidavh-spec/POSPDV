@@ -35,7 +35,9 @@ function render() {
   if (!cashier) renderPlanning();
   $('finance-advanced').hidden = cashier;
   if (!cashier) renderAdvancedFinance($('finance-advanced'), snapshot, refresh);
-  const open = snapshot.shifts.find((x) => snapshot.multiCash ? x.id === snapshot.currentShiftId : x.closedAt == null),
+  const open = snapshot.shifts.find((x) =>
+      snapshot.multiCash ? x.id === snapshot.currentShiftId : x.closedAt == null,
+    ),
     summary = snapshot.shiftSummaries.find((x) => x.id === open?.id);
   const blind = open?.blind === true && snapshot.actor?.role === 'cashier';
   const due = snapshot.accounts.filter((a) => !a.cancelled && balance(a) > 0);
@@ -106,7 +108,12 @@ function render() {
     $('cash-consolidated').append(heading);
     for (const sh of snapshot.allShiftSummaries) {
       const row = document.createElement('p');
-      row.textContent = (sh.operator || sh.terminalId) + ' · ' + (sh.closed ? 'Fechado' : 'Aberto') + ' · Dinheiro esperado: ' + money(sh.expected);
+      row.textContent =
+        (sh.operator || sh.terminalId) +
+        ' · ' +
+        (sh.closed ? 'Fechado' : 'Aberto') +
+        ' · Dinheiro esperado: ' +
+        money(sh.expected);
       $('cash-consolidated').append(row);
     }
   }
@@ -453,7 +460,11 @@ function cash(kind) {
   $('reason-field').hidden = !movement && kind !== 'close';
   f.elements.reason.required = movement;
   f.elements.amount.min = movement ? '.01' : '0';
-  const blind = kind === 'close' && snapshot.shifts.some((sh) => sh.closedAt == null && sh.blind && (!snapshot.multiCash || sh.id === snapshot.currentShiftId));
+  const blind =
+    kind === 'close' &&
+    snapshot.shifts.some(
+      (sh) => sh.closedAt == null && sh.blind && (!snapshot.multiCash || sh.id === snapshot.currentShiftId),
+    );
   $('cash-counts').hidden = !blind;
   for (const method of ['pix', 'credit', 'debit', 'other']) {
     const input = f.elements['count-' + method];

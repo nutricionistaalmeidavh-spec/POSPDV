@@ -55,11 +55,14 @@ function render() {
           'configuracoes.html',
           'garcom.html',
         ].includes(a.getAttribute('href')) &&
-        !(a.getAttribute('href') === 'catalogo.html' && data.actor.catalogAllowed) && !(data.actor.role === 'manager' && a.getAttribute('href') === 'relatorios.html')
+        !(a.getAttribute('href') === 'catalogo.html' && data.actor.catalogAllowed) &&
+        !(data.actor.role === 'manager' && a.getAttribute('href') === 'relatorios.html')
       )
         a.hidden = true;
   }
-  const shift = data?.shifts?.find((x) => data.multiCash ? x.id === data.currentShiftId : x.closedAt == null);
+  const shift = data?.shifts?.find((x) =>
+    data.multiCash ? x.id === data.currentShiftId : x.closedAt == null,
+  );
   caixaAberto = !!shift;
   $('cash-text').textContent = shift ? 'CAIXA ABERTO' : 'CAIXA FECHADO';
   $('cash-state').classList.toggle('closed', !shift);

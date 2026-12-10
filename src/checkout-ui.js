@@ -32,7 +32,8 @@ export async function advancedPayment(order, state) {
   const preview = d.querySelector('[data-preview]');
   const cfg = state.settings?.paymentFees || {};
   f.creditInstallments.add(new Option('À vista (1x)', '1'));
-  for (const p of cfg.creditPlans || []) f.creditInstallments.add(new Option(p.installments + 'x', String(p.installments)));
+  for (const p of cfg.creditPlans || [])
+    f.creditInstallments.add(new Option(p.installments + 'x', String(p.installments)));
   d.querySelector('[data-base]').textContent =
     'Comanda #' + order.number + ' · Total antes das taxas de pagamento: ' + money(order.total);
   f.customerId.add(new Option('Selecione o cliente', ''));
@@ -106,7 +107,12 @@ export async function advancedPayment(order, state) {
         money(result.total) +
         (labels.length ? ' · ' + labels.join(' · ') : '') +
         (result.deferred ? ' · A receber: ' + money(result.deferred) : '') +
-        (result.cardPlan ? ' · ' + result.cardPlan.installments + 'x no cartão · Líquido previsto: ' + money(result.cardPlan.net) : '');
+        (result.cardPlan
+          ? ' · ' +
+            result.cardPlan.installments +
+            'x no cartão · Líquido previsto: ' +
+            money(result.cardPlan.net)
+          : '');
       submit.disabled = !!result.deferred && (!req.customerId || !req.creditDue);
       return { req, result };
     } catch (e) {

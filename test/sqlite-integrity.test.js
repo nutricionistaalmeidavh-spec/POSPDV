@@ -54,8 +54,14 @@ test('Restaura cópia nativa verificada e conserva a base anterior', () => {
     store.command('product.save', { code: 'B', name: 'B', price: 200 });
     const snapshot = readNativeSnapshot(path);
     const result = store.restoreBackup(snapshot);
-    assert.deepEqual(store.read().products.map((p) => p.code), ['A']);
-    assert.deepEqual(JSON.parse(readFileSync(result.recovery, 'utf8')).state.products.map((p) => p.code), ['A', 'B']);
+    assert.deepEqual(
+      store.read().products.map((p) => p.code),
+      ['A'],
+    );
+    assert.deepEqual(
+      JSON.parse(readFileSync(result.recovery, 'utf8')).state.products.map((p) => p.code),
+      ['A', 'B'],
+    );
   } finally {
     store.close();
     rmSync(dir, { recursive: true, force: true });

@@ -13,7 +13,10 @@ export function rows(r) {
     ['Taxas de pagamento absorvidas', r.absorbedFees || 0],
     ['Taxas repassadas', r.passedFees || 0],
     ['Vendas fiado', r.deferred || 0],
-    ...Object.entries(r.netByPayment || {}).map(([method, net]) => ['Líquido ' + method + ' (antes de devoluções)', net]),
+    ...Object.entries(r.netByPayment || {}).map(([method, net]) => [
+      'Líquido ' + method + ' (antes de devoluções)',
+      net,
+    ]),
     ['Taxas de entrega', r.delivery],
     ['Taxa de serviço recebida (fora da receita)', r.serviceFees || 0],
     ['Taxa de serviço repassada', r.servicePaid || 0],
