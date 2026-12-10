@@ -1,0 +1,59 @@
+name: Publish commercial POSPDV v2.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v2.0.0.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-pospdv-v2-0-0
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_SHA: ${{ github.sha }}
+    steps:
+      - name: Locate and verify CI and Windows runs for the exact main revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in ci.yml windows.yml; do
+            run=""
+            for attempt in $(seq 1 60); do
+              run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --commit "$SOURCE_SHA" --event push --branch main --limit 10 --json databaseId --jq '.[0].databaseId // empty')
+              if [ -n "$run" ]; then break; fi
+              sleep 10
+            done
+            test -n "$run"
+            gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .head_branch == "main" and .conclusion == "success"'
+            if [ "$workflow" = windows.yml ]; then
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" | jq -e 'any(.jobs[]; .conclusion == "success" and any(.steps[]; .name == "Smoke test packaged app" and .conclusion == "success") and any(.steps[]; .name == "NSIS install and reinstall over legacy SQLite" and .conclusion == "success"))'
+              echo "WINDOWS_RUN=$run" >> "$GITHUB_ENV"
+            fi
+          done
+      - name: Download tested installer
+        shell: bash
+        run: gh run download "$WINDOWS_RUN" --repo "$GITHUB_REPOSITORY" --name POSPDV-Windows --dir release
+      - name: Publish tested installer and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release
+          test -s POSPDV-Setup-2.0.0.exe
+          sha256sum POSPDV-Setup-2.0.0.exe > SHA256SUMS.txt
+          if gh release view v2.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          if ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v2.0.0" 2>/dev/null); then
+            echo "$ref" | jq -e --arg sha "$SOURCE_SHA" '.object.type == "commit" and .object.sha == $sha'
+          fi
+          gh release create v2.0.0 POSPDV-Setup-2.0.0.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "POSPDV 2.0.0" --latest --notes "Release comercial 2.0.0. Ativação obrigatória pela Central ArtiSys. Instalador Windows x64 validado com reinstalação e preservação dos dados. Confira SHA256SUMS.txt." --generate-notes
+          gh release view v2.0.0 --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,assets,url
