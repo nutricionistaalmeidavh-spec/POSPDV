@@ -33,7 +33,21 @@ const total = (o) => {
   ok(int(o.total), 'Valor fora do limite');
 };
 function dispatch(s, o, now) {
+  const totals = new Map();
+  for (const item of o.items.filter((i) => !i.sent)) {
+    const codes = [{ code: item.code, qty: item.qty }];
+    for (const c of item.components || [])
+      if (c.code) codes.push({ code: c.code, qty: c.qty * item.qty });
+    for (const c of codes) {
+      const p = s.products.find((x) => x.code === c.code);
+      if (p?.stockQty != null)
+        totals.set(p, (totals.get(p) || 0) + Math.round(c.qty * 1000));
+    }
+  }
+  for (const [p, qty] of totals)
+    ok(Math.round(p.stockQty * 1000) >= qty, 'Quantidade insuficiente: ' + p.name);
   useStock(s, o, now);
+  for (const [p, qty] of totals) p.stockQty = (Math.round(p.stockQty * 1000) - qty) / 1000;
   const groups = new Map();
   for (const i of o.items.filter((i) => !i.sent)) {
     const lines = i.components.length
@@ -87,15 +101,28 @@ export function execute(s, action, p = {}, now = Date.now()) {
   let out;
   switch (action) {
     case 'product.save': {
+      ok(txt(p.name), 'Informe o nome do produto (até 120 caracteres)');
+      ok(int(p.price, 0, 10000000), 'Informe um preço válido entre R$ 0 e R$ 100.000');
+      ok(p.code == null || typeof p.code === 'string', 'Código inválido');
+      const code = p.code?.trim() || id();
+      ok(txt(code, 50) && !code.includes('::'), 'Código inválido (até 50 caracteres, sem ::)');
+      const previous = s.products.find((x) => x.code === code);
+      ok(!p.create || !previous, 'Código já cadastrado. Use Editar.');
+      const stockQty = p.stockQty === undefined ? (previous?.stockQty ?? null) : p.stockQty;
       ok(
-        txt(p.code, 50) && !p.code.includes('::') && txt(p.name) && int(p.price, 0, 10000000),
-        'Produto inválido',
+        stockQty === null ||
+          (Number.isFinite(stockQty) &&
+            stockQty >= 0 &&
+            stockQty <= 100000 &&
+            Math.abs(stockQty * 1000 - Math.round(stockQty * 1000)) < 1e-7),
+        'Quantidade inválida (de 0 a 100.000, até três casas decimais)',
       );
-      const station = p.station || 'Chapa';
+      ok(p.station == null || typeof p.station === 'string', 'Estação de preparo inválida');
+      const station = p.station?.trim() || previous?.station || 'Chapa';
       ok(txt(station, 40), 'Setor inválido');
-      const groups = p.groups || [],
-        components = p.components || [];
-      const saleUnit = p.saleUnit || s.products.find((x) => x.code === p.code.trim())?.saleUnit || 'un';
+      const groups = p.groups ?? previous?.groups ?? [],
+        components = p.components ?? previous?.components ?? [];
+      const saleUnit = p.saleUnit || previous?.saleUnit || 'un';
       ok(['un', 'kg'].includes(saleUnit), 'Unidade de venda inválida');
       ok(
         Array.isArray(groups) && groups.length <= 20 && Array.isArray(components) && components.length <= 30,
@@ -110,34 +137,34 @@ export function execute(s, action, p = {}, now = Date.now()) {
             Array.isArray(g.options) &&
             g.options.length >= g.max &&
             g.options.length <= 50,
-          'Grupo inválido',
+          'Adicionais: informe o nome e configure mínimo/máximo dentro do número de opções',
         );
         for (const a of g.options) {
           ok(
             txt(a.id, 50) && txt(a.name) && int(a.price, 0, 10000000) && !keys.has(a.id),
-            'Adicional inválido',
+            'Adicional: informe um nome e preço válido, sem repetir opções',
           );
           keys.add(a.id);
         }
       }
       const seen = new Set();
       for (const c of components) {
-        ok(c.code !== p.code && int(c.qty, 1, 100) && !seen.has(c.code), 'Componente inválido');
+        ok(c.code !== code && int(c.qty, 1, 100) && !seen.has(c.code), 'Componente inválido');
         const child = find(s.products, 'code', c.code);
         ok(child.active && !child.components.length, 'Componente deve ser produto simples ativo');
         seen.add(c.code);
       }
+      if (saleUnit === 'un' && stockQty !== null)
+        ok(Number.isInteger(stockQty), 'Quantidade de unidades deve ser inteira');
       if (components.length) ok(saleUnit === 'un', 'Combo não pode ser vendido por peso');
       if (components.length)
         ok(
-          !s.products.some((x) => x.code !== p.code && x.components.some((c) => c.code === p.code)),
+          !s.products.some((x) => x.code !== code && x.components.some((c) => c.code === code)),
           'Produto usado em outro combo',
         );
-      const shelfLifeDays =
-        p.shelfLifeDays ?? s.products.find((x) => x.code === p.code.trim())?.shelfLifeDays ?? 0;
+      const shelfLifeDays = p.shelfLifeDays ?? previous?.shelfLifeDays ?? 0;
       ok(int(shelfLifeDays, 0, 999), 'Validade de etiqueta inválida');
-      const image =
-        p.image === undefined ? s.products.find((x) => x.code === p.code.trim())?.image || '' : p.image;
+      const image = p.image === undefined ? previous?.image || '' : p.image;
       ok(
         image === '' ||
           (typeof image === 'string' &&
@@ -148,14 +175,15 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const v = {
         shelfLifeDays,
         image,
-        code: p.code.trim(),
+        code,
+        stockQty,
         name: p.name.trim(),
         price: p.price,
         station,
         groups,
         components,
         saleUnit,
-        active: p.active !== false,
+        active: p.active === undefined ? (previous?.active ?? true) : p.active !== false,
       };
       const i = s.products.findIndex((x) => x.code === v.code);
       if (i < 0) s.products.push(v);
@@ -252,7 +280,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const components = product.components.map((c) => {
         const x = find(s.products, 'code', c.code);
         ok(x.active && !x.components.length, 'Componente indisponível');
-        return { name: x.name, station: x.station, qty: c.qty };
+        return { code: x.code, name: x.name, station: x.station, qty: c.qty };
       });
       o.closeRequested = false;
       o.items.push({
