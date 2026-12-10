@@ -356,7 +356,7 @@ export const guides = [
         'financeiro.html',
         '#new-account',
         'Cadastre uma conta',
-        'Informe tipo, descrição, valor e vencimento reais.',
+        'Informe tipo, descrição, valor e vencimento reais. Use Centro de custo para classificar a conta e a busca para localizar lançamentos desse centro.',
       ),
       step(
         'financeiro.html',
