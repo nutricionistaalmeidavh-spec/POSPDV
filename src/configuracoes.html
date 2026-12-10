@@ -72,6 +72,7 @@
               ><label class="field"
                 >Perfil<select name="role">
                   <option value="cashier">Caixa</option>
+                  <option value="manager">Gerente</option>
                   <option value="admin">Administrador</option>
                 </select></label
               ><button class="btn primary">Criar usuário</button>
@@ -156,6 +157,12 @@
             </form>
           </dialog>
           <h2>Taxas e juros de cartão</h2>
+          <form id="multi-cash-form">
+            <h2>Caixas independentes</h2>
+            <label><input type="checkbox" name="enabled" /> Um terminal lógico por operador autenticado</label>
+            <p class="muted">Feche todos os turnos para trocar a política. Use contas distintas para caixas simultâneos.</p>
+            <button class="btn primary">Salvar política</button>
+          </form>
           <form id="blind-cash-form">
             <h2>Fechamento cego</h2>
             <label

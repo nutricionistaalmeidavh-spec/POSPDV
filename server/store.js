@@ -109,7 +109,7 @@ export function createStore(path) {
     ordCount: db.prepare('SELECT COUNT(*) n FROM orders'),
     ordHot: db.prepare(
       `SELECT payload FROM orders
-       WHERE status = 'open' OR shift_id = ? OR closed_at >= ?
+       WHERE status = 'open' OR shift_id IN (SELECT value FROM json_each(?)) OR closed_at >= ?
           OR json_extract(payload, '$.delivery.status') IN ('received','preparing','ready','out')
        ORDER BY number`,
     ),
@@ -218,9 +218,9 @@ export function createStore(path) {
   });
 
   const HOT_MS = 48 * 3600000;
-  const openShiftOf = (s) => s.shifts?.find((x) => x.closedAt == null)?.id ?? '';
+  const openShiftIds = (s) => (s.shifts || []).filter((x) => x.closedAt == null).map((x) => x.id);
   const hotOrders = (s, now = Date.now()) =>
-    q.ordHot.all(openShiftOf(s), now - HOT_MS).map((r) => JSON.parse(r.payload));
+    q.ordHot.all(JSON.stringify(openShiftIds(s)), now - HOT_MS).map((r) => JSON.parse(r.payload));
   const load = () => {
     const s = {};
     colls = new Set(JSON.parse(q.metaGet.get('__collections')?.payload || '[]'));
@@ -492,14 +492,14 @@ export function createStore(path) {
   // sem entrega em andamento. Roda ao abrir e periodicamente; não altera o banco.
   let sinceEvict = 0;
   const evict = (now = Date.now()) => {
-    const shift = openShiftOf(state);
+    const shifts = new Set(openShiftIds(state));
     const activeTickets = new Set(
       state.tickets.filter((t) => !['delivered', 'cancelled'].includes(t.status)).map((t) => t.orderId),
     );
     const keep = state.orders.filter(
       (o) =>
         o.status === 'open' ||
-        (shift && o.shiftId === shift) ||
+        shifts.has(o.shiftId) ||
         (o.paidAt ?? o.cancelledAt ?? o.closedAt ?? 0) >= now - HOT_MS ||
         ['received', 'preparing', 'ready', 'out'].includes(o.delivery?.status) ||
         activeTickets.has(o.id),

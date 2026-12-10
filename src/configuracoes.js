@@ -220,7 +220,7 @@ function renderUsers(users) {
       ' · ' +
       u.username +
       ' · ' +
-      (u.role === 'admin' ? 'Administrador' : 'Caixa') +
+      ({ admin: 'Administrador', manager: 'Gerente', cashier: 'Caixa' }[u.role]) +
       ' · ' +
       (u.active ? 'Ativo' : 'Revogado');
     const a = document.createElement('div');
@@ -453,6 +453,7 @@ async function extraSettings() {
   $('analytics-form').elements.enabled.checked = settings.variableBps != null;
   $('analytics-form').elements.percent.value = (settings.variableBps || 0) / 100;
   renderPromotions(s);
+  $('multi-cash-form').elements.enabled.checked = settings.multiCash === true;
   $('blind-cash-form').elements.enabled.checked = settings.blindCashClose === true;
   const fees = settings.paymentFees || {};
   renderCreditPlans(fees.creditPlans || []);
@@ -467,6 +468,11 @@ async function extraSettings() {
     $('pix-form').elements[key].value = pix?.[key] || (key === 'type' ? 'cpf' : '');
   await backupHistory();
 }
+$('multi-cash-form').onsubmit = locked(async (e) => {
+  await act('settings.multiCash', { enabled: e.target.elements.enabled.checked });
+  await extraSettings();
+  feedback('Política de caixas salva.');
+});
 $('blind-cash-form').onsubmit = locked(async (e) => {
   await act('settings.blindCashClose', { enabled: e.target.elements.enabled.checked });
   await extraSettings();

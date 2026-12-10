@@ -1,4 +1,5 @@
 import { cardForecast } from './card-forecast.js';
+import { cashContext, openCashFor } from './cash-context.js';
 import { advancedFinance } from './finance-advanced.js';
 import { addMonths } from './recurrence.js';
 import { randomUUID } from 'node:crypto';
@@ -15,7 +16,7 @@ const date = (v) =>
   !isNaN(Date.parse(v)) &&
   new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v;
 const methods = ['cash', 'pix', 'credit', 'debit', 'other'];
-export const currentShift = (s) => s.shifts.find((x) => x.closedAt == null);
+export const currentShift = (s) => openCashFor(s, cashContext(s).terminal);
 export function requireShift(s) {
   const sh = currentShift(s);
   check(sh, 'Abra o caixa antes de registrar pagamento');
@@ -63,6 +64,8 @@ export function finance(s, a, p, now) {
         openedAt: now,
         closedAt: null,
         blind: s.settings?.blindCashClose === true,
+        terminalId: cashContext(s).terminal,
+        operatorId: cashContext(s).operatorId,
       };
       s.shifts.push(v);
       return v;

@@ -1,3 +1,4 @@
+import { terminalFor, openCashFor, withCashTerminal } from './cash-context.js';
 import { createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
 import { mkdirSync, createReadStream, statSync, readFileSync, existsSync } from 'node:fs';
@@ -306,10 +307,10 @@ function handler(secure = false) {
           return res.end();
         }
       }
-      if (local && user?.role === 'cashier') {
+      if (local && ['cashier', 'manager'].includes(user?.role)) {
         if (
           (path === '/' || path.endsWith('.html')) &&
-          !cashierPages.has(path) &&
+          !cashierPages.has(path) && !(user.role === 'manager' && path === '/relatorios.html') &&
           !(path === '/catalogo.html' && user.catalogAllowed === true)
         ) {
           res.writeHead(302, { Location: '/index.html' });
@@ -317,6 +318,7 @@ function handler(secure = false) {
         }
         if (
           path.startsWith('/api/') &&
+          !(user.role === 'manager' && ['/api/report', '/api/report.pdf', '/api/report.xlsx'].includes(path)) &&
           ![
             '/api/state',
             '/api/orders',
@@ -383,11 +385,14 @@ function handler(secure = false) {
       if (path === '/api/state' && req.method === 'GET') {
         const s = store.read(),
           view =
-            user?.role === 'cashier'
-              ? cashierState(s)
+            user?.role !== 'admin'
+              ? cashierState(s, user)
               : { ...adminView(s), devices: publicDevices(s), users: publicUsers(s) };
         return json(res, 200, {
           ...view,
+          currentShiftId: openCashFor(s, terminalFor(s, user))?.id || null,
+          multiCash: s.settings?.multiCash === true,
+          ...(user.role !== 'cashier' ? { allShiftSummaries: shiftSummaries(s, s.shifts, store.shiftTotals()).map((summary) => ({ ...summary, terminalId: s.shifts.find((sh) => sh.id === summary.id)?.terminalId || 'legacy', operator: s.shifts.find((sh) => sh.id === summary.id)?.openedBy || '', closed: s.shifts.find((sh) => sh.id === summary.id)?.closedAt != null })) } : {}),
           actor: {
             id: user.id || null,
             name: user.name,
@@ -400,7 +405,7 @@ function handler(secure = false) {
               ? Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)]))
               : {},
           shiftSummaries: shiftSummaries(s, view.shifts, store.shiftTotals()).map((summary) =>
-            user.role === 'cashier' &&
+            user.role !== 'admin' &&
             view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
               ? { id: summary.id, blind: true }
               : summary,
@@ -412,12 +417,12 @@ function handler(secure = false) {
         if (!validCommand(p)) return json(res, 400, { error: 'Comando inválido' });
         if (['print.claim', 'print.finish', 'print.drawer', 'print.manual'].includes(p.action))
           return json(res, 403, { error: 'Utilize a operação de equipamento' });
-        if (user.role === 'cashier' && !cashierAllowed(p.action, user))
+        if (user.role !== 'admin' && !cashierAllowed(p.action, user))
           return json(res, 403, { error: 'Operação exclusiva do administrador' });
         const approval = p.data && typeof p.data === 'object' ? p.data.approval : undefined;
         if (p.data && typeof p.data === 'object') delete p.data.approval;
         let approvedBy = null;
-        if (user.role === 'cashier') {
+        if (user.role !== 'admin') {
           const need = approvalNeeded(store.read(), p.action, p.data);
           if (need) {
             if (!approval) return json(res, 403, { error: need, approval: true });
@@ -426,7 +431,7 @@ function handler(secure = false) {
               return json(res, 429, { error: 'Muitas tentativas; aguarde um minuto' });
             attempts.push(Date.now());
             const admin = verifyPassword(store.read(), approval.username, approval.password);
-            if (!admin || admin.role !== 'admin')
+            if (!admin || !['admin', 'manager'].includes(admin.role))
               return json(res, 403, {
                 error: 'Aprovação recusada: credencial de administrador inválida',
                 approval: true,
@@ -435,7 +440,7 @@ function handler(secure = false) {
           }
         }
         const result = store.command(p.action, p.data, (s, a, d) => {
-          const out = executeCommand(s, a, a === 'finance.servicePayout' ? { ...d, actor: user.name } : d);
+          const out = withCashTerminal(s, user, () => executeCommand(s, a, a === 'finance.servicePayout' ? { ...d, actor: user.name } : d));
           s.events.at(-1).actor = user.name;
           if (approvedBy) {
             s.events.at(-1).approvedBy = approvedBy;
@@ -457,18 +462,18 @@ function handler(secure = false) {
           return v != null && /^\d{1,9}$/.test(v) ? Number(v) : null;
         };
         const s = store.read();
-        const sh = s.shifts.find((x) => x.closedAt == null);
+        const sh = openCashFor(s, terminalFor(s, user));
         const r = store.searchOrders({
           q: url.searchParams.get('q') || '',
           status: url.searchParams.get('status') || 'all',
           limit: num('limit') ?? 30,
           before: num('before'),
           // Caixa enxerga só pedidos abertos e os do turno atual, como em /api/state.
-          shiftId: user?.role === 'cashier' ? (sh?.id ?? '') : null,
+          shiftId: user?.role !== 'admin' ? (sh?.id ?? '') : null,
         });
         const tables = new Map(s.tables.map((t) => [t.id, t.name]));
         const strip =
-          user?.role === 'cashier'
+          user?.role !== 'admin'
             ? (o) => ({
                 ...o,
                 items: o.items.map(({ cost, costKnown, consumption, recipeKnown, ...i }) => i),
@@ -633,7 +638,7 @@ function handler(secure = false) {
       }
       if (path === '/api/hardware/jobs' && req.method === 'GET') {
         const s = store.read(),
-          ids = new Set(cashierState(s).orders.map((o) => o.id));
+          ids = new Set(cashierState(s, user).orders.map((o) => o.id));
         return json(res, 200, {
           jobs: s.printJobs
             .filter((j) => user.role === 'admin' || (j.printer.purpose === 'receipt' && ids.has(j.orderId)))
@@ -665,12 +670,12 @@ function handler(secure = false) {
       if (path === '/api/hardware/print' && req.method === 'POST') {
         const p = await body(req);
         // Pedido antigo (fora da memória) volta temporariamente para permitir a reimpressão.
-        if (user.role !== 'cashier' && typeof p?.id === 'string') store.hydrate(p.id);
+        if (user.role === 'admin' && typeof p?.id === 'string') store.hydrate(p.id);
         const s = store.read(),
           o = s.orders.find((o) => o.id === p?.id);
-        if (!o || (user.role === 'cashier' && !cashierState(s).orders.some((x) => x.id === o.id)))
+        if (!o || (user.role !== 'admin' && !cashierState(s, user).orders.some((x) => x.id === o.id)))
           return json(res, 404, { error: 'Comanda não encontrada' });
-        if (user.role === 'cashier' && p.reprint)
+        if (user.role !== 'admin' && p.reprint)
           return json(res, 403, { error: 'Reimpressão exige administrador' });
         const printer =
           s.printers.find((x) => x.id === p.printerId && x.active && x.purpose === 'receipt') ||

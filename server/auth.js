@@ -1,5 +1,6 @@
 import { randomUUID, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { RuleError } from './domain.js';
+import { openCashFor, terminalFor } from './cash-context.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
 };
@@ -30,7 +31,7 @@ export function userOperation(s, a, p, now) {
     check(
       validUser(username) &&
         validPassword(p.password) &&
-        ['admin', 'cashier'].includes(p.role) &&
+        ['admin', 'manager', 'cashier'].includes(p.role) &&
         typeof p.name === 'string' &&
         p.name.trim() &&
         p.name.length <= 120,
@@ -60,6 +61,7 @@ export function userOperation(s, a, p, now) {
     check(u.role === 'cashier' && typeof p.allowed === 'boolean', 'Permissão de catálogo inválida');
     u.catalogAllowed = p.allowed;
   } else if (a === 'user.disable') {
+    check(!s.shifts.some((sh) => sh.closedAt == null && sh.operatorId === u.id && sh.terminalId !== 'legacy'), 'Feche o caixa deste operador antes de desativá-lo');
     check(
       u.role !== 'admin' || s.users.filter((x) => x.active && x.role === 'admin').length > 1,
       'Não é possível revogar o último administrador',
@@ -102,8 +104,8 @@ const cashierActions = new Set([
 ]);
 export const cashierAllowed = (a, user) =>
   cashierActions.has(a) || (a === 'product.save' && user?.catalogAllowed === true);
-export function cashierState(s) {
-  const sh = s.shifts.find((x) => x.closedAt == null);
+export function cashierState(s, user) {
+  const sh = openCashFor(s, terminalFor(s, user));
   const orders = s.orders
     .filter((o) => o.status === 'open' || (sh && o.shiftId === sh.id))
     .map((o) => ({ ...o, items: o.items.map(({ cost, costKnown, consumption, recipeKnown, ...i }) => i) }));

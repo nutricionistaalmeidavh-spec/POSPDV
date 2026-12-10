@@ -93,6 +93,12 @@ export const guides = [
       ),
       step(
         'configuracoes.html',
+        '#multi-cash-form',
+        'Separe os caixas por operador',
+        'Feche todos os turnos e ative caixas independentes. Cada operador autenticado tem seu próprio terminal lógico.',
+      ),
+      step(
+        'configuracoes.html',
         '#blind-cash-form',
         'Fechamento cego',
         'Ative para exigir conferência por forma de pagamento nos próximos turnos. O caixa não verá o valor esperado antes de fechar.',

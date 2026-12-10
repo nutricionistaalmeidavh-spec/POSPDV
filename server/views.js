@@ -4,11 +4,11 @@ import { shiftSummary } from './finance.js';
 export const WINDOW_MS = 24 * 3600000;
 const tail = (a, n) => (a.length > n ? a.slice(-n) : a);
 export function recentOrders(s, now = Date.now()) {
-  const sh = s.shifts.find((x) => x.closedAt == null);
+  const shifts = new Set(s.shifts.filter((x) => x.closedAt == null).map((x) => x.id));
   return s.orders.filter(
     (o) =>
       o.status === 'open' ||
-      (sh && o.shiftId === sh.id) ||
+      shifts.has(o.shiftId) ||
       (o.paidAt ?? o.cancelledAt ?? o.createdAt ?? 0) >= now - WINDOW_MS,
   );
 }

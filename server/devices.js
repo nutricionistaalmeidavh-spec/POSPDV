@@ -157,6 +157,12 @@ export function deviceOperation(s, a, p, now) {
     };
     return s.settings;
   }
+  if (a === 'settings.multiCash') {
+    check(typeof p.enabled === 'boolean', 'Política de caixas inválida');
+    check(!s.shifts.some((sh) => sh.closedAt == null), 'Feche todos os caixas antes de alterar a política');
+    s.settings = { ...s.settings, multiCash: p.enabled };
+    return { multiCash: p.enabled };
+  }
   if (a === 'settings.blindCashClose') {
     check(typeof p.enabled === 'boolean', 'Política de fechamento inválida');
     s.settings = { ...s.settings, blindCashClose: p.enabled };
