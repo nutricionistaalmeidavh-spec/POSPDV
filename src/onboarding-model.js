@@ -80,7 +80,7 @@ export const guides = [
         'catalogo.html',
         '#form [name="name"]',
         'Preencha o cadastro',
-        'Informe nome, preço e a quantidade quando exigida pelo formulário. Confira a unidade e a disponibilidade; código, foto e opções complementares ficam no editor.',
+        'Informe nome, preço e quantidade, que são obrigatórios. Confira a unidade e a disponibilidade; código, foto e opções complementares ficam no editor.',
       ),
       step(
         'catalogo.html',
@@ -93,6 +93,38 @@ export const guides = [
         '#form button[type="submit"]',
         'Salve no cardápio',
         'Revise os dados e clique em Salvar no cardápio. Confira o resultado na lista antes de concluir.',
+      ),
+    ],
+  },
+  {
+    id: 'planilhas',
+    title: 'Importe e exporte planilhas',
+    description: 'Cadastro em lote, mapeamento, prévia e exportação.',
+    admin: true,
+    steps: [
+      step(
+        'catalogo.html',
+        '#spreadsheet-open',
+        'Planilhas do cardápio',
+        'Abra Planilhas e baixe o modelo Excel ou importe XLSX/CSV. Nome, preço e quantidade são obrigatórios; zero é permitido, saldo negativo não.',
+      ),
+      step(
+        'catalogo.html',
+        '#spreadsheet-open',
+        'Revise antes de importar',
+        'Escolha o tratamento dos registros existentes, confira as colunas e gere a prévia. Corrija os erros e confirme apenas quando os dados estiverem corretos.',
+      ),
+      step(
+        'estoque.html',
+        '#spreadsheet-open',
+        'Planilhas do estoque',
+        'Informe código, nome, unidade e quantidade. O saldo importado é absoluto, não uma entrada adicional. Confira a prévia antes de confirmar.',
+      ),
+      step(
+        'estoque.html',
+        '#spreadsheet-open',
+        'Exporte ou edite os registros',
+        'Use Exportar Excel, Exportar CSV ou Editar planilha atual. As alterações em lote só são aplicadas após a confirmação.',
       ),
     ],
   },
