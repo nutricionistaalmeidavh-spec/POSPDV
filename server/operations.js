@@ -23,6 +23,7 @@ export function upgrade(s) {
   s.purchases ??= [];
   s.undoItems ??= [];
   s.recipes ??= [];
+  s.recipeVersions ??= [];
   s.movements ??= [];
   s.drivers ??= [];
   s.zones ??= [];
@@ -175,6 +176,11 @@ export function operation(s, a, p, now) {
       });
       return i;
     }
+    case 'recipe.restore': {
+      const previous = s.recipeVersions.find((r) => r.code === p.code && r.version === p.version);
+      check(previous, 'Versão não encontrada');
+      return operation(s, 'recipe.save', { code: previous.code, yield: previous.yield, items: previous.items }, now);
+    }
     case 'recipe.save': {
       check(typeof p.code === 'string' && p.code.split('::').length <= 2, 'Código de ficha inválido');
       const [productCode, optionId] = p.code.split('::');
@@ -200,8 +206,9 @@ export function operation(s, a, p, now) {
         check(!seen.has(l.code) && int(l.qty, 1), 'Ingrediente duplicado ou quantidade inválida');
         seen.add(l.code);
       }
-      const v = { code: p.code, yield: p.yield, items: p.items };
       const old = s.recipes.find((x) => x.code === p.code);
+      if (old) s.recipeVersions.push(JSON.parse(JSON.stringify({ ...old, version: old.version || 1, archivedAt: now })));
+      const v = { code: p.code, yield: p.yield, items: JSON.parse(JSON.stringify(p.items)), version: old ? (old.version || 1) + 1 : 1, updatedAt: now };
       if (old) Object.assign(old, v);
       else s.recipes.push(v);
       return old || v;

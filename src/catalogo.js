@@ -91,6 +91,9 @@ function edit(p) {
   form.elements.saleUnit.value = p?.saleUnit || 'un';
   form.elements.shelfLifeDays.value = p?.shelfLifeDays ?? 0;
   form.elements.stockQty.value = p?.stockQty ?? '';
+  form.elements.variantOf.replaceChildren(new Option('Sem produto base', ''), ...snapshot.products.filter((x) => x.code !== p?.code && !x.variantOf).map((x) => new Option(x.name + ' (' + x.code + ')', x.code)));
+  form.elements.variantOf.value = p?.variantOf || '';
+  form.elements.variantName.value = p?.variantName || '';
   updateQuantityStep();
   $('groups').replaceChildren();
   $('components').replaceChildren();
@@ -176,6 +179,8 @@ form.onsubmit = locked(async (e) => {
     price: cents(v.get('price')),
     station: v.get('station'),
     saleUnit: v.get('saleUnit'),
+    variantOf: v.get('variantOf'),
+    variantName: v.get('variantName'),
     shelfLifeDays: Number(v.get('shelfLifeDays')),
     image: fotoAtual,
     active: v.get('active') === 'true',

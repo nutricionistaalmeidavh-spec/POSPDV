@@ -40,7 +40,7 @@ export const guides = [
       step(
         'configuracoes.html',
         '#business-form',
-        'Identidade da loja',
+        'Identidade da loja As promoções podem ter dias e horários de happy hour.',
         'Abra o painel Identidade do estabelecimento e configure nome, logo e tema. Salve somente quando estiver correto.',
       ),
       step(
@@ -109,7 +109,7 @@ export const guides = [
       step(
         'catalogo.html',
         '#form [name="name"]',
-        'Preencha o cadastro',
+        'Preencha o cadastro Cada variante tem SKU, preço e estoque próprios.',
         'Informe nome, preço e quantidade, que são obrigatórios. Confira a unidade e a disponibilidade; código, foto e opções complementares ficam no editor.',
       ),
       step(
@@ -328,7 +328,7 @@ export const guides = [
       step(
         'fichas.html',
         '#recipe-form',
-        'Monte a ficha técnica',
+        'Monte a ficha técnica Consulte as versões anteriores e restaure como uma nova versão.',
         'Selecione o produto, ingredientes e quantidades para estimar custo e vincular a produção ao estoque.',
       ),
       step(

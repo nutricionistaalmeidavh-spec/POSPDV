@@ -102,6 +102,15 @@ function edit() {
   $('recipe-form').elements.yield.value = rec?.yield || 1;
   rec?.items.forEach(add);
   estimate();
+  let history = document.getElementById('recipe-history');
+  if (!history) { history = document.createElement('section'); history.id = 'recipe-history'; history.className = 'panel'; $('recipe-form').after(history); }
+  history.replaceChildren();
+  const heading = document.createElement('h3'); heading.textContent = 'Histórico de versões · atual ' + (rec?.version || (rec ? 1 : '—')); history.append(heading);
+  for (const r of (snapshot.recipeVersions || []).filter((x) => x.code === $('recipe-code').value).reverse()) {
+    const row = document.createElement('div'); row.className = 'detail-line';
+    const label = document.createElement('span'); label.textContent = 'Versão ' + r.version + ' · ' + new Date(r.archivedAt).toLocaleString('pt-BR') + ' · rendimento ' + r.yield;
+    row.append(label, button('Restaurar como nova versão', locked(async () => { if (!confirm('Restaurar esta ficha sem apagar o histórico?')) return; await act('recipe.restore', { code: r.code, version: r.version }); await refresh(r.code); }))); history.append(row);
+  }
 }
 $('recipe-code').onchange = edit;
 $('add').onclick = () => {

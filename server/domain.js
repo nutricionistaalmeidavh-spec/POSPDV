@@ -4,7 +4,7 @@ import { finance, requireShift } from './finance.js';
 import { allocateService } from './service.js';
 import { returnSale } from './sales-returns.js';
 import { checkout, itemBalances } from '../src/checkout-model.js';
-import { promotionDiscounts } from '../src/promotions.js';
+import { promotionDiscounts, activePromotions } from '../src/promotions.js';
 import { deviceOperation } from './devices.js';
 import { userOperation } from './auth.js';
 import { enqueueTicket, enqueueReceipt, printOperation } from './peripherals/queue.js';
@@ -217,7 +217,16 @@ export function execute(s, action, p = {}, now = Date.now()) {
             /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)),
         'Foto do produto inválida (PNG, JPEG ou WebP até ~300 KB)',
       );
+      const variantOf = p.variantOf === undefined ? previous?.variantOf || null : p.variantOf || null;
+      const variantName = p.variantName === undefined ? previous?.variantName || '' : p.variantName;
+      ok(typeof variantName === 'string' && variantName.length <= 80, 'Nome da variante inválido');
+      if (variantOf) {
+        const parent = s.products.find((x) => x.code === variantOf);
+        ok(parent && parent.code !== code && !parent.variantOf && !s.products.some((x) => x.variantOf === code) && txt(variantName, 80), 'Produto base inválido');
+        ok(!s.products.some((x) => x.code !== code && x.variantOf === variantOf && x.variantName.toLowerCase() === variantName.trim().toLowerCase()), 'Variante já cadastrada');
+      }
       const v = {
+        variantOf, variantName: variantOf ? variantName.trim() : '',
         shelfLifeDays,
         image,
         code,
@@ -333,7 +342,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         return { code: x.code, name: x.name, station: x.station, qty: c.qty };
       });
       clearUndo(s, o);
-      o.promotionRules ??= JSON.parse(JSON.stringify(s.settings.promotions || []));
+      o.promotionRules ??= JSON.parse(JSON.stringify(activePromotions(s.settings.promotions || [], now)));
       o.closeRequested = false;
       o.items.push({
         id: id(),

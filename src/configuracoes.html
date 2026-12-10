@@ -146,6 +146,11 @@
                 >Preço do conjunto (R$)<input name="price" type="number" min=".01" step=".01" required
               /></label>
               <label><input type="checkbox" name="active" checked /> Ativa</label>
+              <label class="field">Dias do happy hour (opcional, 0=domingo, 6=sábado)<input name="days" placeholder="1,2,3,4,5" /></label>
+              <div class="formrow">
+                <label class="field">Início<input name="start" type="time" /></label>
+                <label class="field">Fim<input name="end" type="time" /></label>
+              </div>
               <p class="muted">
                 Somente produtos simples unitários. Não acumula descontos sobre as mesmas unidades.
               </p>
