@@ -89,6 +89,7 @@ function sidebar() {
   };
   if (side) {
     nav.prepend(toggle);
+    nav.setAttribute('aria-label', 'Menu lateral');
   } else {
     const permanent = document.createElement('nav');
     permanent.className = 'pdv-sidebar';
@@ -106,6 +107,11 @@ function sidebar() {
   }
   toggle.addEventListener('click', () => update(!parent.classList.contains('sidebar-collapsed')));
   update(read(key) === '1' || (read(key) === null && innerWidth < 1150));
+  fetch('/api/auth/status').then((r) => r.json()).then((s) => {
+    if (s.user?.role !== 'cashier') return;
+    const allowed = new Set(['index.html', 'mesas.html', 'comandas.html', 'kds.html', 'delivery.html', 'equipamentos.html', 'financeiro.html']);
+    for (const a of parent.querySelectorAll('.side a, #menu a, .pdv-sidebar a')) if (!allowed.has(a.getAttribute('href'))) a.hidden = true;
+  }).catch(() => {});
   document.addEventListener('keydown', (e) => {
     if (e.altKey && e.key.toLowerCase() === 'm') {
       e.preventDefault();
@@ -179,7 +185,9 @@ function contextualHelp() {
     const container = p.closest('.page-head,.head,.panel');
     const heading = container?.querySelector('h1,h2,h3');
     if (!heading) continue;
-    heading.append(' ', help(text));
+    const h = help(text);
+    h.classList.add('heading-help');
+    heading.after(h);
     p.remove();
   }
   const top = document.querySelector('[aria-label="Ajuda"]');
@@ -212,8 +220,9 @@ function cards() {
       toggle.replaceChildren(icon(closed ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'));
       save(key, closed ? '1' : '0');
     };
-    for (const node of [...panel.childNodes]) if (node !== heading) body.append(node);
-    head.append(heading, toggle);
+    const helpers = [...panel.querySelectorAll(':scope > .heading-help')];
+    for (const node of [...panel.childNodes]) if (node !== heading && !helpers.includes(node)) body.append(node);
+    head.append(heading, ...helpers, toggle);
     panel.append(head, body);
     panel.classList.add('collapsible-panel');
     toggle.addEventListener('click', () => update(!body.hidden));

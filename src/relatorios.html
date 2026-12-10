@@ -48,6 +48,7 @@
         <p id="feedback" role="status" hidden></p>
         <section class="panel">
           <form id="period" class="formrow">
+            <label class="field">Período<select id="period-preset"><option value="month">Este mês</option><option value="today">Hoje</option><option value="week">Últimos 7 dias</option><option value="year">Este ano</option><option value="custom">Personalizado</option></select></label>
             <label class="field">De<input name="from" type="date" required /></label
             ><label class="field">Até<input name="to" type="date" required /></label
             ><button class="btn primary">Aplicar período</button><a class="btn" id="pdf" href="#">PDF</a
@@ -55,6 +56,11 @@
           </form>
         </section>
         <section class="metrics" id="metrics" style="margin-top: 14px"></section>
+        <div class="layout analytics-top">
+          <section class="panel"><h2>Evolução do faturamento</h2><div id="trend" class="trend-chart"></div><div id="comparison" aria-live="polite"></div></section>
+          <section class="panel"><h2>Vendas por canal e pagamento</h2><div id="channel-chart"></div><div id="payment-chart"></div></section>
+        </div>
+        <section class="panel analytics-block"><h2>Mapa de calor do movimento</h2><div id="heatmap"></div><p class="muted">Receita de vendas pagas por dia da semana e hora local; selecione uma célula para ver as vendas.</p></section>
         <div class="layout">
           <section class="panel">
             <h2>Resultado gerencial</h2>
@@ -76,6 +82,7 @@
           </section>
           <section class="panel">
             <h2>Ranking de produtos</h2>
+            <label class="field">Ordenar por<select id="product-sort"><option value="revenue">Receita</option><option value="qty">Quantidade</option><option value="margin">Margem conhecida</option></select></label>
             <div class="listbox">
               <table>
                 <thead>
@@ -83,7 +90,7 @@
                     <th>Produto</th>
                     <th>Quantidade</th>
                     <th>Receita bruta</th>
-                    <th>CMV</th>
+                    <th>CMV</th><th>Margem antes de descontos</th><th>Curva ABC</th><th>Participação</th>
                   </tr>
                 </thead>
                 <tbody id="products"></tbody>
@@ -104,6 +111,8 @@
             <p class="muted">Indicadores de itens atribuídos ao garçom desde a implantação da auditoria.</p>
           </section>
         </div>
+        <section class="panel analytics-block"><h2>Estoque e perdas</h2><div id="inventory-insights"></div><p class="muted">Saldos atuais de estoque, com validade comparada à data final selecionada. Perdas e CMV do período.</p></section>
+        <dialog id="report-details"><h2 id="details-title">Detalhamento</h2><div id="details-content"></div><button class="btn" id="details-close" type="button">Fechar</button></dialog>
       </main>
     </div>
     <script type="module" src="relatorios.js"></script>
