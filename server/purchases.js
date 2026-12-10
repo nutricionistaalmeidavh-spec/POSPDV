@@ -99,13 +99,19 @@ export function purchasing(s, action, p, now, move) {
     if (old.status === 'received') return old;
     check(old.status === 'draft', 'Compra indisponível');
     check(p.expectedUpdatedAt === old.updatedAt, 'Compra alterada; confira novamente');
-    check(s.suppliers.some((v) => v.id === old.supplierId && v.active), 'Fornecedor inativo');
+    check(
+      s.suppliers.some((v) => v.id === old.supplierId && v.active),
+      'Fornecedor inativo',
+    );
     for (const line of old.lines) {
       const ing = s.ingredients.find((v) => v.code === line.code);
       check(ing && ing.unit === line.unit && int(ing.qty + line.qty), 'Saldo ou ingrediente inválido');
       if (line.lot) {
         check(line.expires >= today(now), 'Lote vencido: ' + line.lot);
-        check(!s.batches.some((b) => b.code === line.code && b.lot === line.lot), 'Lote já cadastrado: ' + line.lot);
+        check(
+          !s.batches.some((b) => b.code === line.code && b.lot === line.lot),
+          'Lote já cadastrado: ' + line.lot,
+        );
       }
     }
     for (const line of old.lines) {

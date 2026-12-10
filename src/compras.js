@@ -11,8 +11,7 @@ const localDate = () =>
   }).format(new Date());
 const milli = (v) => {
   const n = Number(v) * 1000;
-  if (!Number.isFinite(n) || n <= 0 || Math.abs(n - Math.round(n)) > 1e-7)
-    throw Error('Quantidade inválida');
+  if (!Number.isFinite(n) || n <= 0 || Math.abs(n - Math.round(n)) > 1e-7) throw Error('Quantidade inválida');
   return Math.round(n);
 };
 function row(root, label, ...actions) {
