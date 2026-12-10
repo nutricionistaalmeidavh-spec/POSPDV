@@ -3,7 +3,8 @@ import {mkdirSync,createReadStream,statSync} from 'node:fs';import {resolve,extn
 import {createStore} from './store.js';import {board,RuleError,execute as executeCommand} from './domain.js';import {estimateCost} from './operations.js';import {parseTokens,authenticate,waiterState,waiterCommand} from './waiter.js';import {createScaleManager} from './peripherals/scale-manager.js';
 import {listPorts,resolveWeightedLabel} from './peripherals/scale.js';
 import {windowsPrinters} from './peripherals/windows-document.js';
-import {queueWorker} from './peripherals/queue.js';import {createRealtime} from './realtime.js';import {authenticateDevice,deviceState,deviceCommand,publicDevices} from './devices.js';import {report,shiftSummary} from './finance.js';import {pdf,spreadsheet} from './reports.js';import {lanConfig,publicLan,saveLan,privateAddress} from './lan.js';
+import {queueWorker} from './peripherals/queue.js';
+import {scaleExport} from './peripherals/exports.js';import {createRealtime} from './realtime.js';import {authenticateDevice,deviceState,deviceCommand,publicDevices} from './devices.js';import {report,shiftSummary} from './finance.js';import {pdf,spreadsheet} from './reports.js';import {lanConfig,publicLan,saveLan,privateAddress} from './lan.js';
 import {createSessions,verifyPassword,publicUsers,cashierAllowed,cashierState} from './auth.js';
 const root=fileURLToPath(new URL('../src/',import.meta.url)),dir=process.env.POSPDV_DATA_DIR||fileURLToPath(new URL('../data/',import.meta.url));mkdirSync(dir,{recursive:true});const store=createStore(resolve(dir,'pos.sqlite'));
 const localAuth=process.env.POSPDV_LOCAL_AUTH!=='0';const sessions=createSessions(store);let attempts=[];
@@ -47,6 +48,7 @@ function handler(secure=false){return async(req,res)=>{try{
  if(path==='/api/lan'&&req.method==='POST'){try{return json(res,200,{...saveLan(dir,await body(req)),restartRequired:true});}catch(e){return json(res,422,{error:e.message});}}
  if(path==='/api/lan/certificate'&&req.method==='GET'){const c=lanConfig(dir);if(!c.cert)return json(res,404,{error:'Certificado não gerado'});return download(res,c.ca||c.cert,'application/x-pem-file','POSPDV-local.crt');}
  if(path==='/api/hardware'&&req.method==='GET'){const s=settings(),printers=store.read().printers.filter(p=>user.role==='admin'||p.active&&p.purpose==='receipt');return json(res,200,{...s,printers,printer:printers.some(p=>p.active),scale:!!s.scalePort,scaleStatus:scaleManager.status()});}
+ if(['/api/hardware/toledo','/api/hardware/urano'].includes(path)&&req.method==='GET'){try{const brand=path.split('/').at(-1);return download(res,scaleExport(store.read().products,brand),'text/plain; charset=utf-8',brand==='toledo'?'ITENSMGV.TXT':'PRODUTOS.TXT');}catch(e){return json(res,422,{error:e.message});}}
  if(path==='/api/hardware/ports'&&req.method==='GET'){try{return json(res,200,{ports:await listPorts()});}catch(e){return json(res,422,{error:'Serial: '+e.message});}}
  if(path==='/api/hardware/queues'&&req.method==='GET'){try{return json(res,200,{queues:await windowsPrinters()});}catch(e){return json(res,422,{error:e.message});}}
  if(path==='/api/hardware/scale/status'&&req.method==='GET')return json(res,200,scaleManager.status());
