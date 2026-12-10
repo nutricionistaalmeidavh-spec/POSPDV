@@ -3,7 +3,9 @@ const { spawn } = require('node:child_process');
 const { join } = require('node:path');
 const { existsSync, mkdirSync } = require('node:fs');
 const { once } = require('node:events');
-const { createHash } = require('node:crypto');
+const { rm } = require('node:fs/promises');
+const { assetsFor, downloadVerified, verifyFile } = require('./update.cjs');
+let updating = false;
 let child,
   win,
   base,
@@ -20,6 +22,10 @@ function versionCompare(a, b) {
   return 0;
 }
 async function update(manual = false) {
+  if (updating) return;
+  updating = true;
+  let downloaded;
+  let launched = false;
   try {
     const r = await fetch('https://api.github.com/repos/' + repo + '/releases/latest', {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'POSPDV' },
@@ -36,31 +42,43 @@ async function update(manual = false) {
       if (manual) await dialog.showMessageBox(win, { message: 'Nenhuma atualização estável encontrada.' });
       return;
     }
-    const asset = release.assets?.find(
-      (a) =>
-        a.name === 'POSPDV-Setup-' + v + '.exe' &&
-        a.browser_download_url ===
-          'https://github.com/' + repo + '/releases/download/' + release.tag_name + '/' + a.name,
-    );
-    if (!asset) throw Error('Instalador não encontrado na release');
+    assetsFor(release);
     const response = await dialog.showMessageBox(win, {
       type: 'info',
       title: 'Atualização disponível',
       message: 'POSPDV ' + v + ' disponível',
-      detail:
-        'Baixar o instalador oficial? Seus dados ficam na pasta de usuário. A instalação será iniciada por você, após o download.',
-      buttons: ['Agora não', 'Baixar instalador'],
+      detail: 'Baixar e verificar o instalador oficial? O programa só será fechado após sua confirmação.',
+      buttons: ['Agora não', 'Baixar e verificar'],
       defaultId: 0,
       cancelId: 0,
     });
-    if (response.response === 1) await shell.openExternal(asset.browser_download_url);
+    if (response.response !== 1) return;
+    downloaded = await downloadVerified(release, join(app.getPath('temp'), 'POSPDV'));
+    const confirmed = await dialog.showMessageBox(win, {
+      type: 'info',
+      message: 'Instalador verificado. Instalar agora?',
+      detail: 'Conclua as vendas em andamento e faça um backup antes de continuar. O POSPDV será fechado; a pasta de dados será preservada.',
+      buttons: ['Agora não', 'Instalar agora'],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (confirmed.response !== 1) return;
+    if (!(await verifyFile(downloaded.file, downloaded.sha256))) throw Error('O instalador foi alterado após a verificação');
+    const installer = spawn(downloaded.file, [], { detached: true, stdio: 'ignore', windowsHide: false });
+    await once(installer, 'spawn');
+    installer.unref();
+    launched = true;
+    app.quit();
   } catch (e) {
-    if (manual)
+    if (manual || downloaded)
       await dialog.showMessageBox(win, {
         type: 'warning',
         message: 'Não foi possível verificar atualizações.',
         detail: e.message,
       });
+  } finally {
+    if (downloaded && !launched) await rm(downloaded.dir, { recursive: true, force: true }).catch(() => {});
+    updating = false;
   }
 }
 async function startServer() {

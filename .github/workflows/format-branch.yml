@@ -1,4 +1,5 @@
 name: Format POSPDV branch
+# P16/P17/P19: updater, pairing and load validation
 on:
   push:
     branches: [feat/pospdv-hardening-commercial]

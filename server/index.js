@@ -5,6 +5,7 @@ import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './store.js';
 import { createCommercial } from './commercial.js';
+import { createPairings } from './pairing.js';
 import { automaticBackup, backupStatus, BACKUP_LIMIT } from './auto-backup.js';
 import { board, RuleError, execute as executeCommand } from './domain.js';
 import { estimateCost } from './operations.js';
@@ -48,6 +49,7 @@ if (authOffRequested && !testMode)
     '[POSPDV] POSPDV_LOCAL_AUTH=0 ignorado: o login só pode ser desligado com NODE_ENV=test. Login local ATIVO.',
   );
 const sessions = createSessions(store);
+const pairings = createPairings();
 let attempts = [];
 const tokens = commercialRequired ? [] : parseTokens(process.env.POSPDV_WAITERS),
   cfg = lanConfig(dir);
@@ -85,6 +87,7 @@ const remoteFiles = new Set([
   '/operacao.css',
   '/nexus.css',
   '/realtime.js',
+  '/pairing.js',
 ]);
 const loopback = (a) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(a);
 const localHost = (h) => /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(h || '');
@@ -213,6 +216,12 @@ function handler(secure = false) {
         changed();
         return json(res, 200, { recovered: true });
       }
+      if (path === '/api/pairing/redeem' && req.method === 'POST' && secure) {
+        const p = await body(req, 4096);
+        const token = pairings.consume(p.code, p.role, verifyDevice);
+        if (!token) return json(res, 403, { error: 'Link inválido, utilizado ou expirado' });
+        return json(res, 200, { token });
+      }
       if (path.startsWith('/api/waiter/') || path.startsWith('/api/kitchen/')) {
         const role = path.startsWith('/api/kitchen/') ? 'kitchen' : 'waiter',
           raw = req.headers.authorization || '',
@@ -305,6 +314,15 @@ function handler(secure = false) {
         )
           return json(res, 403, { error: 'Acesso exclusivo do administrador' });
       }
+      if (path === '/api/pairing/create' && req.method === 'POST' && local && user?.role === 'admin') {
+        const p = await body(req, 4096);
+        const device = authenticateDevice(store.read(), p.token);
+        if (!device || !remote?.listening || !publicLan(dir).addresses.includes(p.address))
+          throw new RuleError('Ative a rede HTTPS e selecione um endereço local válido');
+        const code = pairings.issue(p.token, device.role);
+        const page = device.role === 'waiter' ? 'garcom.html' : 'cozinha-remota.html';
+        return json(res, 200, { url: 'https://' + p.address + ':' + remote.address().port + '/' + page + '#pair=' + code, expiresIn: 300 });
+      }
       if (path === '/api/state' && req.method === 'GET') {
         const s = store.read(),
           view =
@@ -392,6 +410,7 @@ function handler(secure = false) {
         if (p.confirm !== 'RESTAURAR') throw new RuleError('Confirmação obrigatória');
         if (worker?.busy()) throw new RuleError('Aguarde o fim do trabalho de impressão antes de restaurar');
         const result = store.restoreBackup(p.backup);
+        pairings.clear();
         sessions.clear();
         changed();
         return json(res, 200, { restored: true, recovery: result.recovery });
