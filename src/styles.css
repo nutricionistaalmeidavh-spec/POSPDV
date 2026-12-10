@@ -515,3 +515,158 @@ tr.sel td {
 .status a.closed {
   color: #ffb38a;
 }
+
+/* PDV em uma tela: atalhos numa linha e Finalizar Venda sempre visível. */
+@media (min-width: 761px) {
+  .keys {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr)) minmax(190px, 1.7fr);
+    flex-wrap: nowrap;
+  }
+  .keys button {
+    width: auto;
+    min-width: 0;
+    padding: 4px;
+    text-align: center;
+  }
+  .keys .finalizar {
+    min-width: 0;
+  }
+}
+@media (min-width: 761px) and (min-height: 600px) {
+  .app:has(.pdv-sidebar) {
+    height: 100vh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app:has(.pdv-sidebar) .body {
+    min-height: 0;
+    overflow: hidden;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  .app:has(.pdv-sidebar) .cupom {
+    min-height: 0;
+  }
+  .app:has(.pdv-sidebar) .cupom thead th {
+    position: sticky;
+    top: 0;
+  }
+  .app:has(.pdv-sidebar) .foto {
+    height: auto;
+    max-height: 280px;
+    aspect-ratio: 1;
+  }
+  .app:has(.pdv-sidebar) .pdv-sidebar {
+    overflow-y: auto;
+  }
+}
+@media (min-width: 761px) and (max-width: 1150px) {
+  .app .body .foto {
+    display: none;
+  }
+  .app .body {
+    flex-wrap: nowrap;
+  }
+  .app .body .fields {
+    width: 300px;
+    flex-shrink: 0;
+  }
+  .app .body .cupom {
+    min-width: 0;
+  }
+}
+@media (min-width: 761px) and (max-width: 1500px) {
+  .nav .clock {
+    display: none;
+  }
+}
+@media (min-width: 761px) {
+  .banner {
+    gap: 16px;
+  }
+  .banner #banner-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .banner .abrir {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  .top,
+  .nav {
+    height: 52px;
+  }
+  .banner {
+    height: 56px;
+    font-size: 28px;
+    padding: 0 28px;
+  }
+  .quick-actions {
+    padding: 4px 12px;
+  }
+  .body {
+    padding-top: 8px;
+    gap: 10px;
+  }
+  .fields {
+    gap: 8px;
+  }
+  .fields .card {
+    padding: 10px 14px;
+  }
+  .card input {
+    margin-top: 6px;
+    height: 34px;
+  }
+  .v1 {
+    font-size: 26px;
+  }
+  .v2 {
+    font-size: 28px;
+  }
+  .status {
+    min-height: 56px;
+  }
+  .total {
+    min-height: 64px;
+    margin-top: -6px;
+  }
+  .total b {
+    font-size: 30px;
+  }
+  .keys {
+    padding: 8px 8px 8px;
+    gap: 8px;
+  }
+  .keys button {
+    height: 68px;
+    font-size: 12px;
+    line-height: 1.15;
+    gap: 2px;
+  }
+  .keys button svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  .keys button span {
+    padding: 1px 10px;
+  }
+  .keys .finalizar {
+    font-size: 17px;
+  }
+}
+@media (max-width: 760px) {
+  .top {
+    gap: 8px;
+  }
+  .top > .icon[aria-label='Configurações'] {
+    display: none;
+  }
+}

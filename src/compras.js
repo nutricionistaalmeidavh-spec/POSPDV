@@ -1,5 +1,5 @@
 import { livePage, $, load, act, feedback, button, locked, money } from './ui.js';
-import { cents } from './ui-model.js';
+import { cents, brDate } from './ui-model.js';
 
 let snapshot, supplierId, purchaseId;
 const localDate = () =>
@@ -72,7 +72,7 @@ async function refresh() {
         ' · ' +
         money(p.total) +
         ' · ' +
-        p.due +
+        brDate(p.due) +
         ' · ' +
         detail +
         (p.migrationWarning ? ' · Revisão de compra antiga: ' + p.migrationWarning : ''),

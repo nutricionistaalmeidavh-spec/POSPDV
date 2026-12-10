@@ -1,6 +1,6 @@
 import { act, button, locked, money, feedback } from './ui.js';
 import { parseOfx } from './ofx.js';
-import { cents } from './ui-model.js';
+import { cents, brDate } from './ui-model.js';
 
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 function line(root, name, ...controls) {
@@ -15,6 +15,12 @@ function heading(root, text) {
   const h = document.createElement('h3');
   h.textContent = text;
   root.append(h);
+}
+function empty(root, text) {
+  const p = document.createElement('p');
+  p.className = 'empty';
+  p.textContent = text;
+  root.append(p);
 }
 function choose(rows, title, label) {
   if (!rows.length) throw Error('Nenhum registro disponível');
@@ -112,14 +118,17 @@ export function renderAdvancedFinance(root, s, refresh) {
     await refresh();
   });
   heading(root, 'Conciliação pendente');
-  for (const e of entries.filter((x) => x.status === 'pending')) {
+  const pending = entries.filter((x) => x.status === 'pending');
+  if (!pending.length)
+    empty(root, 'Nenhuma transação bancária aguardando conciliação. Importe um extrato OFX para começar.');
+  for (const e of pending) {
     const matches = (s.accounts || []).filter(
       (a) =>
         !a.cancelled && a.category !== 'service' && (a.kind === 'receivable' ? e.amount > 0 : e.amount < 0),
     );
     line(
       root,
-      e.date + ' · ' + e.description + ' · ' + money(e.amount),
+      brDate(e.date) + ' · ' + e.description + ' · ' + money(e.amount),
       run('Conciliar', async () => {
         const a = choose(matches, 'Selecione o lançamento', (a) => a.name + ' · ' + money(a.amount));
         if (!a) return false;
@@ -161,6 +170,7 @@ export function renderAdvancedFinance(root, s, refresh) {
       await act('finance.costCenterSave', { id: crypto.randomUUID(), name });
     }),
   );
+  if (!(s.costCenters || []).length) empty(root, 'Nenhum centro de custo cadastrado.');
   for (const c of s.costCenters || [])
     line(
       root,
@@ -169,7 +179,7 @@ export function renderAdvancedFinance(root, s, refresh) {
         act('finance.costCenterSave', { ...c, active: !c.active }),
       ),
     );
-  heading(root, 'Recorrências sem prazo final');
+  heading(root, 'Recorrências mensais (sem data de término)');
   root.append(
     run('Nova regra mensal', async () => {
       const name = prompt('Descrição');

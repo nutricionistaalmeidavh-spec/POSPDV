@@ -334,6 +334,21 @@ try {
   await page.locator('#barcode').fill('1002');
   await page.locator('#barcode').press('Enter');
   await shot('01-frente-caixa-venda');
+  for (const [w, h] of [
+    [1366, 768],
+    [1280, 720],
+    [1024, 768],
+  ]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(300);
+    const fit = await page.evaluate(() => ({
+      bottom: document.querySelector('.keys .finalizar').getBoundingClientRect().bottom,
+      height: document.documentElement.scrollHeight,
+    }));
+    assert.ok(fit.bottom <= h && fit.height <= h + 2, 'PDV não cabe em ' + w + 'x' + h);
+    await shot('01b-frente-caixa-' + w + 'x' + h);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   for (const [i, name] of [
     'catalogo',
     'mesas',
@@ -351,6 +366,21 @@ try {
     await attempt(name, async () => {
       await open(name);
       await shot(String(i + 2).padStart(2, '0') + '-' + name);
+      if (name === 'kds') {
+        // Paginação por coluna: a página não cresce com a fila e o total segue no topo.
+        assert.ok((await page.evaluate(() => document.documentElement.scrollHeight)) <= 900 + 2);
+        const rec = page.locator('.c-rec');
+        const total = Number(await rec.locator('h2 span').textContent());
+        assert.ok(total > 8, 'demo precisa de mais de 8 pedidos recebidos');
+        assert.equal(await rec.locator('.ped').count(), 8);
+        const first = await rec.locator('.ped').first().getAttribute('data-ticket');
+        await rec.getByRole('button', { name: 'Próxima página' }).click();
+        assert.match(await rec.locator('.pager span').textContent(), /^9–16 de \d+$/);
+        assert.notEqual(await rec.locator('.ped').first().getAttribute('data-ticket'), first);
+        await shot('05b-kds-pagina-2');
+        await rec.getByRole('button', { name: 'Página anterior' }).click();
+        assert.equal(await rec.locator('.ped').first().getAttribute('data-ticket'), first);
+      }
       if (name === 'mesas') {
         await page.locator('#floor-tab').click();
         await shot('03b-mesas-planta');

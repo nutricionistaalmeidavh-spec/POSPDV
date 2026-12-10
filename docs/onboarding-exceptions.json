@@ -1,15 +1,28 @@
 [
   {
-    "files": [
-      "src/garcom.html",
-      "src/garcom.js"
-    ],
+    "files": ["src/garcom.html", "src/garcom.js"],
     "reason": "A tela remota do garçom apenas ganhou uma linha informativa de taxa; a operação permanece igual e o tour local não é carregado nessa sessão. O acesso e a conferência da taxa são orientados no guia Prepare o estabelecimento em Configurações."
   },
   {
-    "files": [
-      "src/login.js"
-    ],
+    "files": ["src/login.js"],
     "reason": "O login remoto ocorre antes da autenticação, quando o tour não é carregado. A tela informa que é necessária uma conta de caixa e o guia de Configurações explica a conexão HTTPS, autenticação e recuperação local."
+  },
+  {
+    "files": ["src/styles.css", "src/modern-ui.css"],
+    "reason": "Ajuste visual do PDV para caber em 1366×768, 1280×720 e 1024×768 (grade do layout, atalhos numa linha, cupom com rolagem interna) e cabeçalho sem rolagem lateral no celular. Nenhuma ação ou fluxo de venda mudou; o guia do caixa continua cobrindo as mesmas etapas e alvos."
+  },
+  {
+    "files": [
+      "src/relatorios.js",
+      "src/relatorios.html",
+      "src/operacao.css",
+      "src/analytics-model.js",
+      "server/reports.js"
+    ],
+    "reason": "Correção de rótulos nos relatórios (fiado aparecia como undefined e formas de pagamento em inglês na tela, PDF e Excel), aviso de regime de competência e ranking de produtos em largura total. Os números e a operação dos relatórios não mudaram."
+  },
+  {
+    "files": ["src/financeiro.js", "src/finance-advanced-ui.js", "src/compras.js", "src/ui-model.js"],
+    "reason": "Datas de vencimento exibidas em dd/mm/aaaa no financeiro e em compras, mensagens de lista vazia na conciliação e nos centros de custo e título mais claro das recorrências mensais. Nenhuma regra financeira ou ação do usuário mudou."
   }
 ]

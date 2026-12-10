@@ -89,3 +89,14 @@ export function menuEngineering(products, variableBps = null) {
   }
   return { rows, thresholds, estimated: variableBps !== null };
 }
+
+// Nomes exibidos das formas de pagamento (relatórios na tela, PDF e Excel).
+export const PAYMENT_LABELS = {
+  cash: 'Dinheiro',
+  pix: 'Pix',
+  credit: 'Crédito',
+  debit: 'Débito',
+  other: 'Outros',
+  fiado: 'Fiado',
+};
+export const paymentLabel = (key) => PAYMENT_LABELS[key] || String(key ?? 'Outros');

@@ -1,5 +1,6 @@
 import { startLive } from './realtime.js';
 import { state, command, escape } from './api.js';
+import { paginate } from './kds-model.js';
 const $ = (id) => document.getElementById(id);
 const cols = {
   received: ['rec', 'Recebido', 'Há', 'Iniciar preparo'],
@@ -14,6 +15,7 @@ let snapshot = null,
   listMode = false,
   receivedAt = 0,
   liveMode = 'fallback';
+const pages = { received: 0, preparing: 0, ready: 0, overdue: 0 };
 function elapsed(t) {
   return t.elapsed + Math.max(0, Math.floor((performance.now() - receivedAt) / 1000));
 }
@@ -26,15 +28,18 @@ function render() {
   $('board').style.gridTemplateColumns = listMode ? '1fr' : '';
   $('board').innerHTML = Object.entries(cols)
     .map(([key, [css, name, label, action]]) => {
-      const rows = tickets.filter((t) => column(t) === key);
-      $('n-' + css).textContent = rows.length;
+      const all = tickets.filter((t) => column(t) === key);
+      const view = paginate(all, pages[key]);
+      pages[key] = view.page;
+      const rows = view.rows;
+      $('n-' + css).textContent = all.length;
       return (
         '<section class="col c-' +
         css +
         '"><h2>' +
         name +
         '<span>' +
-        rows.length +
+        all.length +
         '</span></h2><div class="list">' +
         (rows.length ? '' : '<p class="vazio">Nenhum pedido</p>') +
         rows
@@ -86,7 +91,31 @@ function render() {
               '</article>',
           )
           .join('') +
-        '</div></section>'
+        '</div>' +
+        (view.pages > 1
+          ? '<nav class="pager" aria-label="Páginas de ' +
+            name +
+            '"><button type="button" data-page-col="' +
+            key +
+            '" data-page="' +
+            (view.page - 1) +
+            '"' +
+            (view.page === 0 ? ' disabled' : '') +
+            ' aria-label="Página anterior">‹ Anterior</button><span aria-live="polite">' +
+            view.from +
+            '–' +
+            view.to +
+            ' de ' +
+            view.total +
+            '</span><button type="button" data-page-col="' +
+            key +
+            '" data-page="' +
+            (view.page + 1) +
+            '"' +
+            (view.page === view.pages - 1 ? ' disabled' : '') +
+            ' aria-label="Próxima página">Próxima ›</button></nav>'
+          : '') +
+        '</section>'
       );
     })
     .join('');
@@ -113,7 +142,7 @@ async function refresh() {
     if (!stations.includes(filter)) filter = '';
     select.value = filter;
     render();
-    $('kds-status').textContent = liveMode === 'live' ? 'Tempo real' : 'Contingência HTTP';
+    $('kds-status').textContent = liveMode === 'live' ? 'Tempo real' : 'Modo alternativo';
   } catch (e) {
     $('kds-status').textContent = e.message;
     throw e;
@@ -122,6 +151,12 @@ async function refresh() {
   }
 }
 $('board').addEventListener('click', async (e) => {
+  const pager = e.target.closest('button[data-page-col]');
+  if (pager) {
+    pages[pager.dataset.pageCol] = Number(pager.dataset.page);
+    render();
+    return;
+  }
   const b = e.target.closest('button[data-id]');
   if (!b || busy) return;
   busy = true;
@@ -139,6 +174,7 @@ $('board').addEventListener('click', async (e) => {
 });
 document.querySelector('select[aria-label="Setor"]').onchange = (e) => {
   filter = e.target.value;
+  for (const key of Object.keys(pages)) pages[key] = 0;
   render();
 };
 document.querySelectorAll('.seg button').forEach(
@@ -154,7 +190,7 @@ startLive({
   canRefresh: () => !busy,
   status: (s) => {
     liveMode = s;
-    $('kds-status').textContent = s === 'live' ? 'Tempo real' : 'Reconectando • HTTP';
+    $('kds-status').textContent = s === 'live' ? 'Tempo real' : 'Reconectando…';
   },
 });
 // The countdown is local: no HTTP requests while the socket is healthy.

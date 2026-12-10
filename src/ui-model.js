@@ -45,3 +45,8 @@ export function filterOrders(orders, filter, query, tables = []) {
     )
     .sort((a, b) => b.number - a.number);
 }
+// Data ISO (aaaa-mm-dd) para exibição em pt-BR (dd/mm/aaaa); valores fora do formato voltam como vieram.
+export function brDate(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ''));
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : String(value ?? '');
+}

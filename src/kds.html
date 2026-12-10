@@ -40,6 +40,42 @@
         gap: 8px;
         min-height: calc(100vh - 250px);
       }
+      @media (min-width: 681px) {
+        .board {
+          height: calc(100vh - 250px);
+          min-height: 420px;
+        }
+        .board .col {
+          min-height: 0;
+        }
+      }
+      .pager {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 6px 8px;
+        background: #2a2a2a;
+        color: #fff;
+        font-size: 14px;
+      }
+      .pager span {
+        text-align: center;
+        flex: 1;
+      }
+      .pager button {
+        background: #fff;
+        color: #222;
+        border: 0;
+        border-radius: 6px;
+        padding: 8px 12px;
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .pager button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
       .col {
         border-radius: 12px 12px 6px 6px;
         overflow: hidden;
@@ -63,6 +99,9 @@
       }
       .list {
         flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
         padding: 8px;
         display: flex;
         flex-direction: column;
