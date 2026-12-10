@@ -176,6 +176,39 @@ function detail(o) {
         );
     }
     d.append(a);
+    if (['Mesa', 'Comanda'].includes(o.channel)) {
+      const candidates = snapshot.orders.filter(
+        (x) => x.id !== o.id && x.status === 'open' && ['Mesa', 'Comanda'].includes(x.channel),
+      );
+      const pending = o.items.filter((i) => !i.sent);
+      if (candidates.length && pending.length) {
+        const section = document.createElement('div');
+        section.className = 'panel';
+        const title = document.createElement('h3');
+        title.textContent = 'Transferir item não enviado';
+        const item = document.createElement('select');
+        item.setAttribute('aria-label', 'Item a transferir');
+        for (const i of pending) item.add(new Option(i.qty + '× ' + i.name, i.id));
+        const target = document.createElement('select');
+        target.setAttribute('aria-label', 'Comanda de destino');
+        for (const x of candidates) target.add(new Option('#' + x.number + ' · ' + local(x), x.id));
+        section.append(
+          title,
+          item,
+          target,
+          button(
+            'Transferir item',
+            locked(async () => {
+              if (!confirm('Transferir o item para a comanda selecionada?')) return;
+              await act('order.transferItem', { id: o.id, to: target.value, itemId: item.value });
+              await refresh();
+              feedback('Item transferido.');
+            }),
+          ),
+        );
+        d.append(section);
+      }
+    }
   }
 }
 function render() {

@@ -347,6 +347,27 @@ export function execute(s, action, p = {}, now = Date.now()) {
       out = o;
       break;
     }
+    case 'order.transferItem': {
+      const source = open(s, p.id),
+        target = open(s, p.to),
+        item = find(source.items, 'id', p.itemId);
+      ok(source !== target, 'Selecione outra comanda');
+      ok(!item.sent, 'Item já enviado à cozinha; transferência requer revisão da produção');
+      ok(
+        ['Mesa', 'Comanda'].includes(source.channel) && ['Mesa', 'Comanda'].includes(target.channel),
+        'Transfira itens apenas entre mesas e comandas',
+      );
+      ok(!source.discount && !target.discount, 'Retire os descontos antes da transferência');
+      ok(!target.items.some((i) => i.id === item.id), 'Item já existe no destino');
+      const nextSource = { ...source, items: source.items.filter((i) => i.id !== item.id) };
+      const nextTarget = { ...target, items: [...target.items, item] };
+      total(nextSource);
+      total(nextTarget);
+      Object.assign(source, nextSource, { closeRequested: false });
+      Object.assign(target, nextTarget, { closeRequested: false });
+      out = target;
+      break;
+    }
     case 'order.customer': {
       const o = open(s, p.id);
       ok(typeof p.customer === 'string' && p.customer.length <= 120, 'Cliente inválido');
@@ -532,6 +553,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
     action,
     at: now,
     entity: out.id || out.code,
+    ...(action === 'order.transferItem' ? { from: p.id, to: p.to, itemId: p.itemId } : {}),
     ...(action === 'order.waiter' ? { waiter: out.waiter, waiterId: out.waiterId } : {}),
     ...(action === 'order.service' ? { enabled: out.serviceEnabled, serviceFee: out.serviceFee } : {}),
   });
