@@ -264,12 +264,20 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     hours,
     payments,
     waiters: [...waiters.values()],
-    drivers: [...drivers.values()].map((x) => ({ ...x, averageMs: x.timed ? Math.round(x.totalMs / x.timed) : null })),
+    drivers: [...drivers.values()].map((x) => ({
+      ...x,
+      averageMs: x.timed ? Math.round(x.totalMs / x.timed) : null,
+    })),
     stations: [...stations.values()].map((x) => ({ ...x, averageMs: Math.round(x.ms / x.count) })),
     inventory: {
-      low: (s.ingredients || []).filter((i) => i.qty <= i.min).map((i) => ({ code: i.code, name: i.name, qty: i.qty, min: i.min, unit: i.unit })),
+      low: (s.ingredients || [])
+        .filter((i) => i.qty <= i.min)
+        .map((i) => ({ code: i.code, name: i.name, qty: i.qty, min: i.min, unit: i.unit })),
       expired: (s.batches || []).filter((b) => b.qty > 0 && b.expires < endDate).length,
-      expiring: (s.batches || []).filter((b) => b.qty > 0 && b.expires >= endDate && Date.parse(b.expires) - Date.parse(endDate) <= 7 * 86400000).length,
+      expiring: (s.batches || []).filter(
+        (b) =>
+          b.qty > 0 && b.expires >= endDate && Date.parse(b.expires) - Date.parse(endDate) <= 7 * 86400000,
+      ).length,
     },
     sales: paid.map((o) => ({
       number: o.number,

@@ -9,8 +9,14 @@ const form = $('period'),
   }).format(new Date());
 form.elements.from.value = today.slice(0, 8) + '01';
 form.elements.to.value = today;
-let query = '', currentReport, revision = 0;
-const dateFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
+let query = '',
+  currentReport,
+  revision = 0;
+const dateFormat = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
 const line = (name, value) =>
   '<div class="detail-line"><span>' + escape(name) + '</span><b>' + escape(value) + '</b></div>';
 function apply() {
@@ -36,7 +42,14 @@ async function refresh() {
     metric('Ticket médio', money(r.ticket)) +
     metric('CMV apurado', money(r.cmv)) +
     metric('Resultado parcial', money(r.operatingResult)) +
-    metric('Margem bruta', r.missingCost ? 'CMV incompleto' : r.gross ? ((100 * (r.gross - r.cmv)) / r.gross).toFixed(1) + '%' : '—');
+    metric(
+      'Margem bruta',
+      r.missingCost
+        ? 'CMV incompleto'
+        : r.gross
+          ? ((100 * (r.gross - r.cmv)) / r.gross).toFixed(1) + '%'
+          : '—',
+    );
   $('dre').innerHTML =
     [
       ['Receita bruta', r.gross],
@@ -93,8 +106,17 @@ async function refresh() {
       .map((x) => line(x.station, x.count + ' pedidos · ' + Math.round(x.averageMs / 1000) + ' s'))
       .join('') || '<p class="empty">Sem dados de preparo.</p>';
   $('drivers').innerHTML =
-    r.drivers.map((x) => line(x.name, x.deliveries + ' entregas · ' + money(x.revenue) + (x.averageMs == null ? '' : ' · ' + Math.round(x.averageMs / 60000) + ' min desde abertura'))).join('') ||
-    '<p class="empty">Sem entregas concluídas.</p>';
+    r.drivers
+      .map((x) =>
+        line(
+          x.name,
+          x.deliveries +
+            ' entregas · ' +
+            money(x.revenue) +
+            (x.averageMs == null ? '' : ' · ' + Math.round(x.averageMs / 60000) + ' min desde abertura'),
+        ),
+      )
+      .join('') || '<p class="empty">Sem entregas concluídas.</p>';
   $('waiters').innerHTML =
     r.waiters.map((x) => line(x.name, x.items + ' itens · ' + money(x.revenue))).join('') ||
     '<p class="empty">Sem itens atribuídos.</p>';
@@ -127,27 +149,56 @@ $('period-preset').onchange = () => {
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
-  const start = preset === 'today' ? end : preset === 'month' ? end.slice(0, 8) + '01' : preset === 'year' ? end.slice(0, 4) + '-01-01' : new Date(Date.parse(end) - 6 * 86400000).toISOString().slice(0, 10);
+  const start =
+    preset === 'today'
+      ? end
+      : preset === 'month'
+        ? end.slice(0, 8) + '01'
+        : preset === 'year'
+          ? end.slice(0, 4) + '-01-01'
+          : new Date(Date.parse(end) - 6 * 86400000).toISOString().slice(0, 10);
   form.elements.from.value = start;
   form.elements.to.value = end;
   form.requestSubmit();
 };
-for (const name of ['from', 'to']) form.elements[name].addEventListener('change', () => ($('period-preset').value = 'custom'));
+for (const name of ['from', 'to'])
+  form.elements[name].addEventListener('change', () => ($('period-preset').value = 'custom'));
 $('product-sort').onchange = renderProducts;
 $('details-close').onclick = () => $('report-details').close();
 function renderProducts() {
   if (!currentReport) return;
   const products = commercialBreakdown(currentReport).products;
   const sort = $('product-sort').value;
-  products.sort((a, b) => sort === 'margin' ? (b.margin ?? -Infinity) - (a.margin ?? -Infinity) : b[sort] - a[sort]);
-  $('products').innerHTML = products.map((x) =>
-    '<tr><td>' + escape(x.name) + '</td><td>' + x.qty + '</td><td>' + money(x.revenue) + '</td><td>' +
-    money(x.cost) + (x.missingCost ? ' (parcial)' : '') + '</td><td>' + (x.margin === null ? 'Sem custo confiável' : money(x.margin)) +
-    '</td><td><span class="tag">' + x.abc + '</span></td><td>' + x.share.toFixed(1) + '%</td></tr>'
-  ).join('');
+  products.sort((a, b) =>
+    sort === 'margin' ? (b.margin ?? -Infinity) - (a.margin ?? -Infinity) : b[sort] - a[sort],
+  );
+  $('products').innerHTML = products
+    .map(
+      (x) =>
+        '<tr><td>' +
+        escape(x.name) +
+        '</td><td>' +
+        x.qty +
+        '</td><td>' +
+        money(x.revenue) +
+        '</td><td>' +
+        money(x.cost) +
+        (x.missingCost ? ' (parcial)' : '') +
+        '</td><td>' +
+        (x.margin === null ? 'Sem custo confiável' : money(x.margin)) +
+        '</td><td><span class="tag">' +
+        x.abc +
+        '</span></td><td>' +
+        x.share.toFixed(1) +
+        '%</td></tr>',
+    )
+    .join('');
 }
 function bars(el, values) {
-  const total = Math.max(1, Object.values(values).reduce((a, b) => a + b, 0));
+  const total = Math.max(
+    1,
+    Object.values(values).reduce((a, b) => a + b, 0),
+  );
   el.replaceChildren();
   for (const [name, value] of Object.entries(values)) {
     const row = document.createElement('div');
@@ -166,13 +217,35 @@ function bars(el, values) {
 }
 function salesDetails(title, sales) {
   $('details-title').textContent = title;
-  $('details-content').innerHTML = sales.length ? '<div class="listbox"><table><thead><tr><th>Comanda</th><th>Data</th><th>Canal</th><th>Total</th></tr></thead><tbody>' +
-    sales.map((s) => '<tr><td>#' + s.number + '</td><td>' + escape(dateFormat.format(new Date(s.at))) + '</td><td>' + escape(s.channel) + '</td><td>' + money(s.total) + '</td></tr>').join('') +
-    '</tbody></table></div>' : '<p>Sem vendas.</p>';
+  $('details-content').innerHTML = sales.length
+    ? '<div class="listbox"><table><thead><tr><th>Comanda</th><th>Data</th><th>Canal</th><th>Total</th></tr></thead><tbody>' +
+      sales
+        .map(
+          (s) =>
+            '<tr><td>#' +
+            s.number +
+            '</td><td>' +
+            escape(dateFormat.format(new Date(s.at))) +
+            '</td><td>' +
+            escape(s.channel) +
+            '</td><td>' +
+            money(s.total) +
+            '</td></tr>',
+        )
+        .join('') +
+      '</tbody></table></div>'
+    : '<p>Sem vendas.</p>';
   $('report-details').showModal();
 }
 function localParts(at) {
-  const format = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+  const format = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  });
   const p = Object.fromEntries(format.formatToParts(new Date(at)).map((x) => [x.type, x.value]));
   const date = p.year + '-' + p.month + '-' + p.day;
   return { date, weekday: new Date(date + 'T12:00:00Z').getUTCDay(), hour: Number(p.hour) };
@@ -193,12 +266,24 @@ function renderAnalytics(r) {
     const caption = document.createElement('small');
     caption.textContent = day.date.slice(5).split('-').reverse().join('/');
     b.append(bar, caption);
-    b.onclick = () => salesDetails('Vendas de ' + caption.textContent, r.sales.filter((s) => localParts(s.at).date === day.date));
+    b.onclick = () =>
+      salesDetails(
+        'Vendas de ' + caption.textContent,
+        r.sales.filter((s) => localParts(s.at).date === day.date),
+      );
     trend.append(b);
   }
   if (!m.days.length) trend.textContent = 'Sem vendas no período.';
   bars($('channel-chart'), r.channels);
-  bars($('payment-chart'), Object.fromEntries(Object.entries(r.payments).map(([k, v]) => [{ cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outros' }[k], v])));
+  bars(
+    $('payment-chart'),
+    Object.fromEntries(
+      Object.entries(r.payments).map(([k, v]) => [
+        { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outros' }[k],
+        v,
+      ]),
+    ),
+  );
   const heat = $('heatmap');
   heat.replaceChildren();
   const scale = Math.max(1, ...m.heat.flat());
@@ -212,34 +297,75 @@ function renderAnalytics(r) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'heat-cell';
-      b.style.backgroundColor = 'rgba(242,107,29,' + (value ? 0.15 + 0.85 * value / scale : 0.03) + ')';
+      b.style.backgroundColor = 'rgba(242,107,29,' + (value ? 0.15 + (0.85 * value) / scale : 0.03) + ')';
       b.title = name.textContent + ' ' + hour + 'h · ' + money(value);
       b.setAttribute('aria-label', b.title);
-      b.onclick = () => salesDetails(b.title, r.sales.filter((s) => { const p = localParts(s.at); return p.weekday === day && p.hour === hour; }));
+      b.onclick = () =>
+        salesDetails(
+          b.title,
+          r.sales.filter((s) => {
+            const p = localParts(s.at);
+            return p.weekday === day && p.hour === hour;
+          }),
+        );
       row.append(b);
     }
     heat.append(row);
   }
   const axis = document.createElement('div');
   axis.className = 'heat-row heat-axis';
-  axis.innerHTML = '<span></span>' + Array.from({ length: 24 }, (_, h) => '<small>' + h + '</small>').join('');
+  axis.innerHTML =
+    '<span></span>' + Array.from({ length: 24 }, (_, h) => '<small>' + h + '</small>').join('');
   heat.append(axis);
   const inv = r.inventory || { low: [], expired: 0, expiring: 0 };
-  $('inventory-insights').innerHTML = line('Perdas do período', money(r.waste)) + line('CMV apurado', money(r.cmv)) +
-    line('Lotes vencidos com saldo', inv.expired) + line('Lotes a vencer em até 7 dias', inv.expiring) +
+  $('inventory-insights').innerHTML =
+    line('Perdas do período', money(r.waste)) +
+    line('CMV apurado', money(r.cmv)) +
+    line('Lotes vencidos com saldo', inv.expired) +
+    line('Lotes a vencer em até 7 dias', inv.expiring) +
     line('Ingredientes no mínimo ou abaixo', inv.low.length) +
-    inv.low.map((x) => line(x.name, (x.qty / 1000).toLocaleString('pt-BR') + ' ' + x.unit + ' / mínimo ' + (x.min / 1000).toLocaleString('pt-BR'))).join('');
+    inv.low
+      .map((x) =>
+        line(
+          x.name,
+          (x.qty / 1000).toLocaleString('pt-BR') +
+            ' ' +
+            x.unit +
+            ' / mínimo ' +
+            (x.min / 1000).toLocaleString('pt-BR'),
+        ),
+      )
+      .join('');
   for (const card of $('metrics').querySelectorAll('.metric')) {
     card.tabIndex = 0;
     card.setAttribute('role', 'button');
     card.onclick = () => salesDetails('Vendas que compõem o período', r.sales);
-    card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); } };
+    card.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        card.click();
+      }
+    };
   }
 }
 function compare(r, old) {
-  const delta = (now, before) => before ? ((now - before) * 100 / Math.abs(before)).toLocaleString('pt-BR', { maximumFractionDigits: 1, signDisplay: 'always' }) + '%' : 'Sem base anterior';
-  $('comparison').innerHTML = '<h3>Comparação com ' + escape(old.startDate) + ' a ' + escape(old.endDate) + '</h3>' +
-    line('Faturamento', delta(r.revenue, old.revenue)) + line('Vendas', delta(r.orders, old.orders)) + line('Ticket médio', delta(r.ticket, old.ticket)) + line('Resultado parcial', delta(r.operatingResult, old.operatingResult));
+  const delta = (now, before) =>
+    before
+      ? (((now - before) * 100) / Math.abs(before)).toLocaleString('pt-BR', {
+          maximumFractionDigits: 1,
+          signDisplay: 'always',
+        }) + '%'
+      : 'Sem base anterior';
+  $('comparison').innerHTML =
+    '<h3>Comparação com ' +
+    escape(old.startDate) +
+    ' a ' +
+    escape(old.endDate) +
+    '</h3>' +
+    line('Faturamento', delta(r.revenue, old.revenue)) +
+    line('Vendas', delta(r.orders, old.orders)) +
+    line('Ticket médio', delta(r.ticket, old.ticket)) +
+    line('Resultado parcial', delta(r.operatingResult, old.operatingResult));
 }
 apply();
 livePage(refresh);

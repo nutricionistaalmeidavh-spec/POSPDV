@@ -8,11 +8,13 @@ const routes = {
   'fichas.html': 'M4 3h13a3 3 0 0 1 3 3v15H6a2 2 0 0 1-2-2z M8 7h8 M8 11h8 M8 15h5',
   'lotes.html': 'M4 5h16v16H4z M4 9h16 M8 2v6 M16 2v6 M12 12v4l3 2',
   'delivery.html': 'M3 5h12v13H3z M15 9h4l3 5v4h-7 M7 21h.01 M18 21h.01',
-  'garcom.html': 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-4',
+  'garcom.html':
+    'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-4',
   'financeiro.html': 'M3 5h18v15H3z M3 10h18 M15 15h3',
   'relatorios.html': 'M4 3v18h17 M8 16v-5 M13 16V7 M18 16V4',
   'equipamentos.html': 'M6 8V3h12v5 M6 17H3V8h18v9h-3 M6 13h12v8H6z',
-  'configuracoes.html': 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',
+  'configuracoes.html':
+    'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',
 };
 const read = (key) => {
   try {
@@ -102,16 +104,32 @@ function sidebar() {
         a.hidden = menu.querySelector('[href="' + a.getAttribute('href') + '"]').hidden;
       }
     };
-    new MutationObserver(sync).observe(menu, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+    new MutationObserver(sync).observe(menu, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ['hidden'],
+    });
     sync();
   }
   toggle.addEventListener('click', () => update(!parent.classList.contains('sidebar-collapsed')));
   update(read(key) === '1' || (read(key) === null && innerWidth < 1150));
-  fetch('/api/auth/status').then((r) => r.json()).then((s) => {
-    if (s.user?.role !== 'cashier') return;
-    const allowed = new Set(['index.html', 'mesas.html', 'comandas.html', 'kds.html', 'delivery.html', 'equipamentos.html', 'financeiro.html']);
-    for (const a of parent.querySelectorAll('.side a, #menu a, .pdv-sidebar a')) if (!allowed.has(a.getAttribute('href'))) a.hidden = true;
-  }).catch(() => {});
+  fetch('/api/auth/status')
+    .then((r) => r.json())
+    .then((s) => {
+      if (s.user?.role !== 'cashier') return;
+      const allowed = new Set([
+        'index.html',
+        'mesas.html',
+        'comandas.html',
+        'kds.html',
+        'delivery.html',
+        'equipamentos.html',
+        'financeiro.html',
+      ]);
+      for (const a of parent.querySelectorAll('.side a, #menu a, .pdv-sidebar a'))
+        if (!allowed.has(a.getAttribute('href'))) a.hidden = true;
+    })
+    .catch(() => {});
   document.addEventListener('keydown', (e) => {
     if (e.altKey && e.key.toLowerCase() === 'm') {
       e.preventDefault();
@@ -145,7 +163,11 @@ function help(text) {
     const w = Math.min(310, innerWidth - 24);
     tip.style.width = w + 'px';
     tip.style.left = Math.max(12, Math.min(r.left, innerWidth - w - 12)) + 'px';
-    tip.style.top = Math.max(8, r.bottom + 7 + tip.offsetHeight > innerHeight ? r.top - tip.offsetHeight - 7 : r.bottom + 7) + 'px';
+    tip.style.top =
+      Math.max(
+        8,
+        r.bottom + 7 + tip.offsetHeight > innerHeight ? r.top - tip.offsetHeight - 7 : r.bottom + 7,
+      ) + 'px';
   };
   const hide = () => {
     pinned = false;
@@ -177,11 +199,20 @@ function help(text) {
   return wrapper;
 }
 function contextualHelp() {
-  const candidates = document.querySelectorAll('.page-head p, .head p, p.muted, #login > p, p.hint, .panel > p:not([id])');
+  const candidates = document.querySelectorAll(
+    '.page-head p, .head p, p.muted, #login > p, p.hint, .panel > p:not([id])',
+  );
   for (const p of candidates) {
-    if (p.id || p.hidden || p.querySelector('a,button,input,select') || p.closest('#cert-alert,#restore-form,dialog,[role="alert"]')) continue;
+    if (
+      p.id ||
+      p.hidden ||
+      p.querySelector('a,button,input,select') ||
+      p.closest('#cert-alert,#restore-form,dialog,[role="alert"]')
+    )
+      continue;
     const text = p.textContent.trim().replace(/\s+/g, ' ');
-    if (!text || /atenção|vencid|nunca|não abra|substitu|restaura|irreversível|obrigatóri/i.test(text)) continue;
+    if (!text || /atenção|vencid|nunca|não abra|substitu|restaura|irreversível|obrigatóri/i.test(text))
+      continue;
     if (p.matches('.empty, .danger-text, .error') || p.closest('.setup-overview')) continue;
     const container = p.closest('.page-head,.head,.panel');
     const heading = container?.querySelector('h1,h2,h3');
@@ -193,14 +224,20 @@ function contextualHelp() {
   }
   const top = document.querySelector('[aria-label="Ajuda"]');
   if (top) {
-    top.replaceWith(help('Use F5 para código de barras, F2 para consultar, F6 para cliente, F8 para cozinha e F9 para pagamento. Alt+M alterna o menu lateral.'));
+    top.replaceWith(
+      help(
+        'Use F5 para código de barras, F2 para consultar, F6 para cliente, F8 para cozinha e F9 para pagamento. Alt+M alterna o menu lateral.',
+      ),
+    );
   }
 }
 
 function cards() {
   const current = location.pathname.split('/').pop();
   if (!['configuracoes.html', 'relatorios.html'].includes(current)) return;
-  for (const [i, panel] of [...document.querySelectorAll('.main section.panel:not(.setup-overview)')].entries()) {
+  for (const [i, panel] of [
+    ...document.querySelectorAll('.main section.panel:not(.setup-overview)'),
+  ].entries()) {
     const heading = panel.querySelector(':scope > h2');
     if (!heading) continue;
     const title = heading.textContent.trim();
@@ -222,7 +259,8 @@ function cards() {
       save(key, closed ? '1' : '0');
     };
     const helpers = [...panel.querySelectorAll(':scope > .heading-help')];
-    for (const node of [...panel.childNodes]) if (node !== heading && !helpers.includes(node)) body.append(node);
+    for (const node of [...panel.childNodes])
+      if (node !== heading && !helpers.includes(node)) body.append(node);
     head.append(heading, ...helpers, toggle);
     panel.append(head, body);
     panel.classList.add('collapsible-panel');
