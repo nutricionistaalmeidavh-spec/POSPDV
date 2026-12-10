@@ -31,7 +31,7 @@ const actions={
  const payments=raw.includes(':')?raw.split(';').map(x=>{const [method,v]=x.split(':');return {method:method.trim(),amount:Math.round(Number(v?.trim().replace(',','.'))*100)};}):[{method:raw.trim(),amount:order.total}];
  if(confirm('Registrar pagamento manual de '+money(order.total)+'?')){await command('order.pay',{id:order.id,payments});sessionStorage.removeItem('pospdv-order');last=null;selected=null;}},
  F10:async()=>actions.F9(),
- F11:()=>location.href='equipamentos.html',
+ F11:()=>{if(order)sessionStorage.setItem('pospdv-print-order',order.id);location.href='equipamentos.html';},
  Delete:async()=>{if(order&&selected)await command('order.remove',{id:order.id,itemId:selected});selected=null;},
  F12:async()=>{if(!order)return;const reason=prompt('Motivo do cancelamento:');if(reason?.trim()){await command('order.cancel',{id:order.id,reason});sessionStorage.removeItem('pospdv-order');last=null;selected=null;}},
 };

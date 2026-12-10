@@ -22,7 +22,7 @@ export function execute(s,action,p={},now=Date.now()){
  upgrade(s);let out;
  switch(action){
  case 'product.save':{
- ok(txt(p.code,50)&&txt(p.name)&&int(p.price,0,10000000),'Produto inválido');const station=p.station||'Chapa';ok(txt(station,40),'Setor inválido');
+ ok(txt(p.code,50)&&!p.code.includes('::')&&txt(p.name)&&int(p.price,0,10000000),'Produto inválido');const station=p.station||'Chapa';ok(txt(station,40),'Setor inválido');
  const groups=p.groups||[], components=p.components||[];const saleUnit=p.saleUnit||s.products.find(x=>x.code===p.code.trim())?.saleUnit||'un';ok(['un','kg'].includes(saleUnit),'Unidade de venda inválida');ok(Array.isArray(groups)&&groups.length<=20&&Array.isArray(components)&&components.length<=30,'Grupos ou combo inválidos');
  const keys=new Set();for(const g of groups){ok(txt(g.name)&&int(g.min,0,20)&&int(g.max,g.min,20)&&Array.isArray(g.options)&&g.options.length>=g.max&&g.options.length<=50,'Grupo inválido');for(const a of g.options){ok(txt(a.id,50)&&txt(a.name)&&int(a.price,0,10000000)&&!keys.has(a.id),'Adicional inválido');keys.add(a.id);}}
  const seen=new Set();for(const c of components){ok(c.code!==p.code&&int(c.qty,1,100)&&!seen.has(c.code),'Componente inválido');const child=find(s.products,'code',c.code);ok(child.active&&!child.components.length,'Componente deve ser produto simples ativo');seen.add(c.code);}
@@ -42,8 +42,8 @@ export function execute(s,action,p={},now=Date.now()){
  const selected=[];for(const g of product.groups){const a=g.options.filter(x=>options.includes(x.id));ok(a.length>=g.min&&a.length<=g.max,'Seleção inválida: '+g.name);selected.push(...a);}
  ok(selected.length===options.length,'Adicional desconhecido');const price=product.price+selected.reduce((v,x)=>v+x.price,0);const lineTotal=Math.round(price*p.qty);ok(int(lineTotal),'Valor inválido');
  const components=product.components.map(c=>{const x=find(s.products,'code',c.code);ok(x.active&&!x.components.length,'Componente indisponível');return {name:x.name,station:x.station,qty:c.qty};});
- o.items.push({id:id(),code:product.code,name:product.name,qty:p.qty,price,total:lineTotal,saleUnit:product.saleUnit||'un',consumption:consumption(s,product,p.qty,selected),station:product.station,options:selected.map(x=>x.name),notes:typeof p.notes==='string'?p.notes.slice(0,500):'',components,sent:false});total(o);out=o;break;}
- case 'order.remove':{const o=open(s,p.id);const i=find(o.items,'id',p.itemId);ok(!i.sent,'Item já enviado à cozinha');ok(o.subtotal-i.total>=o.discount,'Remova o desconto primeiro');o.items=o.items.filter(x=>x!==i);total(o);out=o;break;}
+ o.closeRequested=false;o.items.push({id:id(),code:product.code,name:product.name,qty:p.qty,price,total:lineTotal,saleUnit:product.saleUnit||'un',consumption:consumption(s,product,p.qty,selected),station:product.station,options:selected.map(x=>x.name),notes:typeof p.notes==='string'?p.notes.slice(0,500):'',components,sent:false});total(o);out=o;break;}
+ case 'order.remove':{const o=open(s,p.id);const i=find(o.items,'id',p.itemId);ok(!i.sent,'Item já enviado à cozinha');ok(o.subtotal-i.total>=o.discount,'Remova o desconto primeiro');o.closeRequested=false;o.items=o.items.filter(x=>x!==i);total(o);out=o;break;}
  case 'order.customer':{const o=open(s,p.id);ok(typeof p.customer==='string'&&p.customer.length<=120,'Cliente inválido');o.customer=p.customer;out=o;break;}
  case 'order.discount':{const o=open(s,p.id);ok(int(p.amount,0,o.subtotal),'Desconto inválido');o.discount=p.amount;total(o);out=o;break;}
  case 'order.send':{const o=open(s,p.id);ok(o.items.length,'Pedido vazio');dispatch(s,o,now);out=o;break;}
