@@ -30,6 +30,23 @@ jobs:
           $app = Start-Process -FilePath "dist/win-unpacked/POSPDV.exe" -ArgumentList "--smoke-test","--no-update-check" -PassThru
           if (-not $app.WaitForExit(45000)) { Stop-Process -Id $app.Id -Force; throw "Smoke test timeout" }
           if ($app.ExitCode -ne 0) { throw "Smoke test exit $($app.ExitCode)" }
+      - name: NSIS install and reinstall over legacy SQLite
+        shell: pwsh
+        run: |
+          $env:POSPDV_DATA_DIR = Join-Path $env:RUNNER_TEMP "pospdv-installed-data"
+          node scripts/qa-install.mjs seed
+          if ($LASTEXITCODE -ne 0) { throw "Legacy seed failed" }
+          $install = Join-Path $env:RUNNER_TEMP "POSPDV-Installed"
+          $installer = (Get-ChildItem "dist/POSPDV-Setup-*.exe" | Select-Object -First 1).FullName
+          for ($i=1; $i -le 2; $i++) {
+            $setup = Start-Process -FilePath $installer -ArgumentList "/S","/D=$install" -PassThru -Wait
+            if ($setup.ExitCode -ne 0) { throw "NSIS exit $($setup.ExitCode)" }
+            $app = Start-Process -FilePath (Join-Path $install "POSPDV.exe") -ArgumentList "--smoke-test","--no-update-check" -PassThru
+            if (-not $app.WaitForExit(45000)) { Stop-Process -Id $app.Id -Force; throw "Installed smoke timeout" }
+            if ($app.ExitCode -ne 0) { throw "Installed smoke exit $($app.ExitCode)" }
+            node scripts/qa-install.mjs verify
+            if ($LASTEXITCODE -ne 0) { throw "Legacy data verification failed" }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: POSPDV-Windows

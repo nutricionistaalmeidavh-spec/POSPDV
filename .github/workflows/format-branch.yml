@@ -1,5 +1,5 @@
 name: Format POSPDV branch
-# P18/P19: QA com fotos, LAN real e benchmark
+# P13/P20: bloqueio comercial, segurança, QA e instalação real
 on:
   push:
     branches: [feat/pospdv-hardening-commercial]
@@ -27,6 +27,8 @@ jobs:
             git push origin HEAD:feat/pospdv-hardening-commercial
           fi
       - run: npm run check
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser

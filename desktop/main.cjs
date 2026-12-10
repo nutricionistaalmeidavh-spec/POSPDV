@@ -100,6 +100,7 @@ async function startServer() {
       POSPDV_LAN: '0',
       POSPDV_LOCAL_AUTH: '1',
       POSPDV_COMMERCIAL_REQUIRED: app.isPackaged ? '1' : '0',
+      NODE_ENV: app.isPackaged ? 'production' : process.env.NODE_ENV || 'development',
     },
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],

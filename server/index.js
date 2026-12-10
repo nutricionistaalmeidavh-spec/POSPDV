@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
-import { mkdirSync, createReadStream, statSync, readFileSync } from 'node:fs';
+import { mkdirSync, createReadStream, statSync, readFileSync, existsSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './store.js';
@@ -32,18 +32,19 @@ const root = fileURLToPath(new URL('../src/', import.meta.url)),
   dir = process.env.POSPDV_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url));
 mkdirSync(dir, { recursive: true });
 const store = createStore(resolve(dir, 'pos.sqlite'));
-const commercialRequired = process.env.POSPDV_COMMERCIAL_REQUIRED === '1';
+const testMode = process.env.NODE_ENV === 'test';
+const embeddedKey = new URL('./commercial-key.json', import.meta.url);
+const commercialRequired = existsSync(embeddedKey) || process.env.POSPDV_COMMERCIAL_REQUIRED === '1';
 const commercial = createCommercial({
   dir,
   required: commercialRequired,
   key: commercialRequired
-    ? JSON.parse(readFileSync(new URL('./commercial-key.json', import.meta.url)))
+    ? JSON.parse(readFileSync(testMode && process.env.POSPDV_TEST_COMMERCIAL_KEY ? process.env.POSPDV_TEST_COMMERCIAL_KEY : embeddedKey))
     : null,
 });
 // Login local só pode ser desligado em execução de teste (NODE_ENV=test). Fora disso é ignorado.
 const authOffRequested = process.env.POSPDV_LOCAL_AUTH === '0';
-const testMode = process.env.NODE_ENV === 'test';
-const localAuth = !(authOffRequested && testMode);
+const localAuth = commercialRequired || !(authOffRequested && testMode);
 if (authOffRequested && !testMode)
   console.warn(
     '[POSPDV] POSPDV_LOCAL_AUTH=0 ignorado: o login só pode ser desligado com NODE_ENV=test. Login local ATIVO.',
@@ -93,15 +94,15 @@ const loopback = (a) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(a);
 const localHost = (h) => /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(h || '');
 async function body(req, limit = 65536) {
   if (!req.headers['content-type']?.startsWith('application/json')) throw new RuleError('JSON obrigatório');
-  let raw = '',
-    size = 0;
+  const chunks = [];
+  let size = 0;
   for await (const c of req) {
     size += c.length;
     if (size > limit) throw new RuleError('Requisição grande demais');
-    raw += c;
+    chunks.push(c);
   }
   try {
-    return JSON.parse(raw);
+    return JSON.parse(Buffer.concat(chunks, size).toString('utf8'));
   } catch {
     throw new RuleError('JSON inválido');
   }
@@ -191,7 +192,7 @@ function handler(secure = false) {
         return json(res, 200, result);
       }
       if (!commercial.status().active) {
-        if (!local || path.startsWith('/api/')) return json(res, 403, { error: 'Ative sua licença POSPDV' });
+        if (!local || path.startsWith('/api/')) return json(res, 403, { error: 'Ative sua licença POSPDV', code: 'LICENSE_REQUIRED' });
         if (path === '/' || (path.endsWith('.html') && path !== '/login.html')) {
           res.writeHead(302, { Location: '/login.html' });
           return res.end();
@@ -601,7 +602,11 @@ function handler(secure = false) {
 if (commercialRequired) {
   const refresh = async () => {
     await commercial.revalidate();
-    notify();
+    if (!commercial.status().active) {
+      sessions.clear();
+      pairings.clear();
+    }
+    changed();
   };
   void refresh();
   setInterval(refresh, 15 * 60 * 1000).unref();
@@ -641,7 +646,7 @@ if (cfg.enabled && cfg.cert && cfg.key) {
   remote.on('error', (e) => console.error('LAN TLS:', e.message));
   remote.listen(cfg.port, '0.0.0.0');
 }
-worker = queueWorker(store, notify);
+worker = queueWorker(store, notify, { canSend: () => commercial.status().active });
 worker.kick().catch((e) => console.error('Fila:', e.message));
 server.listen(Number(process.env.PORT || 3210), '127.0.0.1', () =>
   console.log('POSPDV: http://127.0.0.1:' + server.address().port),

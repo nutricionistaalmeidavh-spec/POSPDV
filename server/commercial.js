@@ -124,7 +124,15 @@ export function createCommercial({ dir, key, required = false, send = fetch, now
     }
   }
   async function revalidate() {
-    if (!status().active || busy) return;
+    if (busy) return;
+    if (revoked && entitlement) {
+      try {
+        atomic(path, { revoked: true });
+        entitlement = null;
+      } catch {}
+      return;
+    }
+    if (!status().active) return;
     busy = true;
     try {
       const q = new URLSearchParams({ product: PRODUCT, installationId });

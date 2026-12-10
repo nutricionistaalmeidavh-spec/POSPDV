@@ -252,7 +252,7 @@ export async function sendJob(j) {
       : bytes,
   );
 }
-export function queueWorker(store, notify, { send = sendJob } = {}) {
+export function queueWorker(store, notify, { send = sendJob, canSend = () => true } = {}) {
   let running = false,
     stopped = false;
   for (const j of store.read().printJobs.filter((j) => j.status === 'sending'))
@@ -262,11 +262,11 @@ export function queueWorker(store, notify, { send = sendJob } = {}) {
       error: 'Envio interrompido; confira o papel antes de repetir',
     });
   async function kick() {
-    if (running || stopped) return;
+    if (running || stopped || !canSend()) return;
     running = true;
     try {
       for (;;) {
-        if (stopped) break;
+        if (stopped || !canSend()) break;
         const j = store.read().printJobs.find((j) => j.status === 'pending');
         if (!j) break;
         const job = store.command('print.claim', { id: j.id });
