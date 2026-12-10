@@ -5,6 +5,7 @@ import { privatePrinter } from './hardware.js';
 import { serviceModes } from './service.js';
 import { normalizePixConfig } from '../src/pix.js';
 import { normalizeFees } from '../src/checkout-model.js';
+import { normalizePromotions } from '../src/promotions.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
 };
@@ -48,6 +49,14 @@ export function deviceCommand(s, a, p, device, now = Date.now()) {
   return v;
 }
 export function deviceOperation(s, a, p, now) {
+  if (a === 'settings.promotions') {
+    try {
+      s.settings = { ...s.settings, promotions: normalizePromotions(p.rules, s.products) };
+    } catch (e) {
+      throw new RuleError(e.message);
+    }
+    return { promotions: s.settings.promotions };
+  }
   if (a === 'settings.paymentFees') {
     try {
       s.settings = { ...s.settings, paymentFees: normalizeFees(p.config) };

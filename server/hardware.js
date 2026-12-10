@@ -27,6 +27,7 @@ export function receipt(o) {
     ...(o.waiter ? ['Garçom: ' + safe(o.waiter)] : []),
     'Subtotal: R$ ' + brl(o.subtotal),
     'Desconto: R$ ' + brl(o.discount),
+    ...(o.promotionDiscount ? ['Promoções: -R$ ' + brl(o.promotionDiscount)] : []),
     ...(o.delivery?.fee ? ['Entrega: R$ ' + brl(o.delivery.fee)] : []),
     ...(o.serviceFee ? ['Taxa de serviço: R$ ' + brl(o.serviceFee)] : []),
     ...(o.passedFees ? ['Taxas/juros: R$ ' + brl(o.passedFees)] : []),

@@ -101,6 +101,8 @@ function render() {
   renderQuickActions();
   $('count').textContent = '(' + items.length + ' itens)';
   $('subtotal').textContent = money(order?.subtotal || 0);
+  $('promotion-total').hidden = !order?.promotionDiscount;
+  $('promotion-amount').textContent = '-' + money(order?.promotionDiscount || 0);
   $('service-total').hidden = !order?.serviceFee;
   $('service-amount').textContent = money(order?.serviceFee || 0);
   $('total').textContent = money(order?.total || 0);

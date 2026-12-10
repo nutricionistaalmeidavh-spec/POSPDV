@@ -3,6 +3,7 @@ import { upgrade, operation, consumption, useStock } from './operations.js';
 import { finance, requireShift } from './finance.js';
 import { allocateService } from './service.js';
 import { checkout } from '../src/checkout-model.js';
+import { promotionDiscounts } from '../src/promotions.js';
 import { deviceOperation } from './devices.js';
 import { userOperation } from './auth.js';
 import { enqueueTicket, enqueueReceipt, printOperation } from './peripherals/queue.js';
@@ -38,10 +39,15 @@ const openCard = (s, card) => s.orders.find((o) => o.card === card && o.status =
 export const total = (o) => {
   o.subtotal = o.items.reduce((v, i) => v + i.total, 0);
   ok(int(o.subtotal), 'Valor fora do limite');
-  ok(o.discount <= o.subtotal, 'Desconto superior ao subtotal');
-  o.serviceFee =
-    o.waiter && o.serviceEnabled ? Math.round(((o.subtotal - o.discount) * o.serviceBps) / 10000) : 0;
-  o.total = o.subtotal - o.discount + (o.delivery?.fee || 0) + o.serviceFee;
+  const discounts = promotionDiscounts(o.items, o.promotionRules || []);
+  o.promotionDiscount = discounts.reduce((n, x) => n + x, 0);
+  o.items.forEach((item, i) => {
+    item.promotionDiscount = discounts[i];
+  });
+  const net = o.subtotal - o.promotionDiscount - o.discount;
+  ok(net >= 0, 'Desconto superior ao subtotal após promoções');
+  o.serviceFee = o.waiter && o.serviceEnabled ? Math.round((net * o.serviceBps) / 10000) : 0;
+  o.total = net + (o.delivery?.fee || 0) + o.serviceFee;
   ok(int(o.total), 'Valor fora do limite');
 };
 function clearUndo(s, o) {
@@ -318,6 +324,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         return { code: x.code, name: x.name, station: x.station, qty: c.qty };
       });
       clearUndo(s, o);
+      o.promotionRules ??= JSON.parse(JSON.stringify(s.settings.promotions || []));
       o.closeRequested = false;
       o.items.push({
         id: id(),
@@ -450,7 +457,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
     }
     case 'order.discount': {
       const o = open(s, p.id);
-      ok(int(p.amount, 0, o.subtotal), 'Desconto inválido');
+      ok(int(p.amount, 0, o.subtotal - (o.promotionDiscount || 0)), 'Desconto inválido');
       ok(p.amount === 0 || txt(p.reason, 500), 'Informe o motivo do desconto');
       o.discount = p.amount;
       o.discountReason = p.amount ? p.reason.trim() : null;
@@ -591,6 +598,9 @@ export function execute(s, action, p = {}, now = Date.now()) {
           'Iguale as opções de taxa de serviço antes de unir mesas',
         );
       }
+      if (a.items.length && b.items.length)
+        ok(JSON.stringify(a.promotionRules || []) === JSON.stringify(b.promotionRules || []), 'Comandas com tabelas promocionais diferentes');
+      if (!b.items.length) b.promotionRules = a.promotionRules || [];
       clearUndo(s, a);
       clearUndo(s, b);
       b.items.push(...a.items);

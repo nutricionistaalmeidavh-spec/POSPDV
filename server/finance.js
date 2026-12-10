@@ -237,7 +237,8 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     absorbedFees = feeTotal - passedFees,
     deferred = sum(paid, (o) => o.deferredAmount || 0),
     gross = sum(paid, (o) => o.subtotal),
-    discounts = sum(paid, (o) => o.discount),
+    discounts = sum(paid, (o) => o.discount + (o.promotionDiscount || 0)),
+    promotionDiscounts = sum(paid, (o) => o.promotionDiscount || 0),
     delivery = sum(paid, (o) => o.delivery?.fee || 0);
   const cmv = sum(paid, (o) => sum(o.items, (i) => i.cost || 0)),
     missingCost = sum(paid, (o) => o.items.filter((i) => i.costKnown !== true).length);
@@ -286,15 +287,16 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     for (const p of o.payments) payments[p.method] += p.amount;
     let allocated = 0;
     for (const i of o.items) {
-      const cumulative = allocated + i.total;
-      const discount = o.subtotal
-        ? Math.round((o.discount * cumulative) / o.subtotal) -
-          Math.round((o.discount * allocated) / o.subtotal)
+      const lineNet = i.total - (i.promotionDiscount || 0);
+      const base = o.subtotal - (o.promotionDiscount || 0);
+      const cumulative = allocated + lineNet;
+      const discount = base
+        ? Math.round((o.discount * cumulative) / base) - Math.round((o.discount * allocated) / base)
         : 0;
       allocated = cumulative;
       let x = map.get(i.code) || { code: i.code, name: i.name, qty: 0, revenue: 0, cost: 0, missingCost: 0 };
       x.qty += i.qty;
-      x.netRevenue = (x.netRevenue || 0) + i.total - discount;
+      x.netRevenue = (x.netRevenue || 0) + lineNet - discount;
       x.saleUnit = i.saleUnit || s.products?.find((p) => p.code === i.code)?.saleUnit || 'un';
       x.revenue += i.total;
       x.cost += i.cost || 0;
@@ -353,6 +355,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     servicePayouts: servicePayouts(s.accounts, from, to),
     gross,
     discounts,
+    promotionDiscounts,
     delivery,
     cmv,
     missingCost,
@@ -399,7 +402,8 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       collected: o.total,
       serviceFee: o.serviceFee || 0,
       waiter: o.waiter || null,
-      discount: o.discount,
+      discount: o.discount + (o.promotionDiscount || 0),
+      promotionDiscount: o.promotionDiscount || 0,
       cost: sum(o.items, (i) => i.cost || 0),
     })),
     accounts: accounts.map((a) => ({ ...a, balance: a.amount - sum(a.settlements, (x) => x.amount) })),

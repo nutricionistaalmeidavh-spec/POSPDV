@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { RuleError } from './domain.js';
+import { RuleError, total } from './domain.js';
 import { planBatches, applyBatches, batchOperation } from './peripherals/batches.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
@@ -260,7 +260,7 @@ export function operation(s, a, p, now) {
         status: o.delivery?.status || 'received',
         updatedAt: now,
       };
-      o.total = o.subtotal - o.discount + fee;
+      total(o);
       o.customerId = null;
       const customer = s.customers.find(
         (c) => p.phone && c.phone?.replace(/\D/g, '') === p.phone.replace(/\D/g, ''),

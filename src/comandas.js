@@ -89,6 +89,8 @@ function detail(o) {
     money(o.subtotal) +
     '</b></div><div class="detail-line">Desconto <b>' +
     money(o.discount) +
+    '</b></div><div class="detail-line">Promoções <b>' +
+    money(o.promotionDiscount || 0) +
     '</b></div><div class="detail-line">Entrega <b>' +
     money(o.delivery?.fee || 0) +
     '</b></div><div class="detail-line">Taxa de serviço <b>' +
