@@ -1,5 +1,6 @@
 import { $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents } from './ui-model.js';
+import { installSpreadsheets } from './spreadsheets.js';
 let fotoAtual = '';
 let snapshot,
   editing = null;
@@ -170,7 +171,7 @@ form.onsubmit = locked(async (e) => {
   const saved = await act('product.save', {
     code,
     create: !editing,
-    stockQty: v.get('stockQty') === '' ? null : Number(v.get('stockQty')),
+    stockQty: Number(v.get('stockQty')),
     name: v.get('name'),
     price: cents(v.get('price')),
     station: v.get('station'),
@@ -194,9 +195,15 @@ $('search').oninput = $('filter').onchange = render;
 load()
   .then((s) => {
     snapshot = s;
+    $('spreadsheet-open').hidden = s.actor?.role !== 'admin';
     render();
   })
   .catch((e) => feedback(e.message, true));
+
+installSpreadsheets('products', async () => {
+  snapshot = await load();
+  edit(null);
+});
 
 function setFoto(src) {
   fotoAtual = src || '';

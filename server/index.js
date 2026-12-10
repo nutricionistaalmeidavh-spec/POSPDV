@@ -21,6 +21,7 @@ import { report } from './finance.js';
 import { adminView, shiftSummaries } from './views.js';
 import { pdf, spreadsheet, selectedSections, serviceReceipt } from './reports.js';
 import { servicePayouts } from './service.js';
+import { readSheet, describeSheet, previewSheet, applySheet, exportSheet } from './spreadsheets.js';
 import { lanConfig, publicLan, saveLan, privateAddress } from './lan.js';
 import {
   createSessions,
@@ -328,6 +329,42 @@ function handler(secure = false) {
           ].includes(path)
         )
           return json(res, 403, { error: 'Acesso exclusivo do administrador' });
+      }
+      if (path.startsWith('/api/spreadsheets/')) {
+        if (!local || user?.role !== 'admin')
+          return json(res, 403, { error: 'Acesso exclusivo do administrador' });
+        if (path === '/api/spreadsheets/export' && req.method === 'GET') {
+          const result = await exportSheet(store.read(), {
+            type: url.searchParams.get('type'),
+            format: url.searchParams.get('format') || 'xlsx',
+            template: url.searchParams.get('template') === '1',
+          });
+          return download(res, result.buffer, result.mime, result.filename);
+        }
+        if (req.method === 'POST') {
+          const p = await body(req, 8 * 1024 * 1024);
+          if (path === '/api/spreadsheets/inspect') {
+            const sheet = await readSheet(p);
+            return json(res, 200, { ...sheet, ...describeSheet(p.type, sheet.headers) });
+          }
+          if (path === '/api/spreadsheets/preview') {
+            const { errors, plan, summary, token } = previewSheet(store.read(), p);
+            return json(res, 200, {
+              errors,
+              summary,
+              token,
+              rows: plan.slice(0, 100).map(({ line, name, action }) => ({ line, name, action })),
+            });
+          }
+          if (path === '/api/spreadsheets/commit') {
+            const result = store.command('spreadsheet.import', p, (s, _a, data) =>
+              applySheet(s, data, user.name),
+            );
+            changed();
+            return json(res, 200, { result });
+          }
+        }
+        return json(res, 404, { error: 'Operação de planilha não encontrada' });
       }
       if (path === '/api/pairing/create' && req.method === 'POST' && local && user?.role === 'admin') {
         const p = await body(req, 4096);
