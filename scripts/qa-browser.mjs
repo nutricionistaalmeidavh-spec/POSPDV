@@ -46,6 +46,7 @@ try {
   await page.locator('#metrics').getByText('Produtos cadastrados').waitFor();
   await page.locator('input[name=name]').fill('Café expresso');
   await page.locator('input[name=price]').fill('5.50');
+  await page.locator('input[name=stockQty]').fill('10');
   const [savedCoffee] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/api/command') && r.request().method() === 'POST'),
     page.getByRole('button', { name: 'Salvar no cardápio' }).click(),
@@ -57,7 +58,7 @@ try {
   const coffee = catalog.products.find((p) => p.name === 'Café expresso');
   assert.ok(coffee.code);
   assert.equal(coffee.price, 550);
-  assert.equal(coffee.stockQty, null);
+  assert.equal(coffee.stockQty, 10);
   assert.equal(coffee.active, true);
   await page.getByRole('button', { name: '+ Novo produto' }).click();
   await page.locator('input[name=name]').fill('Suco natural');

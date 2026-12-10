@@ -126,6 +126,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       ok(txt(code, 50) && !code.includes('::'), 'Código inválido (até 50 caracteres, sem ::)');
       const previous = s.products.find((x) => x.code === code);
       ok(!p.create || !previous, 'Código já cadastrado. Use Editar.');
+      ok(p.stockQty !== null && (!p.create || p.stockQty !== undefined), 'Informe a quantidade disponível');
       const stockQty = p.stockQty === undefined ? (previous?.stockQty ?? null) : p.stockQty;
       ok(
         stockQty === null ||

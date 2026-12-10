@@ -1,5 +1,6 @@
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents } from './ui-model.js';
+import { installSpreadsheets } from './spreadsheets.js';
 let snapshot,
   selected = null,
   editCode = null,
@@ -215,4 +216,5 @@ $('tab-moves').onclick = () => {
   tab = 'moves';
   render();
 };
+installSpreadsheets('ingredients', refresh);
 livePage(refresh);
