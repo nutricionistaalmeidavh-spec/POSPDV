@@ -101,16 +101,12 @@ function render() {
             (view.page - 1) +
             '"' +
             (view.page === 0 ? ' disabled' : '') +
-            ' aria-label="Página anterior">‹ Anterior</button><span>' +
+            ' aria-label="Página anterior">‹ Anterior</button><span aria-live="polite">' +
             view.from +
             '–' +
             view.to +
             ' de ' +
             view.total +
-            ' · pág. ' +
-            (view.page + 1) +
-            '/' +
-            view.pages +
             '</span><button type="button" data-page-col="' +
             key +
             '" data-page="' +

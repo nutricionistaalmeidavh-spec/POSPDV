@@ -1,4 +1,5 @@
 import { livePage, $, metric, money, escape, feedback } from './ui.js';
+import { brDate } from './ui-model.js';
 import { previousPeriod, commercialBreakdown, menuEngineering, paymentLabel } from './analytics-model.js';
 const form = $('period'),
   today = new Intl.DateTimeFormat('en-CA', {
@@ -398,9 +399,9 @@ function compare(r, old) {
       : 'Sem base anterior';
   $('comparison').innerHTML =
     '<h3>Comparação com ' +
-    escape(old.startDate) +
+    escape(brDate(old.startDate)) +
     ' a ' +
-    escape(old.endDate) +
+    escape(brDate(old.endDate)) +
     '</h3>' +
     line('Faturamento', delta(r.revenue, old.revenue)) +
     line('Vendas', delta(r.orders, old.orders)) +
