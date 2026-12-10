@@ -27,7 +27,8 @@ export function deviceState(s, role) {
   if (role === 'kitchen')
     return {
       board: board(s),
-      tickets: s.tickets.map((t) => ({ id: t.id, station: t.station, prepMs: t.prepMs })),
+      // Média de preparo calculada sobre os últimos 1000 tickets, sem enviar o histórico inteiro.
+      tickets: s.tickets.slice(-1000).map((t) => ({ id: t.id, station: t.station, prepMs: t.prepMs })),
       products: [...new Set(s.products.map((p) => p.station))].map((station) => ({ station })),
     };
   throw new RuleError('Perfil inválido');

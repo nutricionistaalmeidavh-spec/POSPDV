@@ -25,6 +25,14 @@ const open = (s, id) => {
   return o;
 };
 const active = (s, table) => s.orders.find((o) => o.table === table && o.status === 'open');
+// Comanda/cartão físico: identificador livre (até 20 caracteres), único entre os pedidos abertos.
+export const cardOf = (v) => {
+  if (v === undefined || v === null || v === '') return null;
+  const c = String(v).trim().toUpperCase();
+  ok(/^[0-9A-Z-]{1,20}$/.test(c), 'Número de comanda inválido');
+  return c;
+};
+const openCard = (s, card) => s.orders.find((o) => o.card === card && o.status === 'open');
 const total = (o) => {
   o.subtotal = o.items.reduce((v, i) => v + i.total, 0);
   ok(int(o.subtotal), 'Valor fora do limite');
@@ -70,16 +78,25 @@ function dispatch(s, o, now) {
   }
 }
 export function board(s, now = Date.now(), limit = 360000) {
+  const orders = new Map(
+    s.orders.filter((o) => o.status === 'open' || o.status === 'paid').map((o) => [o.id, o]),
+  );
+  const tables = new Map(s.tables.map((t) => [t.id, t.name]));
   return s.tickets
     .filter((t) => !['delivered', 'cancelled'].includes(t.status))
-    .map((t) => ({
-      ...t,
-      local: s.orders.find((o) => o.id === t.orderId)?.table
-        ? s.tables.find((x) => x.id === s.orders.find((o) => o.id === t.orderId).table)?.name || 'Mesa'
-        : s.orders.find((o) => o.id === t.orderId)?.channel || 'Balcão',
-      column: t.status === 'preparing' && now - t.statusAt >= limit ? 'overdue' : t.status,
-      elapsed: Math.max(0, Math.floor((now - t.statusAt) / 1000)),
-    }))
+    .map((t) => {
+      const o = orders.get(t.orderId) || s.orders.find((x) => x.id === t.orderId);
+      return {
+        ...t,
+        local: o?.table
+          ? tables.get(o.table) || 'Mesa'
+          : o?.card
+            ? 'Comanda ' + o.card
+            : o?.channel || 'Balcão',
+        column: t.status === 'preparing' && now - t.statusAt >= limit ? 'overdue' : t.status,
+        elapsed: Math.max(0, Math.floor((now - t.statusAt) / 1000)),
+      };
+    })
     .sort((a, b) => Number(b.priority) - Number(a.priority) || a.createdAt - b.createdAt);
 }
 export function execute(s, action, p = {}, now = Date.now()) {
@@ -193,15 +210,20 @@ export function execute(s, action, p = {}, now = Date.now()) {
         ok(!active(s, t.id), 'Mesa ocupada');
         t.reserved = false;
       }
-      const channel = p.table ? 'Mesa' : p.channel || 'Balcão';
+      const card = cardOf(p.card);
+      if (card) ok(!openCard(s, card), 'Comanda ' + card + ' já está aberta');
+      const channel = p.table ? 'Mesa' : card && !p.channel ? 'Comanda' : p.channel || 'Balcão';
       ok(
-        ['Mesa', 'Balcão', 'Delivery', 'Retirada'].includes(channel) && (channel !== 'Mesa' || p.table),
+        ['Mesa', 'Comanda', 'Balcão', 'Delivery', 'Retirada'].includes(channel) &&
+          (channel !== 'Mesa' || p.table) &&
+          (channel !== 'Comanda' || card),
         'Canal inválido',
       );
       out = {
         id: id(),
         number: s.nextOrder++,
         table: p.table || null,
+        card,
         channel,
         status: 'open',
         items: [],
@@ -209,7 +231,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         discount: 0,
         total: 0,
         payments: [],
-        customer: '',
+        customer: typeof p.customer === 'string' ? p.customer.trim().slice(0, 120) : '',
         createdAt: now,
       };
       s.orders.push(out);
@@ -295,6 +317,18 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const o = open(s, p.id);
       ok(typeof p.customer === 'string' && p.customer.length <= 120, 'Cliente inválido');
       o.customer = p.customer;
+      out = o;
+      break;
+    }
+    case 'order.card': {
+      const o = open(s, p.id);
+      const card = cardOf(p.card);
+      if (card) {
+        const other = openCard(s, card);
+        ok(!other || other.id === o.id, 'Comanda ' + card + ' já está aberta');
+      }
+      ok(card || o.channel !== 'Comanda', 'Pedido de comanda exige o número do cartão');
+      o.card = card;
       out = o;
       break;
     }

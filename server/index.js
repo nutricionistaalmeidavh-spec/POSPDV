@@ -17,7 +17,8 @@ import { queueWorker } from './peripherals/queue.js';
 import { scaleExport } from './peripherals/exports.js';
 import { createRealtime } from './realtime.js';
 import { authenticateDevice, deviceState, deviceCommand, publicDevices } from './devices.js';
-import { report, shiftSummary } from './finance.js';
+import { report } from './finance.js';
+import { adminView, shiftSummaries } from './views.js';
 import { pdf, spreadsheet } from './reports.js';
 import { lanConfig, publicLan, saveLan, privateAddress } from './lan.js';
 import {
@@ -310,6 +311,7 @@ function handler(secure = false) {
           path.startsWith('/api/') &&
           ![
             '/api/state',
+            '/api/orders',
             '/api/command',
             '/api/hardware',
             '/api/hardware/weight',
@@ -339,7 +341,7 @@ function handler(secure = false) {
           view =
             user?.role === 'cashier'
               ? cashierState(s)
-              : { ...s, devices: publicDevices(s), users: publicUsers(s) };
+              : { ...adminView(s), devices: publicDevices(s), users: publicUsers(s) };
         return json(res, 200, {
           ...view,
           actor: { name: user.name, role: user.role },
@@ -348,7 +350,7 @@ function handler(secure = false) {
             user.role === 'admin'
               ? Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)]))
               : {},
-          shiftSummaries: view.shifts.map((sh) => ({ id: sh.id, ...shiftSummary(s, sh) })),
+          shiftSummaries: shiftSummaries(s, view.shifts),
         });
       }
       if (path === '/api/command' && req.method === 'POST') {
@@ -393,6 +395,38 @@ function handler(secure = false) {
         });
         changed();
         return json(res, 200, { result });
+      }
+      // Busca global e paginada de comandas direto no banco (índices), sem baixar o histórico.
+      if (path === '/api/orders' && req.method === 'GET') {
+        const num = (k) => {
+          const v = url.searchParams.get(k);
+          return v != null && /^\d{1,9}$/.test(v) ? Number(v) : null;
+        };
+        const s = store.read();
+        const sh = s.shifts.find((x) => x.closedAt == null);
+        const r = store.searchOrders({
+          q: url.searchParams.get('q') || '',
+          status: url.searchParams.get('status') || 'all',
+          limit: num('limit') ?? 30,
+          before: num('before'),
+          // Caixa enxerga só pedidos abertos e os do turno atual, como em /api/state.
+          shiftId: user?.role === 'cashier' ? (sh?.id ?? '') : null,
+        });
+        const tables = new Map(s.tables.map((t) => [t.id, t.name]));
+        const strip =
+          user?.role === 'cashier'
+            ? (o) => ({
+                ...o,
+                items: o.items.map(({ cost, costKnown, consumption, recipeKnown, ...i }) => i),
+              })
+            : (o) => o;
+        return json(res, 200, {
+          orders: r.orders.map((o) => ({
+            ...strip(o),
+            tableName: o.table ? tables.get(o.table) || null : null,
+          })),
+          next: r.next,
+        });
       }
       if (path === '/api/report' && req.method === 'GET') return json(res, 200, reportFor(store.read(), url));
       if (path === '/api/report.pdf' && req.method === 'GET')
@@ -636,7 +670,7 @@ hubs.push(
     tokens: commercialRequired ? [] : tokens,
     verifyDevice,
     authorizeAdmin: (req) => commercial.status().active && (!localAuth || !!sessions.get(req)),
-    initialRevision: store.read().events.length,
+    initialRevision: store.revision(),
   }),
 );
 if (cfg.enabled && cfg.cert && cfg.key) {
@@ -647,7 +681,7 @@ if (cfg.enabled && cfg.cert && cfg.key) {
       lan: true,
       secure: true,
       allowAddress: privateAddress,
-      initialRevision: store.read().events.length,
+      initialRevision: store.revision(),
     }),
   );
   remote.on('error', (e) => console.error('LAN TLS:', e.message));

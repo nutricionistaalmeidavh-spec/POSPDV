@@ -37,10 +37,17 @@ export function ticketText(s, t) {
   return [
     'POSPDV | PRODUÇÃO',
     '#' + t.number + ' - ' + clean(t.station),
-    clean(
-      s.tables.find((x) => x.id === s.orders.find((o) => o.id === t.orderId)?.table)?.name ||
-        s.orders.find((o) => o.id === t.orderId)?.channel,
-    ),
+    ...(() => {
+      const o = s.orders.find((x) => x.id === t.orderId);
+      const place = s.tables.find((x) => x.id === o?.table)?.name;
+      return [
+        clean(
+          [o?.card ? 'COMANDA ' + o.card : '', place || (o?.card ? '' : o?.channel)]
+            .filter(Boolean)
+            .join(' / '),
+        ),
+      ];
+    })(),
     ...t.items.flatMap((i) => [
       i.qty + ' x ' + clean(i.name),
       ...i.options.map(clean),
@@ -55,7 +62,7 @@ export function enqueue(s, printer, key, text, now, meta = {}) {
     id: randomUUID(),
     key,
     printerId: printer.id,
-    printer: structuredClone(printer),
+    printer: JSON.parse(JSON.stringify(printer)),
     text,
     status: 'pending',
     attempts: 0,

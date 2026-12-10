@@ -19,7 +19,8 @@ for (const count of [10000, 50000, 100000]) {
     store.command('order.pay', { id: order.id, payments: [{ method: 'pix', amount: 1000 }] });
     const start = performance.now();
     store.command('benchmark.seed', {}, (state) => {
-      const template = state.orders[0];
+      // Cópia simples: o estado do comando é observado por Proxy (não clonável por structuredClone).
+      const template = JSON.parse(JSON.stringify(state.orders[0]));
       for (let i = 2; i <= count; i++) {
         const o = structuredClone(template);
         o.id = 'benchmark-' + i;
