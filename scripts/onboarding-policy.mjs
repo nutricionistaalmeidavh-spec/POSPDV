@@ -5,14 +5,7 @@ function relevant(path) {
   );
 }
 
-export function checkTourPolicy({
-  files,
-  before,
-  after,
-  pages,
-  exceptions = [],
-  previousExceptions = [],
-}) {
+export function checkTourPolicy({ files, before, after, pages, exceptions = [], previousExceptions = [] }) {
   const errors = [];
   const affected = files.filter(relevant);
   const pageSet = new Set(pages);
