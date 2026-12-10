@@ -1,5 +1,5 @@
 name: Format POSPDV branch
-# P16/P17/P19: updater, pairing and load validation
+# P18/P19: QA com fotos, LAN real e benchmark
 on:
   push:
     branches: [feat/pospdv-hardening-commercial]
@@ -30,3 +30,10 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - run: npm run test:perf
+      - run: npm run test:visual
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: POSPDV-QA-visual-performance
+          path: qa-artifacts/
