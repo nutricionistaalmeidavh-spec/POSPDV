@@ -34,7 +34,7 @@ export const cardOf = (v) => {
   return c;
 };
 const openCard = (s, card) => s.orders.find((o) => o.card === card && o.status === 'open');
-const total = (o) => {
+export const total = (o) => {
   o.subtotal = o.items.reduce((v, i) => v + i.total, 0);
   ok(int(o.subtotal), 'Valor fora do limite');
   ok(o.discount <= o.subtotal, 'Desconto superior ao subtotal');
