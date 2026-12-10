@@ -375,6 +375,12 @@ export const guides = [
         'Confira e receba',
         'Confirme apenas as quantidades realmente recebidas. O saldo fica pendente para nova conferência; cada recebimento atualiza o estoque e gera a conta correspondente. Para devolver, selecione o recebimento, a quantidade e o motivo; confira o crédito financeiro.',
       ),
+      step(
+        'compras.html',
+        '#purchases',
+        'Revise compras antigas',
+        'Quando não for possível comprovar a origem de um recebimento antigo, o aviso é exibido e nenhum saldo é alterado.',
+      ),
     ],
   },
   {

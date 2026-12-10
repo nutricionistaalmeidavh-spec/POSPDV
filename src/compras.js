@@ -66,7 +66,8 @@ async function refresh() {
     const detail = p.lines.map((l) => l.name + ' × ' + l.qty / 1000 + ' ' + l.unit).join(', ');
     row(
       $('purchases'),
-      p.supplierName + ' · ' + status + ' · ' + money(p.total) + ' · ' + p.due + ' · ' + detail,
+      p.supplierName + ' · ' + status + ' · ' + money(p.total) + ' · ' + p.due + ' · ' + detail +
+        (p.migrationWarning ? ' · Revisão de compra antiga: ' + p.migrationWarning : ''),
       ...controls,
     );
   }
