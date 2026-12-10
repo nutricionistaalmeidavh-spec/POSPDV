@@ -2,13 +2,13 @@ import {WebSocketServer,WebSocket} from 'ws';
 import {authenticate} from './waiter.js';
 const localAddress=a=>['127.0.0.1','::1','::ffff:127.0.0.1'].includes(a);
 const localHost=h=>/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(h||'');
-export function createRealtime(server,{tokens=[],initialRevision=0,lan=false,secure=false,verifyDevice=null,authorizeAdmin=()=>true}){
+export function createRealtime(server,{tokens=[],initialRevision=0,lan=false,secure=false,verifyDevice=null,authorizeAdmin=()=>true,allowAddress=()=>true}){
  let revision=initialRevision;const wss=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false,clientTracking:true});
  const reject=(socket,status=403)=>socket.end('HTTP/1.1 '+status+' '+(status===503?'Service Unavailable':'Forbidden')+'\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
  function send(ws,msg){if(ws.readyState!==WebSocket.OPEN)return;if(ws.bufferedAmount>65536){ws.terminate();return;}ws.send(JSON.stringify(msg),err=>{if(err)ws.terminate();});}
  function ready(ws){ws.authorized=true;send(ws,{type:'ready',revision});}
  const onUpgrade=(req,socket,head)=>{
-  socket.on('error',()=>socket.destroy());const path=req.url;
+  socket.on('error',()=>socket.destroy());const path=req.url;if(!allowAddress(req.socket.remoteAddress))return reject(socket);
   if(!['/ws/admin','/ws/waiter','/ws/kitchen'].includes(path)||req.headers.origin!==(secure?'https://':'http://')+req.headers.host)return reject(socket);
   const local=localAddress(req.socket.remoteAddress)&&localHost(req.headers.host);
   if(path==='/ws/admin'&&(!local||secure||!authorizeAdmin(req))||path!=='/ws/admin'&&!lan&&!local)return reject(socket);

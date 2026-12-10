@@ -8,7 +8,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run check
       - run: npm test
       - run: npx playwright install --with-deps chromium
@@ -18,5 +18,3 @@ jobs:
         with:
           name: POSPDV-QA-screenshots
           path: qa-artifacts/
-      - name: Emit lockfile for versioning
-        run: cat package-lock.json
