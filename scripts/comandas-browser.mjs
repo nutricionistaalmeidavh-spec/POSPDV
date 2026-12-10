@@ -70,6 +70,7 @@ try {
   await page.locator('[data-product="1001"]').click();
   await page.locator('#item-form button.primary, #item-form button:not([type])').first().click();
   await page.locator('#items', { hasText: 'Chopp' }).waitFor();
+  await page.locator('#service-line', { hasText: '1,20' }).waitFor();
   await page.locator('#cards [data-order]', { hasText: 'Comanda 33' }).waitFor();
 
   // Caixa: F3 busca a comanda 33 e a retoma; também abre a 34 direto pela busca.
@@ -87,7 +88,7 @@ try {
 
   // Verifica taxa, saldo e repasse via interface em banco isolado.
   await page.goto(base + '/comandas.html');
-  await page.locator('#orders tr', { hasText: 'Comanda 33' }).click();
+  await page.locator('#orders tr', { hasText: 'Comanda 33' }).getByRole('button', { name: 'Ver' }).click();
   await page.locator('#details', { hasText: 'Ana' }).waitFor();
   const state = await (await fetch(base + '/api/state')).json();
   const serviceOrder = state.orders.find((o) => o.card === '33');
@@ -113,7 +114,9 @@ try {
   await page.selectOption('#filter', 'paid');
   await page.locator('#search').fill('Hist');
   await page.locator('#orders tr', { hasText: 'Hist 119' }).waitFor();
-  assert.equal(await page.locator('#orders tr', { hasText: 'Hist' }).count(), 50);
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('#orders tr')].filter((r) => /Hist/.test(r.textContent)).length === 50,
+  );
   await page.getByRole('button', { name: 'Carregar mais' }).click();
   await page.locator('#orders tr', { hasText: 'Hist 69' }).waitFor();
   await page.locator('#search').fill('Hist 7');
