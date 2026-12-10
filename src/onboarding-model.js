@@ -122,6 +122,12 @@ export const guides = [
       ),
       step(
         'estoque.html',
+        '#stock-logistics',
+        'Locais e reservas',
+        'Separe estoque principal e depósitos. Transfira os lotes, registre reservas e libere o saldo antes do consumo. A produção utiliza o estoque principal livre.',
+      ),
+      step(
+        'estoque.html',
         '#spreadsheet-open',
         'Exporte ou edite os registros',
         'Use Exportar Excel, Exportar CSV ou Editar planilha atual. As alterações em lote só são aplicadas após a confirmação.',

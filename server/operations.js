@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
+import { stockLogistics } from './stock-logistics.js';
 import { purchasing } from './purchases.js';
 import { planBatches, applyBatches, batchOperation } from './peripherals/batches.js';
 const check = (v, m) => {
@@ -14,6 +15,10 @@ const find = (a, key, val) => {
 };
 export function upgrade(s) {
   s.ingredients ??= [];
+  s.stockLocations ??= [{ id: 'main', name: 'Estoque principal', active: true }];
+  s.stockBins ??= [];
+  s.stockReservations ??= [];
+  s.stockTransfers ??= [];
   s.suppliers ??= [];
   s.purchases ??= [];
   s.recipes ??= [];
@@ -114,6 +119,7 @@ export function estimateCost(s, code) {
   );
 }
 export function operation(s, a, p, now) {
+  if (a.startsWith('location.') || a.startsWith('reservation.')) return stockLogistics(s, a, p, now);
   if (a.startsWith('supplier.') || a.startsWith('purchase.'))
     return purchasing(s, a, p, now, (action, data) => operation(s, action, data, now));
   switch (a) {

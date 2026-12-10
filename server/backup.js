@@ -1,3 +1,4 @@
+import { availableAt, stockAt, MAIN } from './stock-logistics.js';
 import { createHash } from 'node:crypto';
 import { RuleError } from './domain.js';
 const arrays = [
@@ -98,6 +99,25 @@ export function validateBackup(b) {
     ),
     'Compras inválidas',
   );
+  for (const key of ['stockLocations', 'stockBins', 'stockTransfers', 'stockReservations']) {
+    if (s[key] !== undefined) assert(Array.isArray(s[key]) && unique(s[key], 'id'), 'Registro logístico inválido: ' + key);
+  }
+  if (s.stockLocations) {
+    assert(s.stockLocations.some((x) => x.id === MAIN && x.active), 'Estoque principal ausente');
+    assert((s.stockBins || []).every((b) => num(b.qty) && b.locationId !== MAIN &&
+      s.stockLocations.some((l) => l.id === b.locationId) && s.ingredients.some((i) => i.code === b.code) &&
+      (b.batchId === null || s.batches.some((l) => l.id === b.batchId && l.code === b.code))), 'Saldo por local inválido');
+    assert((s.stockReservations || []).every((r) => num(r.qty) && r.qty > 0 && ['active', 'released'].includes(r.status) &&
+      s.stockLocations.some((l) => l.id === r.locationId) && s.ingredients.some((i) => i.code === r.code) &&
+      (r.batchId === null || s.batches.some((b) => b.id === r.batchId && b.code === r.code))), 'Reserva inválida');
+    for (const i of s.ingredients) {
+      for (const batchId of [null, ...s.batches.filter((b) => b.code === i.code).map((b) => b.id)]) {
+        for (const l of s.stockLocations)
+          assert(stockAt(s, l.id, i.code, batchId) >= 0 && availableAt(s, l.id, i.code, batchId) >= 0,
+            'Reserva ou transferência acima do saldo');
+      }
+    }
+  }
   assert(
     s.products.every(
       (p) =>

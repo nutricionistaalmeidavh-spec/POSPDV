@@ -1,3 +1,4 @@
+import { availableAt, MAIN } from './stock-logistics.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
 import { finance } from './finance.js';
@@ -206,8 +207,8 @@ export function purchasing(s, action, p, now, move) {
       const i = s.ingredients.find((x) => x.code === r.code);
       check(i && i.qty >= r.qty && (i.unit !== 'un' || r.qty % 1000 === 0), 'Estoque insuficiente');
       const batch = original.batchId ? s.batches.find((b) => b.id === original.batchId) : null;
-      if (original.lot) check(batch && batch.qty >= r.qty, 'Saldo do lote insuficiente');
-      else check(i.qty - s.batches.filter((b) => b.code === i.code).reduce((n, b) => n + b.qty, 0) >= r.qty, 'Saldo sem lote insuficiente');
+      if (original.lot) check(batch && availableAt(s, MAIN, i.code, batch.id) >= r.qty, 'Saldo livre do lote insuficiente no estoque principal');
+      else check(availableAt(s, MAIN, i.code, null) >= r.qty, 'Saldo livre sem lote insuficiente no estoque principal');
       const total = Math.round((returned + r.qty) * original.total / original.qty) -
         Math.round(returned * original.total / original.qty);
       return { code: r.code, qty: r.qty, total, batchId: batch?.id || null, cost: original.cost };
