@@ -366,7 +366,10 @@ export function execute(s, action, p = {}, now = Date.now()) {
     }
     case 'order.waiter': {
       const o = open(s, p.id);
-      ok(['Mesa', 'Comanda'].includes(o.channel) || (o.channel === 'Balcão' && o.card), 'Vincule apenas mesas ou comandas');
+      ok(
+        ['Mesa', 'Comanda'].includes(o.channel) || (o.channel === 'Balcão' && o.card),
+        'Vincule apenas mesas ou comandas',
+      );
       const d = p.waiterId == null ? null : find(s.devices, 'id', p.waiterId);
       ok(!d || (d.active && d.role === 'waiter'), 'Garçom indisponível');
       const previous = o.waiter || null;
