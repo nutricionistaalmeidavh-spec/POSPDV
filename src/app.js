@@ -15,7 +15,11 @@ function render() {
   $('atendente').textContent = data?.actor?.name || 'ADMIN';
   if (data?.actor?.role === 'cashier') {
     for (const b of document.querySelectorAll('.nav button'))
-      if (['Produtos', 'Estoque', 'BI'].includes(b.textContent.trim())) b.hidden = true;
+      if (
+        ['Produtos', 'Estoque', 'BI'].includes(b.textContent.trim()) &&
+        !(b.textContent.trim() === 'Produtos' && data.actor.catalogAllowed)
+      )
+        b.hidden = true;
     document.querySelector('[aria-label="Configurações"]').hidden = true;
     for (const a of document.querySelectorAll('#menu a'))
       if (
@@ -27,7 +31,8 @@ function render() {
           'relatorios.html',
           'configuracoes.html',
           'garcom.html',
-        ].includes(a.getAttribute('href'))
+        ].includes(a.getAttribute('href')) &&
+        !(a.getAttribute('href') === 'catalogo.html' && data.actor.catalogAllowed)
       )
         a.hidden = true;
   }
