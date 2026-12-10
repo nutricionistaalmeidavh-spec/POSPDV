@@ -1,1 +1,284 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POSPDV — Equipamentos</title><link rel="stylesheet" href="nexus.css"><link rel="stylesheet" href="operacao.css"></head><body class="light"><div class="shell"><div class="brand">POSPDV<small>RESTAURANTE</small></div><header class="topbar"><b>POSPDV | Equipamentos</b><div class="grow"></div><span id="connection" class="pill" role="status">Conectando…</span></header><nav class="side"><a href="index.html" >Caixa</a><a href="catalogo.html" >Produtos e combos</a><a href="mesas.html" >Mesas</a><a href="comandas.html" >Comandas</a><a href="kds.html" >Cozinha (KDS)</a><a href="estoque.html" >Estoque</a><a href="fichas.html" >Fichas técnicas</a><a href="delivery.html" >Delivery</a><a href="garcom.html" >Garçons</a><a href="financeiro.html" >Financeiro</a><a href="relatorios.html" >Relatórios e BI</a><a href="equipamentos.html" class="on" aria-current="page">Equipamentos</a><a href="configuracoes.html" >Configurações</a></nav><main class="main"><header class="page-head"><div><h1>Equipamentos e periféricos</h1><p>Impressão por estação, balanças, gaveta e etiquetas.</p></div></header><p id="feedback" role="status" hidden></p><section class="metrics" id="metrics"></section><div class="layout"><section class="panel"><h2>Comprovantes e gaveta</h2><p id="printer-status"></p><label class="field">Comanda<select id="orders"></select></label><label class="field">Impressora<select id="receipt-printer"></select></label><div class="actions" style="margin-top:12px"><button id="raw-print" class="btn primary">Imprimir pela fila</button><button id="preview" class="btn">Visualizar / imprimir</button><button id="drawer" class="btn">Abrir gaveta</button><button id="reprint" class="btn" data-admin>Reimprimir</button></div><p class="muted">Comprovante não fiscal. A fila registra o envio; não confirma papel impresso.</p></section><section class="panel"><h2>Balança e diagnóstico</h2><p id="scale-status"></p><div class="actions"><button id="connect" class="btn" data-admin>Conectar</button><button id="disconnect" class="btn" data-admin>Desconectar</button><button id="read" class="btn primary">Capturar peso estável</button><button id="diagnose" class="btn">Diagnóstico</button></div><label class="field">Peso manual (kg)<input id="weight" inputmode="decimal" placeholder="0,425 kg"></label><button id="validate" class="btn">Validar peso</button><p id="weight-result" role="status"></p><pre id="scale-raw" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></section></div><section class="panel" data-admin style="margin-top:14px"><h2>Configuração da balança e gaveta</h2><form id="scale-form"><div class="formrow"><label class="field">Porta COM<input name="path" placeholder="COM3" list="ports"><datalist id="ports"></datalist></label><label class="field">Baud<select name="baud"><option>1200</option><option>2400</option><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label><label class="field">Protocolo<select name="protocol"><option value="stream">Streaming decimal</option><option value="request">Genérico ENQ (05)</option><option value="toledo">Toledo</option><option value="filizola">Filizola</option><option value="ramuza-generic">Ramuza — genérico ENQ</option></select></label></div><button type="button" class="btn" id="list-ports">Detectar portas COM</button><div class="formrow"><label class="field">Divisor inteiro<select name="divisor"><option>1</option><option>10</option><option>100</option><option>1000</option></select></label><label class="field">Bits de dados<select name="dataBits"><option>7</option><option>8</option></select></label><label class="field">Stop bits<select name="stopBits"><option>1</option><option>2</option></select></label><label class="field">Paridade<select name="parity"><option value="none">Nenhuma</option><option value="even">Par</option><option value="odd">Ímpar</option></select></label></div><label class="field">Perfil de etiquetas pesáveis<select name="labelMode"><option value="off">Desativado</option><option value="weight">Nexus peso (5+6)</option><option value="price">Nexus preço (5+6)</option><option value="extended">Nexus estendido (4+6)</option><option value="legacy">Legado preço (5+5)</option><option value="legacy-weight">Legado peso (5+5)</option><option value="nexus2-weight">Nexus 2.0 peso (5+5)</option><option value="nexus2-price">Nexus 2.0 preço (5+5)</option></select></label><div class="formrow"><label class="field">Pino da gaveta<select name="drawerPin"><option>0</option><option>1</option></select></label><label class="field">Pulso ligado (2 ms)<input type="number" name="drawerOn" min="1" max="250" required></label><label class="field">Pulso desligado (2 ms)<input type="number" name="drawerOff" min="1" max="250" required></label></div><label><input type="checkbox" name="drawerCashier"> Permitir abertura manual pelo caixa com turno aberto</label><br><label><input type="checkbox" name="drawerAuto"> Abrir automaticamente após pagamento em dinheiro (perfil de caixa com gaveta e autoimpressão)</label><div class="actions"><button class="btn primary">Salvar configuração</button></div></form><p class="muted">Ramuza: perfil genérico configurável, não homologação nominal. Confira o manual, cabo, protocolo, unidade e estabilidade.</p></section><section class="panel" data-admin style="margin-top:14px"><h2>Perfis de impressão</h2><form id="printer-form"><div class="formrow"><label class="field">Nome<input name="name" required maxlength="120"></label><label class="field">Destino<select name="purpose"><option value="receipt">Caixa / comprovante</option><option value="station">Estação de preparo</option><option value="delivery">Delivery</option></select></label><label class="field">Estação<input name="station" list="stations" placeholder="Chapa"><datalist id="stations"></datalist></label></div><div class="formrow"><label class="field">Transporte<select name="transport"><option value="tcp">Rede TCP/IP</option><option value="windows">Fila Windows (USB/rede)</option><option value="serial">Serial / COM</option></select></label><label class="field">Papel<select name="paper"><option>58mm</option><option selected>80mm</option><option value="a4-half">A4 meia folha</option></select></label></div><div class="formrow"><label class="field" data-transport="tcp">IP privado<input name="host" placeholder="192.168.1.50"></label><label class="field" data-transport="tcp">Porta TCP<input name="port" type="number" value="9100" min="1" max="65535"></label><label class="field" data-transport="windows">Fila instalada<input name="queue" list="queues"><datalist id="queues"></datalist></label><label class="field" data-transport="serial">COM<input name="path" list="ports"></label><label class="field" data-transport="serial">Baud<select name="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option></select></label></div><button type="button" id="list-queues" class="btn">Detectar impressoras Windows</button><div style="margin:12px 0"><label><input type="checkbox" name="auto"> Imprimir automaticamente</label> <label><input type="checkbox" name="active" checked> Ativa</label> <label><input type="checkbox" name="drawer"> Gaveta conectada</label></div><div class="actions"><button class="btn primary">Salvar impressora</button><button class="btn" type="button" id="new-printer">Novo perfil</button></div></form><div class="listbox" style="margin-top:12px"><table><thead><tr><th>Nome</th><th>Destino</th><th>Transporte / papel</th><th>Auto</th><th>Ações</th></tr></thead><tbody id="profiles"></tbody></table></div></section><section class="panel" style="margin-top:14px"><h2>Fila de impressão</h2><p class="muted">Envios interrompidos ou com falha ficam indeterminados; confira o equipamento antes de repetir.</p><div class="listbox"><table><thead><tr><th>Horário</th><th>Impressora</th><th>Estado</th><th>Tentativas</th><th>Ações</th></tr></thead><tbody id="jobs"></tbody></table></div></section><section class="panel" style="margin-top:14px"><h2>Etiquetas de produtos</h2><form id="label-form"><label class="field">Produto<select id="label-product" required></select></label><div class="formrow"><label class="field">Largura mm<input name="width" type="number" min="30" max="100" value="60" required></label><label class="field">Altura mm<input name="height" type="number" min="25" max="100" value="40" required></label><label class="field">Cópias<input name="copies" type="number" min="1" max="100" value="1" required></label></div><button class="btn primary" id="label">Imprimir etiquetas</button></form><div class="actions" data-admin><a class="btn" href="/api/hardware/toledo">Exportar Toledo</a><a class="btn" href="/api/hardware/urano">Exportar Urano</a><a class="btn" href="lotes.html">Lotes e validade</a></div><p class="muted">EAN-8/EAN-13 ou Code 128. Etiquetas usam o driver do sistema e o tamanho configurado no diálogo.</p></section></main></div><script type="module" src="equipamentos.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>POSPDV — Equipamentos</title>
+    <link rel="stylesheet" href="nexus.css" />
+    <link rel="stylesheet" href="operacao.css" />
+  </head>
+  <body class="light">
+    <div class="shell">
+      <div class="brand">POSPDV<small>RESTAURANTE</small></div>
+      <header class="topbar">
+        <b>POSPDV | Equipamentos</b>
+        <div class="grow"></div>
+        <span id="connection" class="pill" role="status">Conectando…</span>
+      </header>
+      <nav class="side">
+        <a href="index.html">Caixa</a><a href="catalogo.html">Produtos e combos</a
+        ><a href="mesas.html">Mesas</a><a href="comandas.html">Comandas</a><a href="kds.html">Cozinha (KDS)</a
+        ><a href="estoque.html">Estoque</a><a href="fichas.html">Fichas técnicas</a
+        ><a href="delivery.html">Delivery</a><a href="garcom.html">Garçons</a
+        ><a href="financeiro.html">Financeiro</a><a href="relatorios.html">Relatórios e BI</a
+        ><a href="equipamentos.html" class="on" aria-current="page">Equipamentos</a
+        ><a href="configuracoes.html">Configurações</a>
+      </nav>
+      <main class="main">
+        <header class="page-head">
+          <div>
+            <h1>Equipamentos e periféricos</h1>
+            <p>Impressão por estação, balanças, gaveta e etiquetas.</p>
+          </div>
+        </header>
+        <p id="feedback" role="status" hidden></p>
+        <section class="metrics" id="metrics"></section>
+        <div class="layout">
+          <section class="panel">
+            <h2>Comprovantes e gaveta</h2>
+            <p id="printer-status"></p>
+            <label class="field">Comanda<select id="orders"></select></label
+            ><label class="field">Impressora<select id="receipt-printer"></select></label>
+            <div class="actions" style="margin-top: 12px">
+              <button id="raw-print" class="btn primary">Imprimir pela fila</button
+              ><button id="preview" class="btn">Visualizar / imprimir</button
+              ><button id="drawer" class="btn">Abrir gaveta</button
+              ><button id="reprint" class="btn" data-admin>Reimprimir</button>
+            </div>
+            <p class="muted">Comprovante não fiscal. A fila registra o envio; não confirma papel impresso.</p>
+          </section>
+          <section class="panel">
+            <h2>Balança e diagnóstico</h2>
+            <p id="scale-status"></p>
+            <div class="actions">
+              <button id="connect" class="btn" data-admin>Conectar</button
+              ><button id="disconnect" class="btn" data-admin>Desconectar</button
+              ><button id="read" class="btn primary">Capturar peso estável</button
+              ><button id="diagnose" class="btn">Diagnóstico</button>
+            </div>
+            <label class="field"
+              >Peso manual (kg)<input id="weight" inputmode="decimal" placeholder="0,425 kg" /></label
+            ><button id="validate" class="btn">Validar peso</button>
+            <p id="weight-result" role="status"></p>
+            <pre id="scale-raw" style="white-space: pre-wrap; overflow-wrap: anywhere"></pre>
+          </section>
+        </div>
+        <section class="panel" data-admin style="margin-top: 14px">
+          <h2>Configuração da balança e gaveta</h2>
+          <form id="scale-form">
+            <div class="formrow">
+              <label class="field"
+                >Porta COM<input name="path" placeholder="COM3" list="ports" /><datalist
+                  id="ports"
+                ></datalist></label
+              ><label class="field"
+                >Baud<select name="baud">
+                  <option>1200</option>
+                  <option>2400</option>
+                  <option>4800</option>
+                  <option>9600</option>
+                  <option>19200</option>
+                  <option>38400</option>
+                  <option>57600</option>
+                  <option>115200</option>
+                </select></label
+              ><label class="field"
+                >Protocolo<select name="protocol">
+                  <option value="stream">Streaming decimal</option>
+                  <option value="request">Genérico ENQ (05)</option>
+                  <option value="toledo">Toledo</option>
+                  <option value="filizola">Filizola</option>
+                  <option value="ramuza-generic">Ramuza — genérico ENQ</option>
+                </select></label
+              >
+            </div>
+            <button type="button" class="btn" id="list-ports">Detectar portas COM</button>
+            <div class="formrow">
+              <label class="field"
+                >Divisor inteiro<select name="divisor">
+                  <option>1</option>
+                  <option>10</option>
+                  <option>100</option>
+                  <option>1000</option>
+                </select></label
+              ><label class="field"
+                >Bits de dados<select name="dataBits">
+                  <option>7</option>
+                  <option>8</option>
+                </select></label
+              ><label class="field"
+                >Stop bits<select name="stopBits">
+                  <option>1</option>
+                  <option>2</option>
+                </select></label
+              ><label class="field"
+                >Paridade<select name="parity">
+                  <option value="none">Nenhuma</option>
+                  <option value="even">Par</option>
+                  <option value="odd">Ímpar</option>
+                </select></label
+              >
+            </div>
+            <label class="field"
+              >Perfil de etiquetas pesáveis<select name="labelMode">
+                <option value="off">Desativado</option>
+                <option value="weight">Nexus peso (5+6)</option>
+                <option value="price">Nexus preço (5+6)</option>
+                <option value="extended">Nexus estendido (4+6)</option>
+                <option value="legacy">Legado preço (5+5)</option>
+                <option value="legacy-weight">Legado peso (5+5)</option>
+                <option value="nexus2-weight">Nexus 2.0 peso (5+5)</option>
+                <option value="nexus2-price">Nexus 2.0 preço (5+5)</option>
+              </select></label
+            >
+            <div class="formrow">
+              <label class="field"
+                >Pino da gaveta<select name="drawerPin">
+                  <option>0</option>
+                  <option>1</option>
+                </select></label
+              ><label class="field"
+                >Pulso ligado (2 ms)<input type="number" name="drawerOn" min="1" max="250" required /></label
+              ><label class="field"
+                >Pulso desligado (2 ms)<input type="number" name="drawerOff" min="1" max="250" required
+              /></label>
+            </div>
+            <label
+              ><input type="checkbox" name="drawerCashier" /> Permitir abertura manual pelo caixa com turno
+              aberto</label
+            ><br /><label
+              ><input type="checkbox" name="drawerAuto" /> Abrir automaticamente após pagamento em dinheiro
+              (perfil de caixa com gaveta e autoimpressão)</label
+            >
+            <div class="actions"><button class="btn primary">Salvar configuração</button></div>
+          </form>
+          <p class="muted">
+            Ramuza: perfil genérico configurável, não homologação nominal. Confira o manual, cabo, protocolo,
+            unidade e estabilidade.
+          </p>
+        </section>
+        <section class="panel" data-admin style="margin-top: 14px">
+          <h2>Perfis de impressão</h2>
+          <form id="printer-form">
+            <div class="formrow">
+              <label class="field">Nome<input name="name" required maxlength="120" /></label
+              ><label class="field"
+                >Destino<select name="purpose">
+                  <option value="receipt">Caixa / comprovante</option>
+                  <option value="station">Estação de preparo</option>
+                  <option value="delivery">Delivery</option>
+                </select></label
+              ><label class="field"
+                >Estação<input name="station" list="stations" placeholder="Chapa" /><datalist
+                  id="stations"
+                ></datalist
+              ></label>
+            </div>
+            <div class="formrow">
+              <label class="field"
+                >Transporte<select name="transport">
+                  <option value="tcp">Rede TCP/IP</option>
+                  <option value="windows">Fila Windows (USB/rede)</option>
+                  <option value="serial">Serial / COM</option>
+                </select></label
+              ><label class="field"
+                >Papel<select name="paper">
+                  <option>58mm</option>
+                  <option selected>80mm</option>
+                  <option value="a4-half">A4 meia folha</option>
+                </select></label
+              >
+            </div>
+            <div class="formrow">
+              <label class="field" data-transport="tcp"
+                >IP privado<input name="host" placeholder="192.168.1.50" /></label
+              ><label class="field" data-transport="tcp"
+                >Porta TCP<input name="port" type="number" value="9100" min="1" max="65535" /></label
+              ><label class="field" data-transport="windows"
+                >Fila instalada<input name="queue" list="queues" /><datalist id="queues"></datalist></label
+              ><label class="field" data-transport="serial">COM<input name="path" list="ports" /></label
+              ><label class="field" data-transport="serial"
+                >Baud<select name="baud">
+                  <option>9600</option>
+                  <option>19200</option>
+                  <option>38400</option>
+                  <option>57600</option>
+                  <option>115200</option>
+                </select></label
+              >
+            </div>
+            <button type="button" id="list-queues" class="btn">Detectar impressoras Windows</button>
+            <div style="margin: 12px 0">
+              <label><input type="checkbox" name="auto" /> Imprimir automaticamente</label>
+              <label><input type="checkbox" name="active" checked /> Ativa</label>
+              <label><input type="checkbox" name="drawer" /> Gaveta conectada</label>
+            </div>
+            <div class="actions">
+              <button class="btn primary">Salvar impressora</button
+              ><button class="btn" type="button" id="new-printer">Novo perfil</button>
+            </div>
+          </form>
+          <div class="listbox" style="margin-top: 12px">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Destino</th>
+                  <th>Transporte / papel</th>
+                  <th>Auto</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="profiles"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel" style="margin-top: 14px">
+          <h2>Fila de impressão</h2>
+          <p class="muted">
+            Envios interrompidos ou com falha ficam indeterminados; confira o equipamento antes de repetir.
+          </p>
+          <div class="listbox">
+            <table>
+              <thead>
+                <tr>
+                  <th>Horário</th>
+                  <th>Impressora</th>
+                  <th>Estado</th>
+                  <th>Tentativas</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="jobs"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel" style="margin-top: 14px">
+          <h2>Etiquetas de produtos</h2>
+          <form id="label-form">
+            <label class="field">Produto<select id="label-product" required></select></label>
+            <div class="formrow">
+              <label class="field"
+                >Largura mm<input name="width" type="number" min="30" max="100" value="60" required /></label
+              ><label class="field"
+                >Altura mm<input name="height" type="number" min="25" max="100" value="40" required /></label
+              ><label class="field"
+                >Cópias<input name="copies" type="number" min="1" max="100" value="1" required
+              /></label>
+            </div>
+            <button class="btn primary" id="label">Imprimir etiquetas</button>
+          </form>
+          <div class="actions" data-admin>
+            <a class="btn" href="/api/hardware/toledo">Exportar Toledo</a
+            ><a class="btn" href="/api/hardware/urano">Exportar Urano</a
+            ><a class="btn" href="lotes.html">Lotes e validade</a>
+          </div>
+          <p class="muted">
+            EAN-8/EAN-13 ou Code 128. Etiquetas usam o driver do sistema e o tamanho configurado no diálogo.
+          </p>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="equipamentos.js"></script>
+  </body>
+</html>

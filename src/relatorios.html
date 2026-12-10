@@ -1,1 +1,97 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POSPDV — Relatórios e inteligência comercial</title><link rel="stylesheet" href="nexus.css"><link rel="stylesheet" href="operacao.css"></head><body class="light"><div class="shell"><div class="brand">POSPDV<small>RESTAURANTE</small></div><header class="topbar"><b>POSPDV | Relatórios e inteligência comercial</b><div class="grow"></div><span id="connection" class="pill" role="status">Conectando…</span></header><nav class="side"><a href="index.html" >Caixa</a><a href="catalogo.html" >Produtos e combos</a><a href="mesas.html" >Mesas</a><a href="comandas.html" >Comandas</a><a href="kds.html" >Cozinha (KDS)</a><a href="estoque.html" >Estoque</a><a href="fichas.html" >Fichas técnicas</a><a href="delivery.html" >Delivery</a><a href="garcom.html" >Garçons</a><a href="financeiro.html" >Financeiro</a><a href="relatorios.html" class="on" aria-current="page">Relatórios e BI</a><a href="equipamentos.html" >Equipamentos</a><a href="configuracoes.html" >Configurações</a></nav><main class="main"><header class="page-head"><div><h1>Relatórios e inteligência comercial</h1><p>Faturamento, CMV, resultado gerencial e desempenho operacional.</p></div></header><p id="feedback" role="status" hidden></p><section class="panel"><form id="period" class="formrow"><label class="field">De<input name="from" type="date" required></label><label class="field">Até<input name="to" type="date" required></label><button class="btn primary">Aplicar período</button><a class="btn" id="pdf" href="#">PDF</a><a class="btn" id="xlsx" href="#">Excel (.xlsx)</a></form></section><section class="metrics" id="metrics" style="margin-top:14px"></section><div class="layout"><section class="panel"><h2>Resultado gerencial</h2><div id="dre"></div><p id="warning" class="muted"></p></section><section class="panel"><h2>Recebimentos e pagamentos</h2><div id="flow"></div><h3>Faturamento por canal</h3><div id="channels"></div></section></div><div class="layout" style="margin-top:14px"><section class="panel"><h2>Horários de movimento</h2><div id="hours" class="hour-chart"></div><p class="muted">Receita das comandas pagas por hora local.</p></section><section class="panel"><h2>Ranking de produtos</h2><div class="listbox"><table><thead><tr><th>Produto</th><th>Quantidade</th><th>Receita bruta</th><th>CMV</th></tr></thead><tbody id="products"></tbody></table></div></section></div><div class="layout" style="margin-top:14px"><section class="panel"><h2>Cozinha</h2><div id="stations"></div><h2 style="margin-top:16px">Entregadores</h2><div id="drivers"></div></section><section class="panel"><h2>Garçons</h2><div id="waiters"></div><p class="muted">Indicadores de itens atribuídos ao garçom desde a implantação da auditoria.</p></section></div></main></div><script type="module" src="relatorios.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>POSPDV — Relatórios e inteligência comercial</title>
+    <link rel="stylesheet" href="nexus.css" />
+    <link rel="stylesheet" href="operacao.css" />
+  </head>
+  <body class="light">
+    <div class="shell">
+      <div class="brand">POSPDV<small>RESTAURANTE</small></div>
+      <header class="topbar">
+        <b>POSPDV | Relatórios e inteligência comercial</b>
+        <div class="grow"></div>
+        <span id="connection" class="pill" role="status">Conectando…</span>
+      </header>
+      <nav class="side">
+        <a href="index.html">Caixa</a><a href="catalogo.html">Produtos e combos</a
+        ><a href="mesas.html">Mesas</a><a href="comandas.html">Comandas</a><a href="kds.html">Cozinha (KDS)</a
+        ><a href="estoque.html">Estoque</a><a href="fichas.html">Fichas técnicas</a
+        ><a href="delivery.html">Delivery</a><a href="garcom.html">Garçons</a
+        ><a href="financeiro.html">Financeiro</a
+        ><a href="relatorios.html" class="on" aria-current="page">Relatórios e BI</a
+        ><a href="equipamentos.html">Equipamentos</a><a href="configuracoes.html">Configurações</a>
+      </nav>
+      <main class="main">
+        <header class="page-head">
+          <div>
+            <h1>Relatórios e inteligência comercial</h1>
+            <p>Faturamento, CMV, resultado gerencial e desempenho operacional.</p>
+          </div>
+        </header>
+        <p id="feedback" role="status" hidden></p>
+        <section class="panel">
+          <form id="period" class="formrow">
+            <label class="field">De<input name="from" type="date" required /></label
+            ><label class="field">Até<input name="to" type="date" required /></label
+            ><button class="btn primary">Aplicar período</button><a class="btn" id="pdf" href="#">PDF</a
+            ><a class="btn" id="xlsx" href="#">Excel (.xlsx)</a>
+          </form>
+        </section>
+        <section class="metrics" id="metrics" style="margin-top: 14px"></section>
+        <div class="layout">
+          <section class="panel">
+            <h2>Resultado gerencial</h2>
+            <div id="dre"></div>
+            <p id="warning" class="muted"></p>
+          </section>
+          <section class="panel">
+            <h2>Recebimentos e pagamentos</h2>
+            <div id="flow"></div>
+            <h3>Faturamento por canal</h3>
+            <div id="channels"></div>
+          </section>
+        </div>
+        <div class="layout" style="margin-top: 14px">
+          <section class="panel">
+            <h2>Horários de movimento</h2>
+            <div id="hours" class="hour-chart"></div>
+            <p class="muted">Receita das comandas pagas por hora local.</p>
+          </section>
+          <section class="panel">
+            <h2>Ranking de produtos</h2>
+            <div class="listbox">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Produto</th>
+                    <th>Quantidade</th>
+                    <th>Receita bruta</th>
+                    <th>CMV</th>
+                  </tr>
+                </thead>
+                <tbody id="products"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        <div class="layout" style="margin-top: 14px">
+          <section class="panel">
+            <h2>Cozinha</h2>
+            <div id="stations"></div>
+            <h2 style="margin-top: 16px">Entregadores</h2>
+            <div id="drivers"></div>
+          </section>
+          <section class="panel">
+            <h2>Garçons</h2>
+            <div id="waiters"></div>
+            <p class="muted">Indicadores de itens atribuídos ao garçom desde a implantação da auditoria.</p>
+          </section>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="relatorios.js"></script>
+  </body>
+</html>

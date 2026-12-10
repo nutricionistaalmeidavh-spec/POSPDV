@@ -1,45 +1,271 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>POSPDV — Cozinha (KDS)</title>
-<link rel="stylesheet" href="nexus.css">
-<style>
-.main{color:#fff}
-.seg{display:flex;background:#3a3a3a;border-radius:8px;overflow:hidden}
-.seg button{background:none;border:0;color:#fff;padding:12px 26px;font-size:17px;font-weight:600}
-.seg .on{background:var(--or)}
-select{background:#333;color:#fff;border:1px solid #555;border-radius:8px;padding:12px 16px;font-size:16px}
-.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-height:calc(100vh - 250px)}
-.col{border-radius:12px 12px 6px 6px;overflow:hidden;display:flex;flex-direction:column}
-.col h2{margin:0;display:flex;align-items:center;justify-content:space-between;padding:12px 18px;color:#fff;font:700 26px Inter}
-.col h2 span{background:#fff;border-radius:6px;padding:0 8px;font-size:22px}
-.list{flex:1;padding:8px;display:flex;flex-direction:column;gap:10px}
-.c-rec h2{background:var(--blue)}.c-rec h2 span{color:var(--blue)}.c-rec .list{background:#e7eef8}
-.c-pre h2{background:var(--yel)}.c-pre h2 span{color:#c77d00}.c-pre .list{background:#fbf0dc}
-.c-pro h2{background:var(--grn)}.c-pro h2 span{color:var(--grn)}.c-pro .list{background:#e8f3e5}
-.c-atr h2{background:var(--red)}.c-atr h2 span{color:var(--red)}.c-atr .list{background:#fbe5e5}
-.ped{background:#fff;color:#222;border-radius:10px;padding:12px 14px;border:2px solid}
-.c-rec .ped{border-color:#a9c4ec}.c-pre .ped{border-color:#f3c77a}.c-pro .ped{border-color:#9fd3a4}.c-atr .ped{border-color:#f0a0a0}
-.ped-h{display:flex;justify-content:space-between;align-items:center}
-.ped-h b{font:800 30px Inter}.ped-h span{font-weight:600;font-size:15px}
-.tempo{font-size:16px;margin:4px 0 8px;padding-bottom:8px;border-bottom:1px solid #ddd}
-.tempo b{font-size:19px}
-.c-pre .tempo,.c-pre .tempo b{color:#e0700b}.c-pro .tempo b{color:var(--grn)}.c-atr .tempo b{color:var(--red)}
-.it{font-size:17px;margin:6px 0}
-.bar{height:8px;background:#eee;border-radius:4px;margin:8px 0}.bar i{display:block;height:100%;background:var(--yel);border-radius:4px}
-.act{width:100%;border:0;border-radius:8px;color:#fff;font-weight:700;font-size:18px;padding:11px;margin-top:8px}
-.c-rec .act{background:var(--blue)}.c-pre .act{background:var(--yel)}.c-pro .act{background:var(--grn)}.c-atr .act{background:var(--red)}
-.resumo{margin-top:10px;background:#1f1f1f;border:1px solid #444;border-radius:10px;display:flex;align-items:center;gap:28px;padding:12px 22px;font-size:17px}
-.resumo b.n{color:#fff;border-radius:6px;padding:4px 12px;margin-right:8px}
-.resumo .grow{flex:1}.media{font:700 32px Inter}
-</style></head>
-<body><div class="shell">
-<div class="brand">🍔 <div>POSPDV<small>PDV RESTAURANTE</small></div></div>
-<div class="topbar">☰ <b class="pill" style="font-size:19px">Restaurante ArtiSys</b> | <span style="font-size:26px">Cozinha (KDS)</span><div class="grow"></div><span class="pill"><i class="dot"></i><span id="kds-status">Conectando...</span></span><span class="pill">👤 ADMIN</span></div>
-<nav class="side"><a href="index.html" >Caixa</a><a href="catalogo.html" >Produtos e combos</a><a href="mesas.html" >Mesas</a><a href="comandas.html" >Comandas</a><a href="kds.html" class="on" aria-current="page">Cozinha (KDS)</a><a href="estoque.html" >Estoque</a><a href="fichas.html" >Fichas técnicas</a><a href="delivery.html" >Delivery</a><a href="garcom.html" >Garçons</a><a href="financeiro.html" >Financeiro</a><a href="relatorios.html" >Relatórios e BI</a><a href="equipamentos.html" >Equipamentos</a><a href="configuracoes.html" >Configurações</a></nav>
-<main class="main">
-<div class="head"><div class="ico">👨‍🍳</div><div><h1>Cozinha (KDS)</h1><p>Acompanhe e gerencie os pedidos em tempo real</p></div><div class="grow"></div>
-<div class="seg"><button class="on">Kanban</button><button>Lista</button></div>
-<select aria-label="Setor"><option>Todos os setores</option><option>Chapa</option><option>Fritura</option><option>Bebidas</option></select></div>
-<div class="board" id="board"></div>
-<div class="resumo"><b>Resumo da cozinha</b><span><b class="n" style="background:var(--blue)" id="n-rec">0</b>Recebidos</span><span><b class="n" style="background:var(--yel)" id="n-pre">0</b>Em preparo</span><span><b class="n" style="background:var(--grn)" id="n-pro">0</b>Prontos</span><span><b class="n" style="background:var(--red)" id="n-atr">0</b>Atrasado</span><div class="grow"></div>Tempo médio de preparo <span class="media" id="media">00:00</span></div>
-</main></div>
-<script type="module" src="kds.js"></script></body></html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>POSPDV — Cozinha (KDS)</title>
+    <link rel="stylesheet" href="nexus.css" />
+    <style>
+      .main {
+        color: #fff;
+      }
+      .seg {
+        display: flex;
+        background: #3a3a3a;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .seg button {
+        background: none;
+        border: 0;
+        color: #fff;
+        padding: 12px 26px;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .seg .on {
+        background: var(--or);
+      }
+      select {
+        background: #333;
+        color: #fff;
+        border: 1px solid #555;
+        border-radius: 8px;
+        padding: 12px 16px;
+        font-size: 16px;
+      }
+      .board {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        min-height: calc(100vh - 250px);
+      }
+      .col {
+        border-radius: 12px 12px 6px 6px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .col h2 {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 18px;
+        color: #fff;
+        font: 700 26px Inter;
+      }
+      .col h2 span {
+        background: #fff;
+        border-radius: 6px;
+        padding: 0 8px;
+        font-size: 22px;
+      }
+      .list {
+        flex: 1;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .c-rec h2 {
+        background: var(--blue);
+      }
+      .c-rec h2 span {
+        color: var(--blue);
+      }
+      .c-rec .list {
+        background: #e7eef8;
+      }
+      .c-pre h2 {
+        background: var(--yel);
+      }
+      .c-pre h2 span {
+        color: #c77d00;
+      }
+      .c-pre .list {
+        background: #fbf0dc;
+      }
+      .c-pro h2 {
+        background: var(--grn);
+      }
+      .c-pro h2 span {
+        color: var(--grn);
+      }
+      .c-pro .list {
+        background: #e8f3e5;
+      }
+      .c-atr h2 {
+        background: var(--red);
+      }
+      .c-atr h2 span {
+        color: var(--red);
+      }
+      .c-atr .list {
+        background: #fbe5e5;
+      }
+      .ped {
+        background: #fff;
+        color: #222;
+        border-radius: 10px;
+        padding: 12px 14px;
+        border: 2px solid;
+      }
+      .c-rec .ped {
+        border-color: #a9c4ec;
+      }
+      .c-pre .ped {
+        border-color: #f3c77a;
+      }
+      .c-pro .ped {
+        border-color: #9fd3a4;
+      }
+      .c-atr .ped {
+        border-color: #f0a0a0;
+      }
+      .ped-h {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .ped-h b {
+        font: 800 30px Inter;
+      }
+      .ped-h span {
+        font-weight: 600;
+        font-size: 15px;
+      }
+      .tempo {
+        font-size: 16px;
+        margin: 4px 0 8px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #ddd;
+      }
+      .tempo b {
+        font-size: 19px;
+      }
+      .c-pre .tempo,
+      .c-pre .tempo b {
+        color: #e0700b;
+      }
+      .c-pro .tempo b {
+        color: var(--grn);
+      }
+      .c-atr .tempo b {
+        color: var(--red);
+      }
+      .it {
+        font-size: 17px;
+        margin: 6px 0;
+      }
+      .bar {
+        height: 8px;
+        background: #eee;
+        border-radius: 4px;
+        margin: 8px 0;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--yel);
+        border-radius: 4px;
+      }
+      .act {
+        width: 100%;
+        border: 0;
+        border-radius: 8px;
+        color: #fff;
+        font-weight: 700;
+        font-size: 18px;
+        padding: 11px;
+        margin-top: 8px;
+      }
+      .c-rec .act {
+        background: var(--blue);
+      }
+      .c-pre .act {
+        background: var(--yel);
+      }
+      .c-pro .act {
+        background: var(--grn);
+      }
+      .c-atr .act {
+        background: var(--red);
+      }
+      .resumo {
+        margin-top: 10px;
+        background: #1f1f1f;
+        border: 1px solid #444;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        padding: 12px 22px;
+        font-size: 17px;
+      }
+      .resumo b.n {
+        color: #fff;
+        border-radius: 6px;
+        padding: 4px 12px;
+        margin-right: 8px;
+      }
+      .resumo .grow {
+        flex: 1;
+      }
+      .media {
+        font: 700 32px Inter;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <div class="brand">
+        🍔
+        <div>POSPDV<small>PDV RESTAURANTE</small></div>
+      </div>
+      <div class="topbar">
+        ☰ <b class="pill" style="font-size: 19px">Restaurante ArtiSys</b> |
+        <span style="font-size: 26px">Cozinha (KDS)</span>
+        <div class="grow"></div>
+        <span class="pill"><i class="dot"></i><span id="kds-status">Conectando...</span></span
+        ><span class="pill">👤 ADMIN</span>
+      </div>
+      <nav class="side">
+        <a href="index.html">Caixa</a><a href="catalogo.html">Produtos e combos</a
+        ><a href="mesas.html">Mesas</a><a href="comandas.html">Comandas</a
+        ><a href="kds.html" class="on" aria-current="page">Cozinha (KDS)</a><a href="estoque.html">Estoque</a
+        ><a href="fichas.html">Fichas técnicas</a><a href="delivery.html">Delivery</a
+        ><a href="garcom.html">Garçons</a><a href="financeiro.html">Financeiro</a
+        ><a href="relatorios.html">Relatórios e BI</a><a href="equipamentos.html">Equipamentos</a
+        ><a href="configuracoes.html">Configurações</a>
+      </nav>
+      <main class="main">
+        <div class="head">
+          <div class="ico">👨‍🍳</div>
+          <div>
+            <h1>Cozinha (KDS)</h1>
+            <p>Acompanhe e gerencie os pedidos em tempo real</p>
+          </div>
+          <div class="grow"></div>
+          <div class="seg"><button class="on">Kanban</button><button>Lista</button></div>
+          <select aria-label="Setor">
+            <option>Todos os setores</option>
+            <option>Chapa</option>
+            <option>Fritura</option>
+            <option>Bebidas</option>
+          </select>
+        </div>
+        <div class="board" id="board"></div>
+        <div class="resumo">
+          <b>Resumo da cozinha</b
+          ><span><b class="n" style="background: var(--blue)" id="n-rec">0</b>Recebidos</span
+          ><span><b class="n" style="background: var(--yel)" id="n-pre">0</b>Em preparo</span
+          ><span><b class="n" style="background: var(--grn)" id="n-pro">0</b>Prontos</span
+          ><span><b class="n" style="background: var(--red)" id="n-atr">0</b>Atrasado</span>
+          <div class="grow"></div>
+          Tempo médio de preparo <span class="media" id="media">00:00</span>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="kds.js"></script>
+  </body>
+</html>

@@ -1,18 +1,267 @@
-import {livePage,$,load,act,feedback,metric,button,locked,money,escape,openCash} from './ui.js';import {filterOrders,tableView,cents} from './ui-model.js';
-let snapshot,selected=null,payOrder=null,cancelOrder=null;
-const statuses={open:'Em aberto',paid:'Paga',cancelled:'Cancelada',merged:'Unida'},methods={cash:'Dinheiro',pix:'Pix',credit:'Crédito',debit:'Débito',other:'Outro'};
-const order=()=>snapshot.orders.find(o=>o.id===selected);
-const local=o=>snapshot.tables.find(t=>t.id===o.table)?.name||o.channel;
-async function refresh(){snapshot=await load();render();}
-function detail(o){const d=$('details');d.replaceChildren();if(!o){d.innerHTML='<p class="empty">Selecione uma comanda.</p>';return;}d.innerHTML='<h2>Comanda #'+o.number+'</h2><span class="tag '+(o.status==='open'?'occupied':o.status)+'">'+statuses[o.status]+'</span> '+(o.closeRequested&&o.status==='open'?'<span class="tag occupied">Fechamento solicitado</span>':'')+' <span class="muted">'+escape(local(o))+'</span><p>'+escape(o.customer||'Consumidor final')+'</p><div class="order-items">'+(o.items.length?o.items.map(i=>'<div class="order-item"><div class="actions"><b>'+i.qty+'× '+escape(i.name)+'</b><strong>'+money(i.total)+'</strong></div><p class="muted">'+(i.options.length?escape(i.options.join(', '))+' · ':'')+(i.sent?'Enviado à cozinha':'Não enviado')+'</p>'+(i.notes?'<p>'+escape(i.notes)+'</p>':'')+'</div>').join(''):'<p class="empty">Nenhum item.</p>')+'</div><div class="detail-line">Subtotal <b>'+money(o.subtotal)+'</b></div><div class="detail-line">Desconto <b>'+money(o.discount)+'</b></div><div class="detail-line">Entrega <b>'+money(o.delivery?.fee||0)+'</b></div><div class="summary-total">Total <strong>'+money(o.total)+'</strong></div>';if(o.payments.length)d.insertAdjacentHTML('beforeend','<h3>Pagamentos</h3>'+o.payments.map(p=>'<div class="detail-line">'+escape(methods[p.method]||p.method)+'<b>'+money(p.amount)+'</b></div>').join(''));if(o.reason)d.insertAdjacentHTML('beforeend','<p class="danger-text">Motivo: '+escape(o.reason)+'</p>');if(o.status==='open'){const a=document.createElement('div');a.className='actions';const send=button('Enviar à cozinha',locked(async()=>{await act('order.send',{id:o.id});await refresh();feedback('Itens enviados à cozinha.');}));send.disabled=!o.items.some(i=>!i.sent);const pay=button('Fechar conta',()=>payment(o),'success');pay.disabled=!o.items.length;a.append(button('Atender no caixa',()=>openCash(o.id),'primary'),send,pay,button('Cancelar',()=>{cancelOrder=o.id;$('cancel-form').reset();$('cancel-dialog').showModal();},'danger'));d.append(a);}}
-function render(){if(!snapshot)return;const os=snapshot.orders,open=os.filter(o=>o.status==='open'),paid=os.filter(o=>o.status==='paid');$('metrics').innerHTML=metric('Em aberto',open.length,true)+metric('Consumo aberto',money(open.reduce((s,o)=>s+o.total,0)))+metric('Pagas (histórico)',paid.length)+metric('Total pago (histórico)',money(paid.reduce((s,o)=>s+o.total,0)));const filtered=filterOrders(os,$('filter').value,$('search').value,snapshot.tables);$('orders').replaceChildren();for(const o of filtered){const tr=document.createElement('tr');tr.classList.toggle('selected',o.id===selected);tr.innerHTML='<td><b>#'+o.number+'</b></td><td>'+escape(local(o))+'<br><span class="muted">'+escape(o.customer||'Consumidor final')+'</span></td><td>'+new Date(o.createdAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+'</td><td><span class="tag '+(o.status==='open'?'occupied':o.status)+'">'+statuses[o.status]+'</span>'+(o.closeRequested&&o.status==='open'?'<br><span class="tag occupied">Fechamento solicitado</span>':'')+'</td><td>'+money(o.total)+'</td>';const td=document.createElement('td');td.append(button('Ver',()=>{selected=o.id;render();}));tr.append(td);$('orders').append(tr);}$('empty').hidden=!!filtered.length;detail(order());}
-function newOrder(){const f=$('new-form');f.reset();f.elements.table.replaceChildren(...snapshot.tables.map(t=>tableView(t,snapshot.orders)).filter(t=>t.status!=='occupied').map(t=>new Option(t.name,t.id)));channel();$('new-dialog').showModal();}
-function channel(){const f=$('new-form'),isTable=f.elements.channel.value==='Mesa';$('table-field').hidden=!isTable;f.elements.table.disabled=!isTable;f.elements.table.required=isTable;}
-function payRow(amount=0){const r=document.createElement('div');r.className='payline';const sel=document.createElement('select');sel.setAttribute('aria-label','Forma de pagamento');Object.entries(methods).forEach(([k,v])=>sel.add(new Option(v,k)));const inp=document.createElement('input');inp.type='number';inp.min=0;inp.step='.01';inp.required=true;inp.value=(amount/100).toFixed(2);inp.setAttribute('aria-label','Valor em reais');inp.oninput=balance;r.append(sel,inp,button('Remover',()=>{r.remove();balance();},'danger'));$('payments').append(r);balance();}
-function lines(){return [...$('payments').children].map(r=>({method:r.querySelector('select').value,amount:cents(r.querySelector('input').value)}));}
-function balance(){try{const rest=payOrder.total-lines().reduce((s,p)=>s+p.amount,0);$('remaining').textContent=rest===0?'Valor completo':(rest>0?'Falta: ':'Excesso: ')+money(Math.abs(rest));$('pay-submit').disabled=rest!==0||!$('payments').children.length;}catch{$('remaining').textContent='Informe valores válidos.';$('pay-submit').disabled=true;}}
-function payment(o){payOrder=o;$('pay-total').textContent='Comanda #'+o.number+' — '+money(o.total);$('payments').replaceChildren();payRow(o.total);$('pay-dialog').showModal();}
-$('new-form').elements.channel.onchange=channel;$('new-form').onsubmit=locked(async e=>{e.preventDefault();const f=new FormData(e.target);const channel=f.get('channel'),table=f.get('table');if(channel==='Mesa'&&!table)throw Error('Selecione uma mesa');const o=await act('order.open',{channel,...(channel==='Mesa'?{table}:{})});$('new-dialog').close();openCash(o.id);});
-$('pay-form').onsubmit=locked(async e=>{e.preventDefault();await act('order.pay',{id:payOrder.id,payments:lines()});$('pay-dialog').close();await refresh();feedback('Pagamento registrado.');});
-$('cancel-form').onsubmit=locked(async e=>{e.preventDefault();await act('order.cancel',{id:cancelOrder,reason:new FormData(e.target).get('reason')});$('cancel-dialog').close();await refresh();feedback('Comanda cancelada.');});
-$('new').onclick=()=>{if(snapshot)newOrder();};$('new-close').onclick=()=>$('new-dialog').close();$('pay-close').onclick=()=>$('pay-dialog').close();$('cancel-close').onclick=()=>$('cancel-dialog').close();$('add-pay').onclick=()=>payRow();$('search').oninput=$('filter').onchange=render;livePage(refresh);
+import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
+import { filterOrders, tableView, cents } from './ui-model.js';
+let snapshot,
+  selected = null,
+  payOrder = null,
+  cancelOrder = null;
+const statuses = { open: 'Em aberto', paid: 'Paga', cancelled: 'Cancelada', merged: 'Unida' },
+  methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro' };
+const order = () => snapshot.orders.find((o) => o.id === selected);
+const local = (o) => snapshot.tables.find((t) => t.id === o.table)?.name || o.channel;
+async function refresh() {
+  snapshot = await load();
+  render();
+}
+function detail(o) {
+  const d = $('details');
+  d.replaceChildren();
+  if (!o) {
+    d.innerHTML = '<p class="empty">Selecione uma comanda.</p>';
+    return;
+  }
+  d.innerHTML =
+    '<h2>Comanda #' +
+    o.number +
+    '</h2><span class="tag ' +
+    (o.status === 'open' ? 'occupied' : o.status) +
+    '">' +
+    statuses[o.status] +
+    '</span> ' +
+    (o.closeRequested && o.status === 'open'
+      ? '<span class="tag occupied">Fechamento solicitado</span>'
+      : '') +
+    ' <span class="muted">' +
+    escape(local(o)) +
+    '</span><p>' +
+    escape(o.customer || 'Consumidor final') +
+    '</p><div class="order-items">' +
+    (o.items.length
+      ? o.items
+          .map(
+            (i) =>
+              '<div class="order-item"><div class="actions"><b>' +
+              i.qty +
+              '× ' +
+              escape(i.name) +
+              '</b><strong>' +
+              money(i.total) +
+              '</strong></div><p class="muted">' +
+              (i.options.length ? escape(i.options.join(', ')) + ' · ' : '') +
+              (i.sent ? 'Enviado à cozinha' : 'Não enviado') +
+              '</p>' +
+              (i.notes ? '<p>' + escape(i.notes) + '</p>' : '') +
+              '</div>',
+          )
+          .join('')
+      : '<p class="empty">Nenhum item.</p>') +
+    '</div><div class="detail-line">Subtotal <b>' +
+    money(o.subtotal) +
+    '</b></div><div class="detail-line">Desconto <b>' +
+    money(o.discount) +
+    '</b></div><div class="detail-line">Entrega <b>' +
+    money(o.delivery?.fee || 0) +
+    '</b></div><div class="summary-total">Total <strong>' +
+    money(o.total) +
+    '</strong></div>';
+  if (o.payments.length)
+    d.insertAdjacentHTML(
+      'beforeend',
+      '<h3>Pagamentos</h3>' +
+        o.payments
+          .map(
+            (p) =>
+              '<div class="detail-line">' +
+              escape(methods[p.method] || p.method) +
+              '<b>' +
+              money(p.amount) +
+              '</b></div>',
+          )
+          .join(''),
+    );
+  if (o.reason)
+    d.insertAdjacentHTML('beforeend', '<p class="danger-text">Motivo: ' + escape(o.reason) + '</p>');
+  if (o.status === 'open') {
+    const a = document.createElement('div');
+    a.className = 'actions';
+    const send = button(
+      'Enviar à cozinha',
+      locked(async () => {
+        await act('order.send', { id: o.id });
+        await refresh();
+        feedback('Itens enviados à cozinha.');
+      }),
+    );
+    send.disabled = !o.items.some((i) => !i.sent);
+    const pay = button('Fechar conta', () => payment(o), 'success');
+    pay.disabled = !o.items.length;
+    a.append(
+      button('Atender no caixa', () => openCash(o.id), 'primary'),
+      send,
+      pay,
+      button(
+        'Cancelar',
+        () => {
+          cancelOrder = o.id;
+          $('cancel-form').reset();
+          $('cancel-dialog').showModal();
+        },
+        'danger',
+      ),
+    );
+    d.append(a);
+  }
+}
+function render() {
+  if (!snapshot) return;
+  const os = snapshot.orders,
+    open = os.filter((o) => o.status === 'open'),
+    paid = os.filter((o) => o.status === 'paid');
+  $('metrics').innerHTML =
+    metric('Em aberto', open.length, true) +
+    metric('Consumo aberto', money(open.reduce((s, o) => s + o.total, 0))) +
+    metric('Pagas (histórico)', paid.length) +
+    metric('Total pago (histórico)', money(paid.reduce((s, o) => s + o.total, 0)));
+  const filtered = filterOrders(os, $('filter').value, $('search').value, snapshot.tables);
+  $('orders').replaceChildren();
+  for (const o of filtered) {
+    const tr = document.createElement('tr');
+    tr.classList.toggle('selected', o.id === selected);
+    tr.innerHTML =
+      '<td><b>#' +
+      o.number +
+      '</b></td><td>' +
+      escape(local(o)) +
+      '<br><span class="muted">' +
+      escape(o.customer || 'Consumidor final') +
+      '</span></td><td>' +
+      new Date(o.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) +
+      '</td><td><span class="tag ' +
+      (o.status === 'open' ? 'occupied' : o.status) +
+      '">' +
+      statuses[o.status] +
+      '</span>' +
+      (o.closeRequested && o.status === 'open'
+        ? '<br><span class="tag occupied">Fechamento solicitado</span>'
+        : '') +
+      '</td><td>' +
+      money(o.total) +
+      '</td>';
+    const td = document.createElement('td');
+    td.append(
+      button('Ver', () => {
+        selected = o.id;
+        render();
+      }),
+    );
+    tr.append(td);
+    $('orders').append(tr);
+  }
+  $('empty').hidden = !!filtered.length;
+  detail(order());
+}
+function newOrder() {
+  const f = $('new-form');
+  f.reset();
+  f.elements.table.replaceChildren(
+    ...snapshot.tables
+      .map((t) => tableView(t, snapshot.orders))
+      .filter((t) => t.status !== 'occupied')
+      .map((t) => new Option(t.name, t.id)),
+  );
+  channel();
+  $('new-dialog').showModal();
+}
+function channel() {
+  const f = $('new-form'),
+    isTable = f.elements.channel.value === 'Mesa';
+  $('table-field').hidden = !isTable;
+  f.elements.table.disabled = !isTable;
+  f.elements.table.required = isTable;
+}
+function payRow(amount = 0) {
+  const r = document.createElement('div');
+  r.className = 'payline';
+  const sel = document.createElement('select');
+  sel.setAttribute('aria-label', 'Forma de pagamento');
+  Object.entries(methods).forEach(([k, v]) => sel.add(new Option(v, k)));
+  const inp = document.createElement('input');
+  inp.type = 'number';
+  inp.min = 0;
+  inp.step = '.01';
+  inp.required = true;
+  inp.value = (amount / 100).toFixed(2);
+  inp.setAttribute('aria-label', 'Valor em reais');
+  inp.oninput = balance;
+  r.append(
+    sel,
+    inp,
+    button(
+      'Remover',
+      () => {
+        r.remove();
+        balance();
+      },
+      'danger',
+    ),
+  );
+  $('payments').append(r);
+  balance();
+}
+function lines() {
+  return [...$('payments').children].map((r) => ({
+    method: r.querySelector('select').value,
+    amount: cents(r.querySelector('input').value),
+  }));
+}
+function balance() {
+  try {
+    const rest = payOrder.total - lines().reduce((s, p) => s + p.amount, 0);
+    $('remaining').textContent =
+      rest === 0 ? 'Valor completo' : (rest > 0 ? 'Falta: ' : 'Excesso: ') + money(Math.abs(rest));
+    $('pay-submit').disabled = rest !== 0 || !$('payments').children.length;
+  } catch {
+    $('remaining').textContent = 'Informe valores válidos.';
+    $('pay-submit').disabled = true;
+  }
+}
+function payment(o) {
+  payOrder = o;
+  $('pay-total').textContent = 'Comanda #' + o.number + ' — ' + money(o.total);
+  $('payments').replaceChildren();
+  payRow(o.total);
+  $('pay-dialog').showModal();
+}
+$('new-form').elements.channel.onchange = channel;
+$('new-form').onsubmit = locked(async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const channel = f.get('channel'),
+    table = f.get('table');
+  if (channel === 'Mesa' && !table) throw Error('Selecione uma mesa');
+  const o = await act('order.open', { channel, ...(channel === 'Mesa' ? { table } : {}) });
+  $('new-dialog').close();
+  openCash(o.id);
+});
+$('pay-form').onsubmit = locked(async (e) => {
+  e.preventDefault();
+  await act('order.pay', { id: payOrder.id, payments: lines() });
+  $('pay-dialog').close();
+  await refresh();
+  feedback('Pagamento registrado.');
+});
+$('cancel-form').onsubmit = locked(async (e) => {
+  e.preventDefault();
+  await act('order.cancel', { id: cancelOrder, reason: new FormData(e.target).get('reason') });
+  $('cancel-dialog').close();
+  await refresh();
+  feedback('Comanda cancelada.');
+});
+$('new').onclick = () => {
+  if (snapshot) newOrder();
+};
+$('new-close').onclick = () => $('new-dialog').close();
+$('pay-close').onclick = () => $('pay-dialog').close();
+$('cancel-close').onclick = () => $('cancel-dialog').close();
+$('add-pay').onclick = () => payRow();
+$('search').oninput = $('filter').onchange = render;
+livePage(refresh);
