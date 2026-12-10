@@ -10,6 +10,8 @@ export function rows(r) {
     ['Receita bruta de produtos', r.gross],
     ['Descontos', -r.discounts],
     ['Taxas de entrega', r.delivery],
+    ['Taxa de serviço recebida (fora da receita)', r.serviceFees || 0],
+    ['Taxa de serviço repassada', r.servicePaid || 0],
     ['Outras receitas', r.otherIncome],
     ['CMV apurado', -r.cmv],
     ['Perdas', -r.waste],
@@ -29,6 +31,8 @@ export const REPORT_SECTIONS = [
   'accounts',
   'kitchen',
   'waiters',
+  'service',
+  'payouts',
   'drivers',
   'inventory',
   'analytics',
@@ -57,7 +61,7 @@ function datasets(r) {
     {
       id: 'sales',
       name: 'Vendas',
-      headers: ['Comanda', 'Data', 'Canal', 'Cliente', 'Total', 'Desconto', 'CMV'],
+      headers: ['Comanda', 'Data', 'Canal', 'Cliente', 'Receita', 'Desconto', 'CMV', 'Serviço', 'Recebido'],
       data: r.sales.map((o) => [
         o.number,
         fmt(o.at),
@@ -66,8 +70,10 @@ function datasets(r) {
         o.total / 100,
         o.discount / 100,
         o.cost / 100,
+        (o.serviceFee || 0) / 100,
+        (o.collected ?? o.total) / 100,
       ]),
-      money: [5, 6, 7],
+      money: [5, 6, 7, 8, 9],
     },
     {
       id: 'products',
@@ -116,9 +122,37 @@ function datasets(r) {
     {
       id: 'waiters',
       name: 'Garçons',
-      headers: ['Nome', 'Itens', 'Receita bruta'],
-      data: r.waiters.map((x) => [x.name, x.items, x.revenue / 100]),
-      money: [3],
+      headers: ['Nome', 'Itens', 'Receita bruta', 'Comandas', 'Taxa de serviço'],
+      data: r.waiters.map((x) => [
+        x.name,
+        x.items,
+        x.revenue / 100,
+        x.orders || 0,
+        (x.serviceFees || 0) / 100,
+      ]),
+      money: [3, 5],
+    },
+    {
+      id: 'service',
+      name: 'Gorjetas — saldos acumulados',
+      headers: ['Recebedor', 'Arrecadado', 'Repassado', 'A repassar'],
+      data: (r.serviceBalances || []).map((x) => [x.name, x.accrued / 100, x.paid / 100, x.pending / 100]),
+      money: [2, 3, 4],
+    },
+    {
+      id: 'payouts',
+      name: 'Repasses no período',
+      headers: ['Identificador', 'Data', 'Recebedor', 'Meio', 'Valor', 'Responsável', 'Referência'],
+      data: (r.servicePayouts || []).map((x) => [
+        x.id,
+        fmt(x.at),
+        x.recipient,
+        x.method,
+        x.amount / 100,
+        x.actor,
+        x.reason,
+      ]),
+      money: [5],
     },
     {
       id: 'drivers',
@@ -249,6 +283,36 @@ export function pdf(r, sections = REPORT_SECTIONS) {
           .text(values[0] + (details ? ' | ' + details : ''));
       }
     }
+    doc.end();
+  });
+}
+
+export function serviceReceipt(p, business = {}) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margin: 45 });
+    const chunks = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('error', reject);
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.fillColor('#B7470A').fontSize(22).text('POSPDV | Comprovante de repasse');
+    doc
+      .fillColor('#333')
+      .fontSize(11)
+      .text(business.name || 'Estabelecimento');
+    doc.text('Taxa de serviço • comprovante não fiscal').moveDown();
+    doc.text('Identificador: ' + p.id);
+    doc.text('Recebedor: ' + p.recipient);
+    doc.text('Data: ' + fmt(p.at));
+    doc.text('Meio: ' + ({ pix: 'Pix', cash: 'Dinheiro', other: 'Outro' }[p.method] || p.method));
+    doc.text('Responsável: ' + (p.actor || '—'));
+    doc.text('Referência: ' + p.reason);
+    doc
+      .moveDown()
+      .fontSize(18)
+      .text('Valor: ' + brl(p.amount));
+    doc.moveDown().fontSize(11).text('Comandas liquidadas (total ou parcial):');
+    for (const o of p.orders) doc.text('#' + o.number + ' — ' + brl(o.amount));
+    doc.moveDown(2).text('Assinatura do recebedor: __________________________');
     doc.end();
   });
 }
