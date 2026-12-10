@@ -1,5 +1,6 @@
 // QA Chromium com autenticação local LIGADA: setup, login pela tela, escopo do caixa e aprovação do admin.
 import { chromium } from 'playwright';
+import { guides } from '../src/onboarding-model.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -51,7 +52,7 @@ try {
   assert.equal(await welcome.isVisible(), false);
   await launcher.click();
   await guideCenter.waitFor();
-  assert.equal(await guideCenter.locator('.ob-card').count(), 12);
+  assert.equal(await guideCenter.locator('.ob-card').count(), guides.length);
   const productGuide = guideCenter.locator('.ob-card').filter({ hasText: 'Cadastre seu primeiro produto' });
   await productGuide.getByRole('button', { name: 'Iniciar guia' }).click();
   await guidePanel.getByRole('button', { name: 'Ir para a tela' }).click();
