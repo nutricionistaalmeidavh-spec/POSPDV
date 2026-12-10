@@ -1,0 +1,21 @@
+name: Spreadsheet format diagnostic
+on:
+  push:
+    branches:
+      - feat/planilhas-operacionais-pospdv
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Format changed files and print patch
+        run: |
+          npx -y prettier@3.6.2 --write src/catalogo.html src/spreadsheets.js server/spreadsheets.js test/spreadsheets.test.js
+          git diff --no-color -- src/catalogo.html src/spreadsheets.js server/spreadsheets.js test/spreadsheets.test.js
+      - run: npm ci --no-audit --no-fund
+      - run: node --test test/spreadsheets.test.js
