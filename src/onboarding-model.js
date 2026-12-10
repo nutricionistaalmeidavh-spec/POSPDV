@@ -210,7 +210,7 @@ export const guides = [
         'index.html',
         '#itens',
         'Revise a comanda',
-        'Confira preços, quantidades e cliente. Use os atalhos de desconto ou remoção somente se necessário.',
+        'Confira preços, quantidades e cliente. Para comandas parcialmente pagas, F9 registra o saldo restante e F10 direciona ao mesmo fluxo.',
       ),
       step(
         'index.html',
@@ -278,7 +278,7 @@ export const guides = [
         'comandas.html',
         '#details',
         'Acompanhe e encerre',
-        'Selecione a comanda para revisar os itens e registrar o pagamento quando o atendimento terminar.',
+        'Selecione a comanda para transferir itens, dividir por pessoa ou item e receber parcialmente. O turno só fecha após quitar as comandas parcialmente pagas.',
       ),
     ],
   },

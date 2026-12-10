@@ -29,8 +29,8 @@ export function shiftSummary(s, sh, totals = null) {
     count = totals.orders;
   } else
     for (const o of s.orders)
-      if (o.status === 'paid' && o.shiftId === sh.id) {
-        count++;
+      if (['open', 'paid'].includes(o.status) && o.shiftId === sh.id) {
+        if (o.status === 'paid') count++;
         for (const p of o.payments) payments[p.method] += p.amount;
       }
   const moves = s.cashMoves.filter((m) => m.shiftId === sh.id);
@@ -81,6 +81,7 @@ export function finance(s, a, p, now) {
     }
     case 'cash.close': {
       const sh = requireShift(s);
+      check(!s.orders.some((o) => o.status === 'open' && o.shiftId === sh.id && o.payments.length), 'Quite as comandas parcialmente pagas antes de fechar o turno');
       check(amount(p.counted, 0), 'Contagem inválida');
       const summary = shiftSummary(s, sh);
       Object.assign(sh, {

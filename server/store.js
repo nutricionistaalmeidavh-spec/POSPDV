@@ -109,7 +109,7 @@ export function createStore(path) {
       `SELECT o.shift_id AS shift, json_extract(p.value, '$.method') AS method,
               SUM(json_extract(p.value, '$.amount')) AS amount
        FROM orders o, json_each(o.payload, '$.payments') p
-       WHERE o.status = 'paid' AND o.shift_id IS NOT NULL GROUP BY o.shift_id, method`,
+       WHERE o.status IN ('open','paid') AND o.shift_id IS NOT NULL GROUP BY o.shift_id, method`,
     ),
     ordShiftCount: db.prepare(
       "SELECT shift_id AS shift, COUNT(*) n FROM orders WHERE status = 'paid' AND shift_id IS NOT NULL GROUP BY shift_id",

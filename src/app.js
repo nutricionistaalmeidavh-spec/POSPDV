@@ -268,6 +268,7 @@ const actions = {
     if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de finalizar a venda.');
     if (!order?.items.length) return;
     if (
+      !order.payments.length &&
       order.serviceEnabled &&
       order.serviceFee &&
       !confirm('Cliente aceita a taxa de serviço de ' + money(order.serviceFee) + '?')
@@ -280,14 +281,15 @@ const actions = {
       '',
     );
     if (!raw?.trim()) return;
+    const remaining = order.total - order.payments.reduce((n, p) => n + p.amount, 0);
     const payments = raw.includes(':')
       ? raw.split(';').map((x) => {
           const [method, v] = x.split(':');
           return { method: method.trim(), amount: Math.round(Number(v?.trim().replace(',', '.')) * 100) };
         })
-      : [{ method: raw.trim(), amount: order.total }];
+      : [{ method: raw.trim(), amount: remaining }];
     if (!(await confirmPix(data.settings?.pix, order, payments))) return;
-    if (confirm('Registrar pagamento manual de ' + money(order.total) + '?')) {
+    if (confirm('Registrar pagamento manual de ' + money(remaining) + '?')) {
       await command('order.pay', { id: order.id, payments });
       sessionStorage.removeItem('pospdv-order');
       last = null;
@@ -304,6 +306,7 @@ const actions = {
       await command('order.service', { id: order.id, enabled: false });
       await refresh();
     }
+    if (order.payments.length) return actions.F9();
     const checkout = await advancedPayment(order, data);
     if (!checkout) return;
     await command('order.pay', { id: order.id, checkout });
