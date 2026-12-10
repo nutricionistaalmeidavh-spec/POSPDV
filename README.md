@@ -4,7 +4,7 @@ PDV para restaurantes e fast-food. Interface original preservada nas telas de ve
 
 ## Executar
 
-Requer Node.js 22.13 ou posterior (SQLite nativo). `npm install` (biblioteca ws MIT) e `npm start`; abra `http://127.0.0.1:3210`. Após instalar a dependência local, não requer internet nem serviços externos. Cadastre produtos em **Produtos** na frente de caixa; o catálogo inicia vazio. As telas de produtos, mesas e comandas utilizam o backend real. `npm run check` e `npm test` verificam o núcleo.
+Requer Node.js 22.13 ou posterior (SQLite nativo). `npm ci --omit=dev` (biblioteca ws MIT) e `npm start`; abra `http://127.0.0.1:3210`. Após instalar a dependência local, não requer internet nem serviços externos. Cadastre produtos em **Produtos** na frente de caixa; o catálogo inicia vazio. As telas de produtos, mesas e comandas utilizam o backend real. Para desenvolvimento: `npm ci`, `npm run check`, `npm test` e `npx playwright install chromium && npm run test:browser`.
 
 - Frente de caixa: F2 consulta, F5 código, F6 cliente, F7 desconto, F8 envio à cozinha, F9/F10 pagamento manual, F11 impressão da tela, Del remoção de item não enviado, F12 cancelamento com motivo.
 - KDS: pedidos reais por estação, cronômetros, fila, prioridade e entrega.
