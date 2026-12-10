@@ -58,23 +58,34 @@ test('política de tour do pull request', async () => {
   try {
     git('cat-file', '-e', base + '^{commit}');
   } catch {
-    git('fetch', '--no-tags', 'origin', base);
+    git('fetch', '--no-tags', '--depth=1', 'origin', base);
   }
-  const mergeBase = git('merge-base', base, 'HEAD').trim();
-  const changed = git('diff', '--no-renames', '--name-only', '-z', mergeBase, 'HEAD').split('\0').filter(Boolean);
+  const changed = git('diff', '--no-renames', '--name-only', '-z', base, 'HEAD').split('\0').filter(Boolean);
   const previous = (path) => {
     try {
-      return git('show', mergeBase + ':' + path);
+      return git('show', base + ':' + path);
     } catch {
       return null;
     }
   };
   const model = previous('src/onboarding-model.js');
-  const before = model ? (await import('data:text/javascript;base64,' + Buffer.from(model).toString('base64'))).guides : [];
+  const before = model
+    ? (await import('data:text/javascript;base64,' + Buffer.from(model).toString('base64'))).guides
+    : [];
   const exceptionPath = 'docs/onboarding-exceptions.json';
   const exceptions = existsSync(exceptionPath) ? JSON.parse(readFileSync(exceptionPath, 'utf8')) : [];
   const oldExceptions = JSON.parse(previous(exceptionPath) || '[]');
-  const pages = git('ls-files', 'src/*.html').split('\n').filter(Boolean).map((p) => p.slice(4));
-  const errors = checkTourPolicy({ files: changed, before, after: guides, pages, exceptions, previousExceptions: oldExceptions });
+  const pages = git('ls-files', 'src/*.html')
+    .split('\n')
+    .filter(Boolean)
+    .map((p) => p.slice(4));
+  const errors = checkTourPolicy({
+    files: changed,
+    before,
+    after: guides,
+    pages,
+    exceptions,
+    previousExceptions: oldExceptions,
+  });
   assert.deepEqual(errors, [], errors.join('\n'));
 });
