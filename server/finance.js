@@ -1,3 +1,4 @@
+import { advancedFinance } from './finance-advanced.js';
 import { addMonths } from './recurrence.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
@@ -107,9 +108,14 @@ export function finance(s, a, p, now) {
       const categories =
         p.kind === 'payable' ? ['operating', 'inventory', 'investment', 'other'] : ['other_income', 'other'];
       check(categories.includes(p.category), 'Categoria inválida');
+      check(
+        p.costCenter == null || (typeof p.costCenter === 'string' && p.costCenter.length <= 80),
+        'Centro de custo inválido',
+      );
       const v = {
         id: randomUUID(),
         kind: p.kind,
+        costCenter: p.costCenter?.trim() || '',
         category: p.category,
         name: p.name,
         amount: p.amount,
@@ -149,6 +155,7 @@ export function finance(s, a, p, now) {
               (a, i) =>
                 a.kind === v.kind &&
                 a.category === v.category &&
+                (a.costCenter || '') === v.costCenter &&
                 a.name === v.name &&
                 a.amount === schedule[i].amount &&
                 a.due === schedule[i].due &&
@@ -224,7 +231,7 @@ export function finance(s, a, p, now) {
       return v;
     }
     default:
-      throw new RuleError('Operação financeira desconhecida');
+      return advancedFinance(s, a, p, now, finance);
   }
 }
 const sum = (a, fn) => a.reduce((n, x) => n + fn(x), 0);

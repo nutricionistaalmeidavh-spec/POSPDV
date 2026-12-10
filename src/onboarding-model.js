@@ -400,7 +400,7 @@ export const guides = [
         'financeiro.html',
         '#new-account',
         'Cadastre uma conta',
-        'Informe tipo, descrição, valor e vencimento reais.',
+        'Informe tipo, descrição, valor e vencimento reais. Use Centro de custo para classificar e buscar lançamentos. Em Gestão financeira avançada, cadastre contas, importe OFX, confira a conciliação e gere recorrências sem prazo final.',
       ),
       step(
         'financeiro.html',
