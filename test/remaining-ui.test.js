@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { menuEngineering } from '../src/analytics-model.js';
-import { automaticBackup } from '../server/automatic-backup.js';
+import { automaticBackup, backupStatus } from '../server/auto-backup.js';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,12 +26,12 @@ test('backup automático mantém uma cópia atualizada por dia', () => {
       read: () => ({ settings: { autoBackup: true, backupRetention: 7 } }),
       exportBackup: () => ({ format: 'POSPDV_BACKUP', checksum: 'test' }),
     };
-    const runner = automaticBackup(dir, store);
-    runner.run(Date.parse('2026-12-10T15:00:00Z'));
-    runner.run(Date.parse('2026-12-10T18:00:00Z'));
-    const files = readdirSync(join(dir, 'automatic-backups'));
+    automaticBackup(store, dir, new Date('2026-12-10T15:00:00Z'));
+    automaticBackup(store, dir, new Date('2026-12-10T18:00:00Z'));
+    const files = readdirSync(join(dir, 'backups'));
     assert.equal(files.length, 1);
-    assert.equal(JSON.parse(readFileSync(join(dir, 'automatic-backups', files[0]), 'utf8')).checksum, 'test');
+    assert.equal(backupStatus(dir, store.read().settings).retention, 7);
+    assert.equal(JSON.parse(readFileSync(join(dir, 'backups', files[0]), 'utf8')).checksum, 'test');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

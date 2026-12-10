@@ -1,3 +1,4 @@
+import { offerPairing } from './pairing.js';
 import { startLive } from './realtime.js';
 import { escape } from './api.js';
 const $ = (id) => document.getElementById(id);
@@ -146,3 +147,5 @@ setInterval(() => {
   }
 }, 1000);
 if (token) connect();
+
+offerPairing('kitchen');
