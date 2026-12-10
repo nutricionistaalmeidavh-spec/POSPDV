@@ -29,7 +29,14 @@ const root = fileURLToPath(new URL('../src/', import.meta.url)),
   dir = process.env.POSPDV_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url));
 mkdirSync(dir, { recursive: true });
 const store = createStore(resolve(dir, 'pos.sqlite'));
-const localAuth = process.env.POSPDV_LOCAL_AUTH !== '0';
+// Login local só pode ser desligado em execução de teste (NODE_ENV=test). Fora disso é ignorado.
+const authOffRequested = process.env.POSPDV_LOCAL_AUTH === '0';
+const testMode = process.env.NODE_ENV === 'test';
+const localAuth = !(authOffRequested && testMode);
+if (authOffRequested && !testMode)
+  console.warn(
+    '[POSPDV] POSPDV_LOCAL_AUTH=0 ignorado: o login só pode ser desligado com NODE_ENV=test. Login local ATIVO.',
+  );
 const sessions = createSessions(store);
 let attempts = [];
 const tokens = parseTokens(process.env.POSPDV_WAITERS),
@@ -147,6 +154,7 @@ function reportFor(s, url) {
     to,
   );
 }
+const isJson = (req) => /^application\/json\s*(;|$)/i.test(req.headers['content-type'] || '');
 function handler(secure = false) {
   return async (req, res) => {
     try {
@@ -156,8 +164,11 @@ function handler(secure = false) {
         path = url.pathname,
         local = !secure && loopback(req.socket.remoteAddress) && localHost(req.headers.host),
         origin = (secure ? 'https://' : 'http://') + req.headers.host;
-      if (req.method === 'POST' && req.headers.origin && req.headers.origin !== origin)
-        return json(res, 403, { error: 'Origem inválida' });
+      if (req.method === 'POST') {
+        // Com Origin: precisa bater. Sem Origin: só JSON, que navegador não envia entre sites sem CORS.
+        if (req.headers.origin ? req.headers.origin !== origin : !isJson(req))
+          return json(res, 403, { error: 'Origem inválida' });
+      }
       if (path.startsWith('/api/waiter/') || path.startsWith('/api/kitchen/')) {
         const role = path.startsWith('/api/kitchen/') ? 'kitchen' : 'waiter',
           raw = req.headers.authorization || '',

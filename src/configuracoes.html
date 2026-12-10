@@ -148,6 +148,19 @@
               </div>
               <button class="btn primary">Salvar configuração de rede</button>
             </form>
+            <div id="cert-alert" class="group" hidden>
+              <b id="cert-alert-title"></b>
+              <p id="cert-alert-text"></p>
+              <button id="cert-renew" class="btn primary" type="button">Renovar certificado agora</button>
+              <ol class="muted">
+                <li>Clique em <b>Renovar certificado agora</b> e reinicie o POSPDV.</li>
+                <li>
+                  Clique em <b>Baixar certificado público</b> e envie o arquivo para cada tablet e tela da
+                  cozinha.
+                </li>
+                <li>Em cada aparelho, abra o arquivo e confirme a instalação como certificado confiável.</li>
+              </ol>
+            </div>
             <p id="lan-status"></p>
             <div id="addresses"></div>
             <a class="btn" href="/api/lan/certificate">Baixar certificado público</a>

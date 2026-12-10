@@ -85,7 +85,33 @@ async function lan() {
   $('lan-status').textContent =
     (c.running ? 'Servidor HTTPS ativo' : c.enabled ? 'Aguardando reinício' : 'Rede desativada') +
     ' · ' +
-    (c.hasCertificate ? 'Certificado configurado' : 'Sem certificado');
+    (c.certificate
+      ? c.certificate.expired
+        ? 'Certificado VENCIDO'
+        : 'Certificado válido até ' +
+          new Date(c.certificate.validTo).toLocaleDateString('pt-BR') +
+          ' (' +
+          c.certificate.daysLeft +
+          ' dias)'
+      : 'Sem certificado');
+  const cert = c.certificate,
+    alertBox = $('cert-alert');
+  alertBox.hidden = !(cert && (cert.expired || cert.expiringSoon));
+  if (!alertBox.hidden) {
+    $('cert-alert-title').textContent = cert.expired
+      ? 'O certificado da rede local venceu'
+      : 'O certificado da rede local vence em ' + cert.daysLeft + ' dias';
+    $('cert-alert-text').textContent = cert.expired
+      ? 'Tablets de garçom e telas da cozinha não conseguem conectar até a renovação.'
+      : 'Depois do vencimento, tablets de garçom e telas da cozinha param de conectar. Renove com antecedência.';
+  }
+  $('cert-renew').onclick = locked(async () => {
+    if (!confirm('Gerar um certificado novo? Será preciso reinstalá-lo nos tablets e telas da cozinha.'))
+      return;
+    await json('/api/lan', { enabled: c.enabled, port: c.port, generate: true });
+    await lan();
+    feedback('Certificado renovado. Reinicie o POSPDV e reinstale nos aparelhos.');
+  });
   $('addresses').innerHTML = c.addresses
     .map(
       (ip) =>
