@@ -18,7 +18,7 @@ export function feedback(message, error = false) {
 }
 let activeOperations = 0,
   liveMode = 'fallback';
-const statusText = () => (liveMode === 'live' ? 'Conectado • tempo real' : 'Conectado • contingência HTTP');
+const statusText = () => (liveMode === 'live' ? 'Conectado • tempo real' : 'Conectado • modo alternativo');
 export async function load() {
   try {
     const s = await state();
@@ -93,8 +93,7 @@ export function livePage(refresh, extra = () => true) {
     canRefresh: () => activeOperations === 0 && !document.querySelector('dialog[open]') && extra(),
     status: (s) => {
       liveMode = s;
-      $('connection').textContent =
-        s === 'live' ? 'Conectado • tempo real' : 'Reconectando • contingência HTTP';
+      $('connection').textContent = s === 'live' ? 'Conectado • tempo real' : 'Reconectando…';
     },
   });
 }

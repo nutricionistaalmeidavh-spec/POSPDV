@@ -2,6 +2,7 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>POSPDV — Cozinha (KDS)</title>
     <link rel="stylesheet" href="nexus.css" />
     <style>
@@ -35,7 +36,7 @@
       }
       .board {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
         gap: 8px;
         min-height: calc(100vh - 250px);
       }
@@ -215,20 +216,29 @@
         font: 700 32px Inter;
       }
     </style>
+    <link rel="stylesheet" href="shell.css" />
   </head>
   <body>
     <div class="shell">
       <div class="brand">
-        🍔
-        <div>POSPDV<small>PDV RESTAURANTE</small></div>
+        <svg
+          width="34"
+          height="29"
+          viewBox="0 0 24 20"
+          fill="none"
+          stroke="#F26B1D"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M2 9a10 7 0 0 1 20 0z M2 12h20 M3 16h18a2 2 0 0 1-2 3H5a2 2 0 0 1-2-3z" /></svg
+        ><span>POSPDV <em>Pro</em></span>
       </div>
-      <div class="topbar">
-        ☰ <b class="pill" style="font-size: 19px">Restaurante ArtiSys</b> |
-        <span style="font-size: 26px">Cozinha (KDS)</span>
+      <header class="topbar">
+        <b>POSPDV | Cozinha (KDS)</b>
         <div class="grow"></div>
         <span class="pill"><i class="dot"></i><span id="kds-status">Conectando...</span></span
-        ><span class="pill">👤 ADMIN</span>
-      </div>
+        ><span class="pill">ADMIN</span>
+      </header>
       <nav class="side">
         <a href="index.html">Caixa</a><a href="catalogo.html">Produtos e combos</a
         ><a href="mesas.html">Mesas</a><a href="comandas.html">Comandas</a
@@ -240,7 +250,6 @@
       </nav>
       <main class="main">
         <div class="head">
-          <div class="ico">👨‍🍳</div>
           <div>
             <h1>Cozinha (KDS)</h1>
             <p>Acompanhe e gerencie os pedidos em tempo real</p>

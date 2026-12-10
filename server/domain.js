@@ -136,8 +136,18 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const shelfLifeDays =
         p.shelfLifeDays ?? s.products.find((x) => x.code === p.code.trim())?.shelfLifeDays ?? 0;
       ok(int(shelfLifeDays, 0, 999), 'Validade de etiqueta inválida');
+      const image =
+        p.image === undefined ? s.products.find((x) => x.code === p.code.trim())?.image || '' : p.image;
+      ok(
+        image === '' ||
+          (typeof image === 'string' &&
+            image.length <= 400000 &&
+            /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)),
+        'Foto do produto inválida (PNG, JPEG ou WebP até ~300 KB)',
+      );
       const v = {
         shelfLifeDays,
+        image,
         code: p.code.trim(),
         name: p.name.trim(),
         price: p.price,
