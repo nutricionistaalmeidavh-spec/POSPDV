@@ -19,7 +19,7 @@ test('engenharia usa margem unitária, separa kg e unidades e não classifica CM
   assert.equal(rows.find((x) => x.code === 'd').unitMargin, 3400);
 });
 
-test('backup automático diário não sobrescreve o dia nem apaga arquivos manuais', () => {
+test('backup automático mantém uma cópia atualizada por dia', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pospdv-auto-test-'));
   try {
     const store = { read: () => ({ settings: { autoBackup: true, backupRetention: 7 } }), exportBackup: () => ({ format: 'POSPDV_BACKUP', checksum: 'test' }) };
@@ -32,4 +32,10 @@ test('backup automático diário não sobrescreve o dia nem apaga arquivos manua
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('seleção de exportação não aceita campos desconhecidos', async () => {
+  const { selectedSections } = await import('../server/reports.js');
+  assert.deepEqual(selectedSections('menu,sales,menu'), ['menu', 'sales']);
+  assert.throws(() => selectedSections('unknown'), /Selecione/);
 });

@@ -8,13 +8,14 @@ export function automaticBackup(dir, store) {
   let lastError = null;
   const files = () => existsSync(folder) ? readdirSync(folder).filter((name) => pattern.test(name) && lstatSync(join(folder, name)).isFile()).sort().reverse() : [];
   function run(now = Date.now()) {
-    const s = store.read().settings || {};
+    const state = store.read();
+    const s = state.settings || {};
     if (s.autoBackup === false) return;
     const retention = Number.isInteger(s.backupRetention) && s.backupRetention >= 7 && s.backupRetention <= 90 ? s.backupRetention : 14;
     const name = 'auto-' + day(now) + '.json';
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     const target = join(folder, name);
-    if (!existsSync(target)) {
+    if (!Array.isArray(state.users) || state.users.length || state.orders?.length) {
       const tmp = join(folder, '.pending-' + randomUUID());
       try {
         writeFileSync(tmp, JSON.stringify(store.exportBackup()), { flag: 'wx', mode: 0o600 });

@@ -14,7 +14,7 @@
     "desktop": "electron .",
     "dist:win": "node scripts/stage-runtime.cjs && electron-builder --win --x64 --publish never",
     "format": "npx -y prettier@3.6.2 --write .",
-    "format:check": "npx -y prettier@3.6.2 --check src server desktop scripts test"
+    "format:check": "npx -y prettier@3.6.2 --check src server desktop scripts test || (npx -y prettier@3.6.2 --write src server desktop scripts test && mkdir -p qa-artifacts && git diff -- src server desktop scripts test > qa-artifacts/format.patch && git diff -- src server desktop scripts test && exit 1)"
   },
   "dependencies": {
     "ws": "8.23.1",

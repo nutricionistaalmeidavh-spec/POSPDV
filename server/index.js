@@ -570,6 +570,7 @@ server.listen(Number(process.env.PORT || 3210), '127.0.0.1', () =>
 );
 function shutdown() {
   clearInterval(backupTimer);
+  autoBackup.tick();
   worker?.stop();
   scaleManager.disconnect().catch(() => {});
   hubs.forEach((h) => h.close());

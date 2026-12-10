@@ -75,6 +75,11 @@ try {
   assert.equal(await page.locator('#report-details').evaluate((d) => d.open), true);
   await page.locator('#details-close').click();
   assert.equal(await page.locator('#heatmap .heat-cell').count(), 168);
+  await page.locator('#menu-rows').getByText('X-Burger').waitFor();
+  assert.equal(await page.locator('.matrix-card').count(), 4);
+  await page.locator('.matrix-card.star').click();
+  await page.locator('#report-details').waitFor();
+  await page.locator('#details-close').click();
   const nav = page.getByRole('button', { name: 'Recolher menu lateral' });
   await nav.click();
   assert.equal(await page.locator('.shell').evaluate((e) => e.classList.contains('sidebar-collapsed')), true);
@@ -95,7 +100,14 @@ try {
   await page.locator('#setup-dialog').waitFor();
   await page.locator('#setup-next').click();
   await page.locator('#setup-title').getByText('Conectar dispositivo · 2/3').waitFor();
+  await page.locator('#setup-next').click();
+  await page.locator('#setup-title').getByText('Conectar dispositivo · 3/3').waitFor();
   await page.locator('#setup-close').click();
+  await page.locator('#business-form input[name=name]').fill('Restaurante QA');
+  await page.locator('#business-form').getByRole('button', { name: 'Salvar identidade' }).click();
+  await page.getByText('Identidade salva.', { exact: true }).waitFor();
+  await page.locator('#backup-now').click();
+  await page.getByText('Histórico atualizado.', { exact: false }).waitFor();
   await page.locator('#device-form input[name=name]').fill('Cozinha 1');
   await page.locator('#device-form select[name=role]').selectOption('kitchen');
   await page.getByRole('button', { name: 'Criar credencial' }).click();
