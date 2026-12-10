@@ -56,6 +56,9 @@ export function userOperation(s, a, p, now) {
     check(validPassword(p.password), 'Senha deve ter 10–128 caracteres');
     Object.assign(u, passwordData(p.password));
     u.credentialVersion++;
+  } else if (a === 'user.catalogPermission') {
+    check(u.role === 'cashier' && typeof p.allowed === 'boolean', 'Permissão de catálogo inválida');
+    u.catalogAllowed = p.allowed;
   } else if (a === 'user.disable') {
     check(
       u.role !== 'admin' || s.users.filter((x) => x.active && x.role === 'admin').length > 1,
@@ -93,7 +96,8 @@ const cashierActions = new Set([
   'kds.advance',
   'kds.prioritize',
 ]);
-export const cashierAllowed = (a) => cashierActions.has(a);
+export const cashierAllowed = (a, user) =>
+  cashierActions.has(a) || (a === 'product.save' && user?.catalogAllowed === true);
 export function cashierState(s) {
   const sh = s.shifts.find((x) => x.closedAt == null);
   const orders = s.orders
