@@ -117,11 +117,11 @@ export function execute(s, action, p = {}, now = Date.now()) {
             Math.abs(stockQty * 1000 - Math.round(stockQty * 1000)) < 1e-7),
         'Quantidade inválida (de 0 a 100.000, até três casas decimais)',
       );
-      const station = p.station || 'Chapa';
+      const station = p.station?.trim() || previous?.station || 'Chapa';
       ok(txt(station, 40), 'Setor inválido');
-      const groups = p.groups || [],
-        components = p.components || [];
-      const saleUnit = p.saleUnit || s.products.find((x) => x.code === code)?.saleUnit || 'un';
+      const groups = p.groups ?? previous?.groups ?? [],
+        components = p.components ?? previous?.components ?? [];
+      const saleUnit = p.saleUnit || previous?.saleUnit || 'un';
       ok(['un', 'kg'].includes(saleUnit), 'Unidade de venda inválida');
       ok(
         Array.isArray(groups) && groups.length <= 20 && Array.isArray(components) && components.length <= 30,
@@ -136,12 +136,12 @@ export function execute(s, action, p = {}, now = Date.now()) {
             Array.isArray(g.options) &&
             g.options.length >= g.max &&
             g.options.length <= 50,
-          'Grupo inválido',
+          'Adicionais: informe o nome e configure mínimo/máximo dentro do número de opções',
         );
         for (const a of g.options) {
           ok(
             txt(a.id, 50) && txt(a.name) && int(a.price, 0, 10000000) && !keys.has(a.id),
-            'Adicional inválido',
+            'Adicional: informe um nome e preço válido, sem repetir opções',
           );
           keys.add(a.id);
         }
@@ -161,11 +161,9 @@ export function execute(s, action, p = {}, now = Date.now()) {
           !s.products.some((x) => x.code !== code && x.components.some((c) => c.code === code)),
           'Produto usado em outro combo',
         );
-      const shelfLifeDays =
-        p.shelfLifeDays ?? s.products.find((x) => x.code === code)?.shelfLifeDays ?? 0;
+      const shelfLifeDays = p.shelfLifeDays ?? previous?.shelfLifeDays ?? 0;
       ok(int(shelfLifeDays, 0, 999), 'Validade de etiqueta inválida');
-      const image =
-        p.image === undefined ? s.products.find((x) => x.code === code)?.image || '' : p.image;
+      const image = p.image === undefined ? previous?.image || '' : p.image;
       ok(
         image === '' ||
           (typeof image === 'string' &&
@@ -184,7 +182,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         groups,
         components,
         saleUnit,
-        active: p.active !== false,
+        active: p.active === undefined ? (previous?.active ?? true) : p.active !== false,
       };
       const i = s.products.findIndex((x) => x.code === v.code);
       if (i < 0) s.products.push(v);
