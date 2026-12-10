@@ -179,7 +179,7 @@ export function cashierState(s, user) {
     },
   };
 }
-export function createSessions(store) {
+export function createSessions(store, { secure = false } = {}) {
   const sessions = new Map();
   const lifetime = 12 * 3600000;
   const cookie = (req) =>
@@ -211,12 +211,12 @@ export function createSessions(store) {
       sessions.set(token, { id: u.id, version: u.credentialVersion, expires: now + lifetime });
       res.setHeader(
         'Set-Cookie',
-        'pos_session=' + token + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200',
+        'pos_session=' + token + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200' + (secure ? '; Secure' : ''),
       );
     },
     logout(req, res) {
       sessions.delete(cookie(req));
-      res.setHeader('Set-Cookie', 'pos_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');
+      res.setHeader('Set-Cookie', 'pos_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' + (secure ? '; Secure' : ''));
     },
     clear() {
       sessions.clear();

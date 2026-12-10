@@ -177,8 +177,9 @@ export function deviceOperation(s, a, p, now) {
   if (a === 'settings.multiCash') {
     check(typeof p.enabled === 'boolean', 'Política de caixas inválida');
     check(!s.shifts.some((sh) => sh.closedAt == null), 'Feche todos os caixas antes de alterar a política');
-    s.settings = { ...s.settings, multiCash: p.enabled };
-    return { multiCash: p.enabled };
+    check(p.lan === undefined || typeof p.lan === 'boolean', 'Política LAN inválida');
+    s.settings = { ...s.settings, multiCash: p.enabled, cashLan: p.enabled && p.lan === true };
+    return { multiCash: p.enabled, cashLan: s.settings.cashLan };
   }
   if (a === 'settings.blindCashClose') {
     check(typeof p.enabled === 'boolean', 'Política de fechamento inválida');

@@ -11,6 +11,7 @@ export function createRealtime(
     secure = false,
     verifyDevice = null,
     authorizeAdmin = () => true,
+    authorizeCashier = () => false,
     allowAddress = () => true,
   },
 ) {
@@ -48,14 +49,15 @@ export function createRealtime(
     const path = req.url;
     if (!allowAddress(req.socket.remoteAddress)) return reject(socket);
     if (
-      !['/ws/admin', '/ws/waiter', '/ws/kitchen'].includes(path) ||
+      !['/ws/admin', '/ws/waiter', '/ws/kitchen', '/ws/cashier'].includes(path) ||
       req.headers.origin !== (secure ? 'https://' : 'http://') + req.headers.host
     )
       return reject(socket);
     const local = localAddress(req.socket.remoteAddress) && localHost(req.headers.host);
     if (
       (path === '/ws/admin' && (!local || secure || !authorizeAdmin(req))) ||
-      (path !== '/ws/admin' && !lan && !local)
+      (path === '/ws/cashier' && (!secure || !lan || !authorizeCashier(req))) ||
+      (path !== '/ws/admin' && path !== '/ws/cashier' && !lan && !local)
     )
       return reject(socket);
     if (wss.clients.size >= 128) return reject(socket, 503);
@@ -72,8 +74,8 @@ export function createRealtime(
     }, 5000);
     timeout.unref();
     ws.on('close', () => clearTimeout(timeout));
-    if (path === '/ws/admin') {
-      ws.verify = () => authorizeAdmin(req);
+    if (path === '/ws/admin' || path === '/ws/cashier') {
+      ws.verify = () => path === '/ws/admin' ? authorizeAdmin(req) : authorizeCashier(req);
       ready(ws);
       clearTimeout(timeout);
     }

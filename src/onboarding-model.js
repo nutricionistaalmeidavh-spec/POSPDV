@@ -95,7 +95,7 @@ export const guides = [
         'configuracoes.html',
         '#multi-cash-form',
         'Separe os caixas por operador',
-        'Feche todos os turnos e ative caixas independentes. Cada operador autenticado tem seu próprio terminal lógico.',
+        'Feche todos os turnos e ative caixas independentes. Cada operador tem seu terminal lógico; habilite HTTPS LAN explicitamente para usar outros computadores.',
       ),
       step(
         'configuracoes.html',

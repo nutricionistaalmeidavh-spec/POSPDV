@@ -65,6 +65,13 @@ if (authOffRequested && !testMode)
     '[POSPDV] POSPDV_LOCAL_AUTH=0 ignorado: o login só pode ser desligado com NODE_ENV=test. Login local ATIVO.',
   );
 const sessions = createSessions(store);
+const lanSessions = createSessions(store, { secure: true });
+const cashLanEnabled = () => localAuth && commercial.status().active && store.read().settings.multiCash === true && store.read().settings.cashLan === true;
+const lanCashier = (req) => {
+  if (!cashLanEnabled()) return null;
+  const user = lanSessions.get(req);
+  return user?.role === 'cashier' ? user : null;
+};
 const pairings = createPairings();
 let attempts = [];
 const tokens = commercialRequired ? [] : parseTokens(process.env.POSPDV_WAITERS),
@@ -106,6 +113,21 @@ const remoteFiles = new Set([
   '/nexus.css',
   '/realtime.js',
   '/pairing.js',
+]);
+// Exposição HTTPS opt-in: apenas frente de caixa e seu financeiro operacional.
+const cashLanPages = new Set(['/', '/login.html', '/index.html', '/financeiro.html', '/mesas.html', '/comandas.html']);
+const cashLanApi = new Set([
+  '/api/state', '/api/orders', '/api/command', '/api/hardware', '/api/hardware/weight',
+  '/api/hardware/print', '/api/hardware/scale/status', '/api/hardware/jobs',
+]);
+const cashLanAssets = new Set([
+  '/login.js', '/modern-ui.js', '/modern-ui.css', '/operacao.css', '/styles.css',
+  '/shell.css', '/nexus.css', '/cashier-quick.css', '/finance-board.css',
+  '/app.js', '/api.js', '/ui.js', '/ui-model.js', '/realtime.js', '/cashier-quick.js',
+  '/pix.js', '/pix-dialog.js', '/checkout-model.js', '/checkout-ui.js', '/financeiro.js',
+  '/finance-board.js', '/finance-advanced-ui.js', '/recurrence-ui.js',
+  '/mesas.js', '/comandas.js', '/onboarding.js', '/onboarding-model.js', '/onboarding.css',
+  '/vendor/qrcode-generator.min.js', '/returns-model.js', '/barcode.js', '/permissions.js',
 ]);
 const loopback = (a) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(a);
 const localHost = (h) => /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(h || '');
@@ -198,6 +220,9 @@ function handler(secure = false) {
         if (req.headers.origin ? req.headers.origin !== origin : !isJson(req))
           return json(res, 403, { error: 'Origem inválida' });
       }
+      const cashLan = secure && cashLanEnabled();
+      if (cashLan && path === '/api/commercial/status' && req.method === 'GET')
+        return json(res, 200, { active: true, required: false });
       if (local && path === '/api/commercial/status' && req.method === 'GET')
         return json(res, 200, commercial.status());
       if (local && path === '/api/commercial/activate' && req.method === 'POST' && commercialRequired) {
@@ -229,6 +254,7 @@ function handler(secure = false) {
         await commercial.verifyRecovery(p);
         store.command('user.password', { id: u.id, password: p.password });
         sessions.clear();
+        lanSessions.clear();
         changed();
         return json(res, 200, { recovered: true });
       }
@@ -273,6 +299,27 @@ function handler(secure = false) {
         }
         return json(res, 404, { error: 'Não encontrado' });
       }
+      if (cashLan && path.startsWith('/api/auth/')) {
+        if (path === '/api/auth/status' && req.method === 'GET') {
+          const u = lanCashier(req);
+          return json(res, 200, { required: true, setup: false, remote: true, user: u ? { id: u.id, name: u.name, role: u.role } : null });
+        }
+        if (path === '/api/auth/logout' && req.method === 'POST') {
+          lanSessions.logout(req, res);
+          return json(res, 200, { ok: true });
+        }
+        if (path === '/api/auth/login' && req.method === 'POST') {
+          attempts = attempts.filter((at) => Date.now() - at < 60000);
+          if (attempts.length >= 12) return json(res, 429, { error: 'Muitas tentativas; aguarde um minuto' });
+          attempts.push(Date.now());
+          const p = await body(req, 4096);
+          const u = verifyPassword(store.read(), p.username, p.password);
+          if (!u || u.role !== 'cashier') return json(res, 401, { error: 'Login de caixa ou senha inválidos' });
+          lanSessions.issue(res, u);
+          return json(res, 200, { role: 'cashier' });
+        }
+        return json(res, 403, { error: 'Operação indisponível em terminal remoto' });
+      }
       if (local && path.startsWith('/api/auth/')) {
         if (path === '/api/auth/status' && req.method === 'GET') {
           const u = localAuth ? sessions.get(req) : { name: 'Administrador local', role: 'admin' };
@@ -307,6 +354,7 @@ function handler(secure = false) {
           const p = await body(req, 4096);
           const result = store.command('user.recoverLocal', p, (s, _a, d) => recoverLocal(s, d, Date.now()));
           sessions.clear();
+        lanSessions.clear();
           changed();
           return json(res, 200, result);
         }
@@ -323,13 +371,18 @@ function handler(secure = false) {
         }
         return json(res, 404, { error: 'Não encontrado' });
       }
-      if (!local && !remoteFiles.has(path))
+      if (!local && !remoteFiles.has(path) && !(cashLan && (cashLanPages.has(path) || cashLanAssets.has(path) || cashLanApi.has(path))))
         return json(res, 403, { error: 'Área administrativa disponível apenas no caixa local' });
       const user = local
         ? localAuth
           ? sessions.get(req)
           : { name: 'Administrador local', role: 'admin' }
-        : null;
+        : cashLan ? lanCashier(req) : null;
+      if (cashLan && cashLanApi.has(path) && !user) return json(res, 401, { error: 'Entre com uma conta de caixa' });
+      if (cashLan && cashLanPages.has(path) && path !== '/login.html' && !user) {
+        res.writeHead(302, { Location: '/login.html' });
+        return res.end();
+      }
       if (local && localAuth && !user) {
         if (path.startsWith('/api/')) return json(res, 401, { error: 'Entre no POSPDV' });
         if (path === '/' || (path.endsWith('.html') && path !== '/login.html')) {
@@ -337,7 +390,7 @@ function handler(secure = false) {
           return res.end();
         }
       }
-      if (local && ['cashier', 'manager'].includes(user?.role)) {
+      if ((local || cashLan) && ['cashier', 'manager'].includes(user?.role)) {
         if (
           (path === '/' || path.endsWith('.html')) &&
           !cashierPages.has(path) && !(user.role === 'manager' && path === '/relatorios.html') &&
@@ -483,6 +536,7 @@ function handler(secure = false) {
           if (a === 'order.pay') out.paidBy = user.name;
           return out;
         });
+        if (p.action === 'settings.multiCash') lanSessions.clear();
         changed();
         return json(res, 200, { result });
       }
@@ -647,6 +701,7 @@ function handler(secure = false) {
         const result = store.restoreBackup(value);
         pairings.clear();
         sessions.clear();
+        lanSessions.clear();
         changed();
         return json(res, 200, { restored: true, recovery: result.recovery });
       }
@@ -657,6 +712,7 @@ function handler(secure = false) {
         const result = store.restoreBackup(p.backup);
         pairings.clear();
         sessions.clear();
+        lanSessions.clear();
         changed();
         return json(res, 200, { restored: true, recovery: result.recovery });
       }
@@ -847,6 +903,7 @@ if (commercialRequired) {
     await commercial.revalidate();
     if (!commercial.status().active) {
       sessions.clear();
+        lanSessions.clear();
       pairings.clear();
     }
     changed();
@@ -882,6 +939,7 @@ if (cfg.enabled && cfg.cert && cfg.key) {
       verifyDevice,
       lan: true,
       secure: true,
+      authorizeCashier: (req) => !!lanCashier(req),
       allowAddress: privateAddress,
       initialRevision: store.revision(),
     }),

@@ -16,7 +16,8 @@ async function init() {
   }
   const s = await (await fetch('/api/auth/status')).json();
   forgot.hidden = !license.required || s.setup;
-  document.getElementById('offline-forgot').hidden = s.setup;
+  document.getElementById('offline-forgot').hidden = s.setup || s.remote === true;
+  if (s.remote) document.getElementById('intro').textContent = 'Terminal de caixa na rede local. Use uma conta de caixa autorizada.';
   if (!s.required || s.user) {
     location.replace('/index.html');
     return;

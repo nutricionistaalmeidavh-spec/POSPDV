@@ -543,6 +543,7 @@ async function extraSettings() {
   $('admin-controls').elements.closeApproval.checked = settings.cashCloseApproval === true;
   $('public-menu-enabled').checked = settings.publicMenu === true;
   $('multi-cash-form').elements.enabled.checked = settings.multiCash === true;
+  $('multi-cash-form').elements.lan.checked = settings.cashLan === true;
   $('blind-cash-form').elements.enabled.checked = settings.blindCashClose === true;
   const fees = settings.paymentFees || {};
   renderCreditPlans(fees.creditPlans || []);
@@ -648,7 +649,9 @@ $('public-menu-qr').onclick = locked(async () => {
   $('public-menu-result').replaceChildren(qrImage(url), a);
 });
 $('multi-cash-form').onsubmit = locked(async (e) => {
-  await act('settings.multiCash', { enabled: e.target.elements.enabled.checked });
+  const f = e.target.elements;
+  if (f.lan.checked && !f.enabled.checked) throw Error('Ative caixas independentes para permitir terminais LAN');
+  await act('settings.multiCash', { enabled: f.enabled.checked, lan: f.lan.checked });
   await extraSettings();
   feedback('Política de caixas salva.');
 });

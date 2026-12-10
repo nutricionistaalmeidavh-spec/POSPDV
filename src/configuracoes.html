@@ -197,7 +197,8 @@
           <form id="multi-cash-form">
             <h2>Caixas independentes</h2>
             <label><input type="checkbox" name="enabled" /> Um terminal lógico por operador autenticado</label>
-            <p class="muted">Feche todos os turnos para trocar a política. Use contas distintas para caixas simultâneos.</p>
+            <label><input type="checkbox" name="lan" /> Permitir terminais de caixa via HTTPS na rede local</label>
+            <p class="muted">Feche todos os turnos para trocar a política. Use contas distintas para caixas simultâneos. A rede HTTPS e o certificado devem estar configurados; acesse o endereço local do servidor no terminal. A administração permanece local.</p>
             <button class="btn primary">Salvar política</button>
           </form>
           <form id="blind-cash-form">
