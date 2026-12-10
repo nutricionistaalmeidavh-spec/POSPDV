@@ -301,7 +301,7 @@ export const guides = [
         'compras.html',
         '#purchases',
         'Confira e receba',
-        'Confirme apenas após a chegada da mercadoria. O recebimento integral atualiza estoque e cria a conta a pagar.',
+        'Confirme apenas as quantidades realmente recebidas. O saldo fica pendente para nova conferência; cada recebimento atualiza o estoque e gera a conta correspondente.',
       ),
     ],
   },
