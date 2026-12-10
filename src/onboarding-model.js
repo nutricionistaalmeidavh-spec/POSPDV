@@ -69,6 +69,12 @@ export const guides = [
       ),
       step(
         'configuracoes.html',
+        '#setup-network',
+        'Abra o acesso do garçom',
+        'O garçom abre comandas por mesa ou cartão com sua credencial. O responsável é vinculado automaticamente; confira o serviço separado do total e solicite o fechamento ao caixa.',
+      ),
+      step(
+        'configuracoes.html',
         '#setup-hardware',
         'Configure equipamentos',
         'Use o assistente de equipamentos caso tenha impressora, balança ou gaveta.',
@@ -249,20 +255,6 @@ export const guides = [
         '#details',
         'Acompanhe e encerre',
         'Selecione a comanda para revisar os itens e registrar o pagamento quando o atendimento terminar.',
-      ),
-    ],
-  },
-  {
-    id: 'garcom-servico',
-    title: 'Atendimento do garçom',
-    description: 'Acesso do garçom e taxa facultativa.',
-    admin: true,
-    steps: [
-      step(
-        'configuracoes.html',
-        '#setup-network',
-        'Abra o acesso do garçom',
-        'O garçom abre comandas por mesa ou cartão com sua credencial. O responsável é vinculado automaticamente; confira o serviço separado do total e solicite o fechamento ao caixa.',
       ),
     ],
   },
