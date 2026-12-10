@@ -1,3 +1,4 @@
+import {startLive} from './realtime.js';
 import {state,command,money,escape} from './api.js';
 const $=id=>document.getElementById(id);
 let data,order=null,selected=null,last=null,qty=1,busy=false;
@@ -14,7 +15,7 @@ function render(){
 }
 async function refresh(){data=await state();const saved=sessionStorage.getItem('pospdv-order');order=data.orders.find(o=>o.id===saved&&o.status==='open')||null;render();}
 async function ensure(){if(!order){order=await command('order.open',{});sessionStorage.setItem('pospdv-order',order.id);}return order;}
-async function run(fn){if(busy)return;busy=true;try{await fn();await refresh();}catch(e){alert(e.message);}finally{busy=false;}}
+async function run(fn){if(busy||!data)return;busy=true;try{await fn();await refresh();}catch(e){alert(e.message);}finally{busy=false;}}
 async function add(code){
  const p=data.products.find(x=>x.code===code.trim()&&x.active);if(!p)throw Error('Produto não encontrado: '+code);
  const options=[];for(const g of p.groups){const list=g.options.map((a,i)=>(i+1)+'. '+a.name+' ('+money(a.price)+')').join('\n');const val=prompt(g.name+' — escolha '+g.min+' a '+g.max+' (números separados por vírgula)\n'+list,'');if(val===null)return;
@@ -42,4 +43,4 @@ document.addEventListener('keydown',e=>{if(actions[e.key]&&!(e.key==='Delete'&&e
 document.querySelectorAll('.keys button').forEach(b=>b.onclick=()=>run(actions[b.dataset.k]||(()=>{})));
 $('retomar').onclick=()=>run(async()=>{const orders=data.orders.filter(o=>o.status==='open');const n=prompt(orders.map(o=>'#'+o.number+' — '+money(o.total)).join('\n')+'\nNúmero da comanda:');const o=orders.find(o=>o.number===Number(n));if(o){sessionStorage.setItem('pospdv-order',o.id);selected=null;last=null;}});
 function clock(){const d=new Date();$('clock').textContent=d.toLocaleDateString('pt-BR')+'  '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}
-clock();setInterval(clock,1000);run(refresh);$('barcode').focus();
+clock();setInterval(clock,1000);startLive({refresh,canRefresh:()=>!busy,status:s=>{$('realtime-status').textContent=s==='live'?'Tempo real':'Reconectando • HTTP';}});$('barcode').focus();

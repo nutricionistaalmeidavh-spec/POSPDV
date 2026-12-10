@@ -1,4 +1,4 @@
-import {$,load,act,feedback,metric,button,locked,money,escape,openCash} from './ui.js';import {filterOrders,tableView,cents} from './ui-model.js';
+import {livePage,$,load,act,feedback,metric,button,locked,money,escape,openCash} from './ui.js';import {filterOrders,tableView,cents} from './ui-model.js';
 let snapshot,selected=null,payOrder=null,cancelOrder=null;
 const statuses={open:'Em aberto',paid:'Paga',cancelled:'Cancelada',merged:'Unida'},methods={cash:'Dinheiro',pix:'Pix',credit:'Crédito',debit:'Débito',other:'Outro'};
 const order=()=>snapshot.orders.find(o=>o.id===selected);
@@ -15,4 +15,4 @@ function payment(o){payOrder=o;$('pay-total').textContent='Comanda #'+o.number+'
 $('new-form').elements.channel.onchange=channel;$('new-form').onsubmit=locked(async e=>{e.preventDefault();const f=new FormData(e.target);const channel=f.get('channel'),table=f.get('table');if(channel==='Mesa'&&!table)throw Error('Selecione uma mesa');const o=await act('order.open',{channel,...(channel==='Mesa'?{table}:{})});$('new-dialog').close();openCash(o.id);});
 $('pay-form').onsubmit=locked(async e=>{e.preventDefault();await act('order.pay',{id:payOrder.id,payments:lines()});$('pay-dialog').close();await refresh();feedback('Pagamento registrado.');});
 $('cancel-form').onsubmit=locked(async e=>{e.preventDefault();await act('order.cancel',{id:cancelOrder,reason:new FormData(e.target).get('reason')});$('cancel-dialog').close();await refresh();feedback('Comanda cancelada.');});
-$('new').onclick=()=>{if(snapshot)newOrder();};$('new-close').onclick=()=>$('new-dialog').close();$('pay-close').onclick=()=>$('pay-dialog').close();$('cancel-close').onclick=()=>$('cancel-dialog').close();$('add-pay').onclick=()=>payRow();$('search').oninput=$('filter').onchange=render;refresh().catch(e=>feedback(e.message,true));
+$('new').onclick=()=>{if(snapshot)newOrder();};$('new-close').onclick=()=>$('new-dialog').close();$('pay-close').onclick=()=>$('pay-dialog').close();$('cancel-close').onclick=()=>$('cancel-dialog').close();$('add-pay').onclick=()=>payRow();$('search').oninput=$('filter').onchange=render;livePage(refresh);
