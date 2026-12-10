@@ -61,3 +61,6 @@ tr.sel td{background:#fde6d4}
 .foto{display:none}.fields{width:100%}.cupom{min-width:0;width:100%}.status{flex-wrap:wrap;gap:10px;padding:12px}.total{width:100%;margin:0;padding:8px 16px}
 .keys button{width:calc(33.33% - 8px);height:76px}.keys .finalizar{width:100%;min-width:0;height:64px}.menu{left:12px;right:12px;min-width:0;top:124px}}
 .menu[hidden]{display:none}.btn-sair{white-space:nowrap}
+.foto{background-color:#ececec;text-align:center;padding:20px;font-size:15px}.foto.tem{background-color:#fff;background-size:contain;background-repeat:no-repeat}
+.keys button svg{color:#333}.keys .finalizar svg{color:#fff}.keys .finalizar{gap:12px}.cupom-t{display:flex;align-items:center;gap:8px}
+.status a.aberto{color:#fff}.status a.closed{color:#ffb38a}

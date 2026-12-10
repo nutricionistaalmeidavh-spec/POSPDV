@@ -9,3 +9,7 @@
 .btn.primary{background:#F26B1D;border-color:#F26B1D}
 .shell{min-height:100vh;height:auto}
 @media(max-width:680px){.shell{display:block}.shell .brand{display:flex;height:56px}.shell .topbar{min-height:52px;padding:8px 12px;font-size:15px}.shell .side{flex-direction:row;overflow-x:auto;padding:0}.shell .side a,.shell .side a.on{margin:0;padding:12px;white-space:nowrap;border-radius:0}.shell .main{padding:10px}.head{flex-wrap:wrap}.head h1{font-size:24px}.resumo{flex-wrap:wrap;gap:12px}}
+.vazio{margin:auto;color:#777;font-weight:600;font-size:16px;text-align:center;padding:24px 8px}
+table:has(tbody#shifts:empty)::after,table:has(tbody#accounts:empty)::after,table:has(tbody#moves:empty)::after{content:'Nenhum registro ainda';display:block;padding:18px 12px;color:#777;font-size:14px;text-align:center}
+#form .formrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.foto-field{display:flex;gap:14px;align-items:center;margin:4px 0 12px}.foto-prev{width:96px;height:96px;flex-shrink:0;border-radius:10px;border:1px dashed #ccc;background:#f4f4f4 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#888;font-size:12px}.foto-field label.btn{display:inline-flex;align-items:center}
