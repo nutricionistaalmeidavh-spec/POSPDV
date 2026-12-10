@@ -68,6 +68,14 @@ export function deviceOperation(s, a, p, now) {
     };
     return s.settings;
   }
+  if (a === 'settings.cashier') {
+    check(
+      Number.isInteger(p.cashierDiscountPct) && p.cashierDiscountPct >= 0 && p.cashierDiscountPct <= 100,
+      'Limite de desconto inválido (0–100%)',
+    );
+    s.settings = { ...s.settings, cashierDiscountPct: p.cashierDiscountPct };
+    return s.settings;
+  }
   if (a === 'settings.peripherals') {
     check(
       ['toledo', 'filizola', 'request', 'stream', 'ramuza-generic'].includes(p.protocol) &&

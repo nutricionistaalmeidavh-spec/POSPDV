@@ -147,7 +147,17 @@ $('hardware-form').onsubmit = locked(async (e) => {
   await hardware();
   feedback('Equipamentos configurados.');
 });
-Promise.all([devices(), lan(), hardware()]).catch((e) => feedback(e.message, true));
+async function cashierLimit() {
+  const s = await load();
+  $('cashier-form').elements.cashierDiscountPct.value = s?.settings?.cashierDiscountPct ?? 10;
+}
+$('cashier-form').onsubmit = locked(async (e) => {
+  const v = Number(new FormData(e.target).get('cashierDiscountPct'));
+  await act('settings.cashier', { cashierDiscountPct: v });
+  await cashierLimit();
+  feedback('Limite de desconto do caixa salvo.');
+});
+Promise.all([devices(), lan(), hardware(), cashierLimit()]).catch((e) => feedback(e.message, true));
 
 function renderUsers(users) {
   $('local-users').replaceChildren();

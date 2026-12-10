@@ -17,7 +17,14 @@ import { authenticateDevice, deviceState, deviceCommand, publicDevices } from '.
 import { report, shiftSummary } from './finance.js';
 import { pdf, spreadsheet } from './reports.js';
 import { lanConfig, publicLan, saveLan, privateAddress } from './lan.js';
-import { createSessions, verifyPassword, publicUsers, cashierAllowed, cashierState } from './auth.js';
+import {
+  createSessions,
+  verifyPassword,
+  publicUsers,
+  cashierAllowed,
+  cashierState,
+  approvalNeeded,
+} from './auth.js';
 const root = fileURLToPath(new URL('../src/', import.meta.url)),
   dir = process.env.POSPDV_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url));
 mkdirSync(dir, { recursive: true });
@@ -267,9 +274,33 @@ function handler(secure = false) {
           return json(res, 403, { error: 'Utilize a operação de equipamento' });
         if (user.role === 'cashier' && !cashierAllowed(p.action))
           return json(res, 403, { error: 'Operação exclusiva do administrador' });
+        const approval = p.data && typeof p.data === 'object' ? p.data.approval : undefined;
+        if (p.data && typeof p.data === 'object') delete p.data.approval;
+        let approvedBy = null;
+        if (user.role === 'cashier') {
+          const need = approvalNeeded(store.read(), p.action, p.data);
+          if (need) {
+            if (!approval) return json(res, 403, { error: need, approval: true });
+            attempts = attempts.filter((at) => Date.now() - at < 60000);
+            if (attempts.length >= 12)
+              return json(res, 429, { error: 'Muitas tentativas; aguarde um minuto' });
+            attempts.push(Date.now());
+            const admin = verifyPassword(store.read(), approval.username, approval.password);
+            if (!admin || admin.role !== 'admin')
+              return json(res, 403, {
+                error: 'Aprovação recusada: credencial de administrador inválida',
+                approval: true,
+              });
+            approvedBy = admin.name;
+          }
+        }
         const result = store.command(p.action, p.data, (s, a, d) => {
           const out = executeCommand(s, a, d);
           s.events.at(-1).actor = user.name;
+          if (approvedBy) {
+            s.events.at(-1).approvedBy = approvedBy;
+            out.approvedBy = approvedBy;
+          }
           if (a === 'cash.open') out.openedBy = user.name;
           if (a === 'cash.close') out.closedBy = user.name;
           if (a === 'cash.move') out.actor = user.name;

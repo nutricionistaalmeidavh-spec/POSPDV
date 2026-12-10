@@ -33,7 +33,7 @@ test('financial report separates accrual, settlement, CMV, expenses and cash tra
   cmd(s, 'product.save', { code: 'A', name: 'Lanche', price: 2000 });
   const o = cmd(s, 'order.open', {});
   cmd(s, 'order.add', { id: o.id, code: 'A', qty: 2 });
-  cmd(s, 'order.discount', { id: o.id, amount: 500 });
+  cmd(s, 'order.discount', { id: o.id, amount: 500, reason: 'Cortesia' });
   cmd(s, 'order.pay', { id: o.id, payments: [{ method: 'pix', amount: 3500 }] });
   const e = cmd(s, 'finance.create', {
     kind: 'payable',

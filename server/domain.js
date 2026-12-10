@@ -291,7 +291,9 @@ export function execute(s, action, p = {}, now = Date.now()) {
     case 'order.discount': {
       const o = open(s, p.id);
       ok(int(p.amount, 0, o.subtotal), 'Desconto inválido');
+      ok(p.amount === 0 || txt(p.reason, 500), 'Informe o motivo do desconto');
       o.discount = p.amount;
+      o.discountReason = p.amount ? p.reason.trim() : null;
       total(o);
       out = o;
       break;
