@@ -88,7 +88,8 @@ try {
 
   // Verifica taxa, saldo e repasse via interface em banco isolado.
   await page.goto(base + '/comandas.html');
-  await page.locator('#orders tr', { hasText: 'Comanda 33' }).getByRole('button', { name: 'Ver' }).click();
+  const serviceRow = page.locator('#orders tr', { hasText: 'Comanda 33' });
+  await serviceRow.getByRole('button', { name: 'Ver' }).click();
   await page.locator('#details', { hasText: 'Ana' }).waitFor();
   const state = await (await fetch(base + '/api/state')).json();
   const serviceOrder = state.orders.find((o) => o.card === '33');
@@ -114,9 +115,10 @@ try {
   await page.selectOption('#filter', 'paid');
   await page.locator('#search').fill('Hist');
   await page.locator('#orders tr', { hasText: 'Hist 119' }).waitFor();
-  await page.waitForFunction(() =>
-    [...document.querySelectorAll('#orders tr')].filter((r) => /Hist/.test(r.textContent)).length === 50,
-  );
+  await page.waitForFunction(() => {
+    const rows = [...document.querySelectorAll('#orders tr')].filter((r) => /Hist/.test(r.textContent));
+    return rows.length === 50;
+  });
   await page.getByRole('button', { name: 'Carregar mais' }).click();
   await page.locator('#orders tr', { hasText: 'Hist 69' }).waitFor();
   await page.locator('#search').fill('Hist 7');
