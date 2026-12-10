@@ -121,3 +121,5 @@ try {
   }
   rmSync(dir, { recursive: true, force: true });
 }
+
+await import('../visual-demo-qa.mjs');
