@@ -115,7 +115,19 @@ export function finance(s, a, p, now) {
         cancelled: false,
       };
       const repeat = p.repeat ?? 1;
-      check([1, 3, 6, 12].includes(repeat), 'Recorrência inválida');
+      check(Number.isInteger(repeat) && repeat >= 1 && repeat <= 60, 'Recorrência inválida (1 a 60 meses)');
+      const schedule = p.schedule ?? Array.from({ length: repeat }, (_, i) => ({
+        amount: v.amount,
+        due: addMonths(v.due, i),
+        competence: addMonths(v.competence, i),
+      }));
+      check(
+        Array.isArray(schedule) &&
+          schedule.length === repeat &&
+          schedule.every((m) => m && amount(m.amount) && date(m.due) && date(m.competence)) &&
+          schedule.every((m, i) => i === 0 || m.due.slice(0, 7) > schedule[i - 1].due.slice(0, 7)),
+        'Configure um valor e vencimento válido para cada mês, em ordem',
+      );
       if (p.requestId != null)
         check(
           typeof p.requestId === 'string' && /^[a-f0-9-]{36}$/.test(p.requestId),
@@ -131,9 +143,9 @@ export function finance(s, a, p, now) {
                 a.kind === v.kind &&
                 a.category === v.category &&
                 a.name === v.name &&
-                a.amount === v.amount &&
-                a.due === addMonths(v.due, i) &&
-                a.competence === addMonths(v.competence, i),
+                a.amount === schedule[i].amount &&
+                a.due === schedule[i].due &&
+                a.competence === schedule[i].competence,
             ),
           'Reenvio divergente de conta',
         );
@@ -143,12 +155,28 @@ export function finance(s, a, p, now) {
         ...v,
         id: i === 0 ? v.id : randomUUID(),
         settlements: [],
-        due: addMonths(v.due, i),
-        competence: addMonths(v.competence, i),
+        amount: schedule[i].amount,
+        due: schedule[i].due,
+        competence: schedule[i].competence,
         ...(p.requestId ? { recurrenceId: p.requestId, recurrenceIndex: i } : {}),
       }));
       s.accounts.push(...entries);
       return entries[0];
+    }
+    case 'finance.editMonth': {
+      const a = s.accounts.find((x) => x.id === p.id);
+      check(
+        a?.recurrenceId && !a.cancelled && !a.settlements.length && !a.purchaseId && !a.service &&
+          !a.orderId && a.category !== 'service' && a.category !== 'sale_credit',
+        'Somente mensalidades sem liquidação podem ser editadas',
+      );
+      check(amount(p.amount) && date(p.due) && date(p.competence), 'Dados do mês inválidos');
+      check(
+        p.due.slice(0, 7) === a.due.slice(0, 7),
+        'O vencimento deve permanecer no mês original',
+      );
+      Object.assign(a, { amount: p.amount, due: p.due, competence: p.competence, updatedAt: now });
+      return a;
     }
     case 'finance.settle': {
       const v = s.accounts.find((x) => x.id === p.id);

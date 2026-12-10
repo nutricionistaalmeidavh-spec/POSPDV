@@ -49,3 +49,37 @@ test('Contas recorrentes não liquidam automaticamente e reenvio não duplica', 
   assert.throws(() => execute(s, 'finance.create', { ...p, amount: 1 }));
   assert.equal(s.accounts.length, 3);
 });
+
+test('Recorrência personalizada aceita valores distintos e edição isolada antes de liquidar', () => {
+  const s = initial();
+  const p = {
+    kind: 'payable',
+    category: 'operating',
+    name: 'Energia',
+    amount: 10000,
+    due: '2027-01-10',
+    competence: '2027-01-01',
+    repeat: 2,
+    requestId: '22222222-2222-4222-8222-222222222222',
+    schedule: [
+      { amount: 10000, due: '2027-01-10', competence: '2027-01-01' },
+      { amount: 12500, due: '2027-02-15', competence: '2027-02-01' },
+    ],
+  };
+  execute(s, 'finance.create', p);
+  execute(s, 'finance.create', p);
+  assert.equal(s.accounts.length, 2);
+  assert.equal(s.accounts[1].amount, 12500);
+  execute(s, 'finance.editMonth', {
+    id: s.accounts[1].id,
+    amount: 14000,
+    due: '2027-02-20',
+    competence: '2027-02-01',
+  });
+  assert.deepEqual(s.accounts.map((a) => a.amount), [10000, 14000]);
+  assert.equal(s.accounts[1].due, '2027-02-20');
+  execute(s, 'finance.settle', { id: s.accounts[1].id, amount: 100, method: 'pix' });
+  assert.throws(() => execute(s, 'finance.editMonth', {
+    id: s.accounts[1].id, amount: 100, due: '2027-02-20', competence: '2027-02-01',
+  }));
+});

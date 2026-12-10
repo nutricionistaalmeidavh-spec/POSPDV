@@ -1,3 +1,4 @@
+import { installRecurrence } from './recurrence-ui.js';
 import { accountBalance, filterAccounts, financeBuckets, projectedFlow } from './finance-board.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents } from './ui-model.js';
@@ -230,6 +231,16 @@ function detail(a) {
         'success',
       ),
     );
+    if (a.recurrenceId && !a.settlements.length && !a.purchaseId && !a.service && !a.orderId)
+      row.append(button('Editar este mês', () => {
+        editingMonth = a.id;
+        const f = $('edit-month-form').elements;
+        f.amount.value = a.amount / 100;
+        f.due.value = a.due;
+        f.competence.value = a.competence;
+        $('edit-month-info').textContent = a.name + ' · ' + a.due.slice(0, 7);
+        $('edit-month-dialog').showModal();
+      }));
     if (!a.settlements.length)
       row.append(
         button(
@@ -294,13 +305,27 @@ function category() {
   );
 }
 $('account-form').elements.kind.onchange = category;
-let accountRequestId;
+const recurring = installRecurrence($('account-form'), $('recurrence-months'), $('recurrence-total'), $('generate-months'));
+let accountRequestId, editingMonth;
+$('edit-month-form').onsubmit = locked(async (e) => {
+  const v = new FormData(e.target);
+  await act('finance.editMonth', {
+    id: editingMonth,
+    amount: cents(v.get('amount')),
+    due: v.get('due'),
+    competence: v.get('competence'),
+  });
+  $('edit-month-dialog').close();
+  await refresh();
+  feedback('Mês atualizado sem alterar os demais.');
+});
 $('new-account').onclick = () => {
   accountRequestId = crypto.randomUUID();
   const f = $('account-form');
   f.reset();
   f.elements.due.value = f.elements.competence.value = localDate();
   category();
+  recurring.reset();
   $('account-dialog').showModal();
 };
 $('account-form').onsubmit = locked(async (e) => {
@@ -309,6 +334,7 @@ $('account-form').onsubmit = locked(async (e) => {
     ...v,
     amount: cents(v.amount),
     repeat: Number(v.repeat),
+    schedule: recurring.schedule(),
     requestId: accountRequestId,
   });
   $('account-dialog').close();

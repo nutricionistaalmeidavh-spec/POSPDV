@@ -350,7 +350,7 @@ export const guides = [
         'financeiro.html',
         '#new-account',
         'Contas recorrentes e previsão',
-        'Escolha recorrência mensal quando necessário. Use o Kanban e os filtros para revisar contas e saldos previstos.',
+        'Escolha de 1 a 60 meses e personalize valor, vencimento e competência de cada mês. Use o Kanban para revisar a previsão.',
       ),
     ],
   },
