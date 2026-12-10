@@ -6,5 +6,5 @@ export function waiterCommand(s,action,p,actor,now=Date.now()){
  if(!['order.open','order.add','order.remove','order.send','order.requestClose'].includes(action))throw new RuleError('Operação não autorizada para garçom');
  if(action==='order.open'){if(!p.table)throw new RuleError('Selecione uma mesa');p={table:p.table};}
  else if(!s.orders.some(o=>o.id===p.id&&o.status==='open'&&o.table))throw new RuleError('Comanda de mesa indisponível');
- const out=execute(s,action,p,now);s.events.at(-1).actor=actor;return out;
+ const out=execute(s,action,p,now);s.events.at(-1).actor=actor;if(action==='order.add')out.items.at(-1).actor=actor;return out;
 }

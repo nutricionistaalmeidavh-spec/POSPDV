@@ -5,7 +5,7 @@ export {money,escape};
 export function feedback(message,error=false){const dialog=document.querySelector('dialog[open]');let el=dialog?.querySelector('.dialog-feedback');if(dialog&&!el){el=document.createElement('p');el.className='dialog-feedback';el.setAttribute('role','alert');dialog.prepend(el);}el=el||$('feedback');el.hidden=false;el.textContent=message;el.classList.toggle('error',error);}
 let activeOperations=0,liveMode='fallback';
 const statusText=()=>liveMode==='live'?'Conectado • tempo real':'Conectado • contingência HTTP';
-export async function load(){try{const s=await state();$('connection').textContent=statusText();return s;}catch(e){$('connection').textContent='Sem conexão';throw e;}}
+export async function load(){try{const s=await state();if(s.actor?.role==='cashier'){for(const a of document.querySelectorAll('.side a'))if(['catalogo.html','estoque.html','fichas.html','relatorios.html','configuracoes.html','garcom.html'].includes(a.getAttribute('href')))a.hidden=true;}$('connection').textContent=statusText();return s;}catch(e){$('connection').textContent='Sem conexão';throw e;}}
 export async function act(name,data){return command(name,data);}
 export function metric(label,value,hot=false){return '<div class="metric'+(hot?' hot':'')+'"><span>'+escape(label)+'</span><strong>'+escape(value)+'</strong></div>';}
 export function openCash(id){sessionStorage.setItem('pospdv-order',id);location.href='index.html';}

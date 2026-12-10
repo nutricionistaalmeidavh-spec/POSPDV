@@ -5,6 +5,7 @@ let data,order=null,selected=null,last=null,qty=1,busy=false;
 const fmt=n=>(n/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const qfmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:3});
 function render(){
+ $('atendente').textContent=data?.actor?.name||'ADMIN';if(data?.actor?.role==='cashier'){for(const b of document.querySelectorAll('.nav button'))if(['Produtos','Estoque','BI'].includes(b.textContent.trim()))b.hidden=true;document.querySelector('[aria-label="Configurações"]').hidden=true;}const shift=data?.shifts?.find(x=>x.closedAt==null);$('cash-state').textContent=shift?'CAIXA ABERTO':'CAIXA FECHADO';$('cash-state').classList.toggle('closed',!shift);
  $('banner').textContent=last?.name||'Caixa livre';$('foto').textContent=last?.name||'Foto do produto';
  $('qtd').textContent=qfmt(qty);$('unit').textContent=fmt(last?.price||0);$('tot').textContent=fmt((last?.price||0)*qty);
  const items=order?.items||[];
@@ -44,3 +45,5 @@ document.querySelectorAll('.keys button').forEach(b=>b.onclick=()=>run(actions[b
 $('retomar').onclick=()=>run(async()=>{const orders=data.orders.filter(o=>o.status==='open');const n=prompt(orders.map(o=>'#'+o.number+' — '+money(o.total)).join('\n')+'\nNúmero da comanda:');const o=orders.find(o=>o.number===Number(n));if(o){sessionStorage.setItem('pospdv-order',o.id);selected=null;last=null;}});
 function clock(){const d=new Date();$('clock').textContent=d.toLocaleDateString('pt-BR')+'  '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}
 clock();setInterval(clock,1000);startLive({refresh,canRefresh:()=>!busy,status:s=>{$('realtime-status').textContent=s==='live'?'Tempo real':'Reconectando • HTTP';}});$('barcode').focus();
+
+document.querySelector('.btn-sair').onclick=async()=>{if(!confirm('Encerrar sessão?'))return;const s=await(await fetch('/api/auth/status')).json();if(s.required){await fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});location.replace('/login.html');}else location.reload();};

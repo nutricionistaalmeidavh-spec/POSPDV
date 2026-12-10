@@ -1,6 +1,6 @@
 {
   "name": "pospdv",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,13 +9,26 @@
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test",
-    "check": "node --check server/domain.js && node --check server/index.js && node --check src/app.js && node --check src/kds.js && node --check src/catalogo.js && node --check src/mesas.js && node --check src/comandas.js && node --check src/ui.js && node --check src/ui-model.js && node --check server/operations.js && node --check server/waiter.js && node --check server/hardware.js && node --check src/garcom.js && node --check src/estoque.js && node --check src/fichas.js && node --check src/delivery.js && node --check src/equipamentos.js && node --check src/barcode.js && node --check server/realtime.js && node --check src/realtime.js",
-    "test:browser": "node scripts/realtime-browser.mjs"
+    "check": "node --check server/domain.js && node --check server/index.js && node --check src/app.js && node --check src/kds.js && node --check src/catalogo.js && node --check src/mesas.js && node --check src/comandas.js && node --check src/ui.js && node --check src/ui-model.js && node --check server/operations.js && node --check server/waiter.js && node --check server/hardware.js && node --check src/garcom.js && node --check src/estoque.js && node --check src/fichas.js && node --check src/delivery.js && node --check src/equipamentos.js && node --check src/barcode.js && node --check server/realtime.js && node --check src/realtime.js && node --check server/finance.js && node --check server/devices.js && node --check server/backup.js && node --check server/lan.js && node --check server/reports.js && node --check src/financeiro.js && node --check src/relatorios.js && node --check src/configuracoes.js && node --check src/cozinha-remota.js && node --check desktop/main.cjs && node --check scripts/stage-runtime.cjs && node --check server/auth.js && node --check src/login.js",
+    "test:browser": "node scripts/realtime-browser.mjs && node scripts/qa-browser.mjs",
+    "desktop": "electron .",
+    "dist:win": "node scripts/stage-runtime.cjs && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
-    "ws": "8.23.1"
+    "ws": "8.23.1",
+    "node-forge": "1.3.3",
+    "exceljs": "4.4.0",
+    "pdfkit": "0.17.2"
   },
   "devDependencies": {
-    "playwright": "1.65.2"
-  }
+    "playwright": "1.65.2",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "optionalDependencies": {
+    "serialport": "13.0.0"
+  },
+  "main": "desktop/main.cjs",
+  "description": "POSPDV - gestão local de restaurantes e fast-food",
+  "author": "ArtiSys"
 }

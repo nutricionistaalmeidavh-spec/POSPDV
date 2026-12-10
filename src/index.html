@@ -14,12 +14,12 @@
     <i class="sep"></i><div><b>Loja:</b> <span id="loja">Matriz</span></div>
     <div class="grow"></div>
     <button class="icon round" aria-label="Ajuda">?</button>
-    <button class="icon" aria-label="Configurações"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
+    <button class="icon" aria-label="Configurações" onclick="location.href='configuracoes.html'"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button>
     <button class="btn-sair">⇥ Sair</button>
   </header>
   <nav class="nav">
     <button class="icon" aria-label="Menu">☰</button>
-    <button class="active">Vendas (PDV)</button><button id="retomar">Retomar comanda</button><button onclick="location.href='mesas.html'">Mesas</button><button onclick="location.href='comandas.html'">Comandas</button><button onclick="location.href='catalogo.html'">Produtos</button><button onclick="location.href='kds.html'">Cozinha</button><button onclick="location.href='estoque.html'">Estoque</button><button onclick="location.href='delivery.html'">Delivery</button><button onclick="location.href='equipamentos.html'">Equipamentos</button>
+    <button class="active">Vendas (PDV)</button><button id="retomar">Retomar comanda</button><button onclick="location.href='mesas.html'">Mesas</button><button onclick="location.href='comandas.html'">Comandas</button><button onclick="location.href='catalogo.html'">Produtos</button><button onclick="location.href='kds.html'">Cozinha</button><button onclick="location.href='estoque.html'">Estoque</button><button onclick="location.href='delivery.html'">Delivery</button><button onclick="location.href='financeiro.html'">Financeiro</button><button onclick="location.href='relatorios.html'">BI</button><button onclick="location.href='equipamentos.html'">Equipamentos</button>
     <div class="grow"></div><div class="clock" id="clock"></div>
   </nav>
   <div class="banner" id="banner">—</div>
@@ -37,7 +37,7 @@
     </section>
   </main>
   <div class="status">
-    <span class="aberto"><i></i>PDV ABERTO</span><span id="realtime-status" role="status">Conectando…</span><span id="cliente-atual">Cliente: Consumidor Final (F6)</span><span id="comanda-atual">Mesa/Comanda: —</span>
+    <a class="aberto" id="cash-state" href="financeiro.html">CAIXA FECHADO</a><span id="realtime-status" role="status">Conectando…</span><span id="cliente-atual">Cliente: Consumidor Final (F6)</span><span id="comanda-atual">Mesa/Comanda: —</span>
     <div class="grow"></div>
     <div><div>Subtotal</div><b class="sub" id="subtotal">R$ 0,00</b></div>
     <div class="total"><div>Total</div><b id="total">R$ 0,00</b></div>

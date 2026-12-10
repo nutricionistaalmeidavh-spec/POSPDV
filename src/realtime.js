@@ -1,5 +1,5 @@
 // WebSocket is the primary transport for invalidation; HTTP is the authoritative scoped snapshot.
-export function startLive({refresh,token=null,canRefresh=()=>true,status=()=>{},fallbackMs=5000,env=globalThis}){
+export function startLive({refresh,token=null,role='waiter',canRefresh=()=>true,status=()=>{},fallbackMs=5000,env=globalThis}){
  let socket=null,stopped=false,ready=false,pending=false,working=false,revision=null,lastMessage=0,retry=500,reconnectTimer=null,drainTimer=null,authTimer=null;
  const clear=(id)=>{if(id!==null)env.clearTimeout(id);};
  function request(){if(stopped)return;pending=true;drain();}
@@ -9,7 +9,7 @@ export function startLive({refresh,token=null,canRefresh=()=>true,status=()=>{},
  }
  function disconnect(){ready=false;status('fallback');clear(authTimer);authTimer=null;}
  function schedule(){if(stopped||reconnectTimer!==null)return;const delay=retry;retry=Math.min(15000,retry*2);reconnectTimer=env.setTimeout(()=>{reconnectTimer=null;connect();},delay);}
- function connect(){if(stopped)return;disconnect();const scheme=env.location.protocol==='https:'?'wss:':'ws:';const url=scheme+'//'+env.location.host+(token===null?'/ws/admin':'/ws/waiter');
+ function connect(){if(stopped)return;disconnect();const scheme=env.location.protocol==='https:'?'wss:':'ws:';const url=scheme+'//'+env.location.host+(token===null?'/ws/admin':'/ws/'+role);
   let ws;try{ws=new env.WebSocket(url);}catch{schedule();return;}socket=ws;
   authTimer=env.setTimeout(()=>{if(socket===ws&&!ready)ws.close();},8000);
   ws.onopen=()=>{if(stopped||socket!==ws)return;if(token!==null)ws.send(JSON.stringify({type:'auth',token}));};
