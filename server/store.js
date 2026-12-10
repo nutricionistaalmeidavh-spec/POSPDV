@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { checkIntegrity, checkedSnapshot } from './sqlite-integrity.js';
+import { migrateLegacyPurchases } from './purchase-migration.js';
 import { initial, execute } from './domain.js';
 import { upgrade } from './operations.js';
 import { backup, validateBackup } from './backup.js';
@@ -230,6 +231,9 @@ export function createStore(path) {
     return upgrade(s);
   };
   let state = load();
+  tx(() => {
+    for (const name of migrateLegacyPurchases(state)) writeCollection(name, state[name]);
+  });
 
   // Rastreamento de mudanças: Proxies persistentes (criados uma vez por objeto) registram, durante um
   // comando, quais registros foram tocados. Fora de um comando não há rastreamento.
@@ -550,6 +554,7 @@ export function createStore(path) {
     exportBackup: () => backup({ ...clone(), orders: q.ordAll.all().map(parse) }),
     restoreBackup(value) {
       const next = upgrade(validateBackup(value));
+      migrateLegacyPurchases(next);
       return tx(() => {
         const previous = backup({ ...clone(), orders: q.ordAll.all().map(parse) });
         const recovery = join(dirname(path), 'recovery-' + randomUUID() + '.json');

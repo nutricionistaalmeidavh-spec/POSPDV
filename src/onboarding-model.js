@@ -89,7 +89,7 @@ export const guides = [
         'configuracoes.html',
         '#promotion-new',
         'Crie promoções automáticas',
-        'Configure um preço por quantidade ou kit de produtos simples. O sistema escolhe a melhor regra sem duplicar descontos.',
+        'Configure preços por quantidade ou kits de produtos simples. O sistema combina kits compatíveis e faixas sem consumir a mesma unidade duas vezes.',
       ),
       step(
         'configuracoes.html',
