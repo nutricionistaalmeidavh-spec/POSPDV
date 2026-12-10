@@ -482,7 +482,7 @@ export const guides = [
         'relatorios.html',
         '#trend',
         'Interprete as vendas',
-        'Compare faturamento, formas de pagamento e horários de movimento.',
+        'Compare faturamento líquido, pagamentos e horários. As devoluções aparecem no período do estorno.',
       ),
       step(
         'relatorios.html',
