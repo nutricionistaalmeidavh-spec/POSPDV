@@ -4,7 +4,8 @@ import { money, escape } from './api.js';
 const $ = (id) => document.getElementById(id);
 let token = sessionStorage.getItem('pospdv-waiter') || '',
   snapshot,
-  selected = null,
+  selected = null, // mesa selecionada
+  selectedOrder = null, // comanda (cartão) selecionada sem mesa
   product = null,
   busy = false,
   live = null;
@@ -67,7 +68,12 @@ function run(fn) {
     }
   };
 }
-const order = () => snapshot?.orders.find((o) => o.table === selected);
+const order = () =>
+  selectedOrder
+    ? snapshot?.orders.find((o) => o.id === selectedOrder)
+    : selected
+      ? snapshot?.orders.find((o) => o.table === selected)
+      : null;
 function render() {
   if (!snapshot) return;
   $('tables').innerHTML = snapshot.tables
@@ -88,12 +94,30 @@ function render() {
       );
     })
     .join('');
+  $('cards').innerHTML = snapshot.orders
+    .filter((o) => o.card && !o.table)
+    .sort((a, b) => a.card.localeCompare(b.card, 'pt-BR', { numeric: true }))
+    .map(
+      (o) =>
+        '<button class="table-card occupied" data-order="' +
+        escape(o.id) +
+        '" aria-pressed="' +
+        (selectedOrder === o.id) +
+        '"><strong>Comanda ' +
+        escape(o.card) +
+        '</strong><span class="tag">' +
+        (o.customer ? escape(o.customer) : money(o.total)) +
+        '</span></button>',
+    )
+    .join('');
   const o = order();
   $('order-panel').hidden = !o;
   $('catalog').hidden = !o;
   if (!o) return;
   $('order-title').textContent =
-    'Comanda #' + o.number + (o.closeRequested ? ' · Fechamento solicitado' : '');
+    (o.card ? 'Comanda ' + o.card + ' · #' : 'Comanda #') +
+    o.number +
+    (o.closeRequested ? ' · Fechamento solicitado' : '');
   $('items').innerHTML = o.items
     .map(
       (i) =>
@@ -145,10 +169,33 @@ $('tables').onclick = run(async (e) => {
   const t = e.target.closest('[data-table]');
   if (!t) return;
   selected = t.dataset.table;
+  selectedOrder = null;
   if (!order()) {
     if (!confirm('Abrir comanda nesta mesa?')) return;
     await act('order.open', { table: selected });
   }
+});
+$('cards').onclick = (e) => {
+  const b = e.target.closest('[data-order]');
+  if (!b) return;
+  selectedOrder = b.dataset.order;
+  selected = null;
+  render();
+};
+$('card-form').onsubmit = run(async (e) => {
+  e.preventDefault();
+  const card = new FormData(e.target).get('card').trim().toUpperCase();
+  const found = snapshot.orders.find((o) => o.card === card);
+  if (found) {
+    selectedOrder = found.id;
+    selected = null;
+  } else {
+    if (!confirm('Abrir a comanda ' + card + '?')) return;
+    const r = await act('order.open', { card });
+    selectedOrder = r?.id || null;
+    selected = null;
+  }
+  e.target.reset();
 });
 $('products').onclick = (e) => {
   const b = e.target.closest('[data-product]');

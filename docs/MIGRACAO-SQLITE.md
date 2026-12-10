@@ -8,3 +8,11 @@ Backup local diário, retenção de 14 dias, gravação atômica e limite compar
 A licença e o certificado LAN são arquivos separados e não são substituídos pelo restore. Copie a pasta de dados para armazenamento externo regularmente.
 
 O benchmark usa uma venda real como modelo de histórico sintético (10 mil, 50 mil, 100 mil), depois reabre a base e realiza outra venda pelos comandos reais. Não equivale a 100 mil operações HTTP simultâneas. Fotos reais são carregadas exclusivamente no QA visual, não no produto instalado.
+
+## P16 — tabelas de negócio e gravação incremental
+
+`orders` (colunas indexadas: número, status, mesa, cartão, cliente, turno, datas e restrições de unicidade),
+`records` (demais coleções) e `meta`. Migra automaticamente de `pos_meta`/`pos_records` (P14) ou de
+`pos_state`; as tabelas anteriores ficam intactas e não são mais lidas. O estado fica em memória no servidor e
+cada comando grava somente as linhas alteradas (rastreadas por Proxy); falhas restauram memória e banco.
+`npm run test:perf` com 100 mil vendas: venda em ~12 ms. Consultas paginadas: `GET /api/orders`.

@@ -36,10 +36,11 @@ export function filterOrders(orders, filter, query, tables = []) {
       (o) =>
         (filter === 'all' || o.status === filter) &&
         (!q ||
-          [String(o.number), o.customer, o.channel, tables.find((t) => t.id === o.table)?.name].some((v) =>
-            String(v || '')
-              .toLocaleLowerCase('pt-BR')
-              .includes(q),
+          [String(o.number), o.card, o.customer, o.channel, tables.find((t) => t.id === o.table)?.name].some(
+            (v) =>
+              String(v || '')
+                .toLocaleLowerCase('pt-BR')
+                .includes(q),
           )),
     )
     .sort((a, b) => b.number - a.number);

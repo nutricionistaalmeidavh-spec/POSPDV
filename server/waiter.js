@@ -35,7 +35,7 @@ export function waiterState(s) {
     tables: s.tables,
     products: s.products.filter((p) => p.active),
     orders: s.orders
-      .filter((o) => o.status === 'open' && o.table)
+      .filter((o) => o.status === 'open' && (o.table || o.card))
       .map(({ payments, delivery, ...o }) => ({
         ...o,
         items: o.items.map(({ cost, consumption, ...i }) => i),
@@ -46,10 +46,15 @@ export function waiterCommand(s, action, p, actor, now = Date.now()) {
   if (!['order.open', 'order.add', 'order.remove', 'order.send', 'order.requestClose'].includes(action))
     throw new RuleError('Operação não autorizada para garçom');
   if (action === 'order.open') {
-    if (!p.table) throw new RuleError('Selecione uma mesa');
-    p = { table: p.table };
-  } else if (!s.orders.some((o) => o.id === p.id && o.status === 'open' && o.table))
-    throw new RuleError('Comanda de mesa indisponível');
+    // Garçom abre por mesa, por número de comanda (cartão) ou pelos dois.
+    if (!p.table && !p.card) throw new RuleError('Informe a mesa ou o número da comanda');
+    p = {
+      ...(p.table ? { table: p.table } : {}),
+      ...(p.card ? { card: p.card } : {}),
+      ...(typeof p.customer === 'string' ? { customer: p.customer } : {}),
+    };
+  } else if (!s.orders.some((o) => o.id === p.id && o.status === 'open' && (o.table || o.card)))
+    throw new RuleError('Comanda indisponível');
   const out = execute(s, action, p, now);
   s.events.at(-1).actor = actor;
   if (action === 'order.add') out.items.at(-1).actor = actor;
