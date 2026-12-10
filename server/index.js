@@ -302,7 +302,11 @@ function handler(secure = false) {
         }
       }
       if (local && user?.role === 'cashier') {
-        if ((path === '/' || path.endsWith('.html')) && !cashierPages.has(path)) {
+        if (
+          (path === '/' || path.endsWith('.html')) &&
+          !cashierPages.has(path) &&
+          !(path === '/catalogo.html' && user.catalogAllowed === true)
+        ) {
           res.writeHead(302, { Location: '/index.html' });
           return res.end();
         }
@@ -342,7 +346,7 @@ function handler(secure = false) {
               : { ...s, devices: publicDevices(s), users: publicUsers(s) };
         return json(res, 200, {
           ...view,
-          actor: { name: user.name, role: user.role },
+          actor: { name: user.name, role: user.role, catalogAllowed: user.catalogAllowed === true },
           board: board(s),
           costs:
             user.role === 'admin'
@@ -352,11 +356,11 @@ function handler(secure = false) {
         });
       }
       if (path === '/api/command' && req.method === 'POST') {
-        const p = await body(req, 512 * 1024);
+        const p = await body(req, 1024 * 1024);
         if (!validCommand(p)) return json(res, 400, { error: 'Comando inválido' });
         if (['print.claim', 'print.finish', 'print.drawer', 'print.manual'].includes(p.action))
           return json(res, 403, { error: 'Utilize a operação de equipamento' });
-        if (user.role === 'cashier' && !cashierAllowed(p.action))
+        if (user.role === 'cashier' && !cashierAllowed(p.action, user))
           return json(res, 403, { error: 'Operação exclusiva do administrador' });
         const approval = p.data && typeof p.data === 'object' ? p.data.approval : undefined;
         if (p.data && typeof p.data === 'object') delete p.data.approval;
