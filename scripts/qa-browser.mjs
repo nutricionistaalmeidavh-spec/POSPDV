@@ -79,10 +79,16 @@ try {
     mimeType: 'image/png',
     buffer: Buffer.from(photo, 'base64'),
   });
-  await page.waitForFunction(() => document.querySelector('#foto-prev').style.backgroundImage.includes('data:'));
+  await page.waitForFunction(() =>
+    document.querySelector('#foto-prev').style.backgroundImage.includes('data:'),
+  );
   await page.getByRole('button', { name: 'Salvar no cardápio' }).click();
-  await page.waitForFunction(() => document.querySelector('#editor-title').textContent === 'Editar Suco natural');
-  const juice = (await (await fetch(base + '/api/state')).json()).products.find((p) => p.name === 'Suco natural');
+  await page.waitForFunction(
+    () => document.querySelector('#editor-title').textContent === 'Editar Suco natural',
+  );
+  const juice = (await (await fetch(base + '/api/state')).json()).products.find(
+    (p) => p.name === 'Suco natural',
+  );
   assert.equal(juice.stockQty, 12);
   assert.ok(juice.image.length > 65536);
   assert.ok(juice.image.length <= 400000);
