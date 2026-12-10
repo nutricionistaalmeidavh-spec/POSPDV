@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypt
 import { execute, board, RuleError } from './domain.js';
 import { waiterCommand, waiterState } from './waiter.js';
 import { privatePrinter } from './hardware.js';
+import { serviceModes } from './service.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
 };
@@ -80,8 +81,10 @@ export function deviceOperation(s, a, p, now) {
       Number.isInteger(p.serviceBps) && p.serviceBps >= 0 && p.serviceBps <= 10000,
       'Percentual inválido',
     );
-    s.settings = { ...s.settings, serviceBps: p.serviceBps };
-    return { serviceBps: p.serviceBps };
+    const serviceMode = p.serviceMode ?? s.settings.serviceMode ?? 'individual';
+    check(serviceModes.includes(serviceMode), 'Rateio inválido');
+    s.settings = { ...s.settings, serviceBps: p.serviceBps, serviceMode };
+    return { serviceBps: p.serviceBps, serviceMode };
   }
   if (a === 'settings.analytics') {
     check(
