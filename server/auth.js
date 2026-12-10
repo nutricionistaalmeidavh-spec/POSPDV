@@ -1,4 +1,5 @@
-import { randomUUID, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { randomUUID, randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
+import { permissionGroups, validPermissions, allowedGroup } from '../src/permissions.js';
 import { RuleError } from './domain.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
@@ -11,7 +12,10 @@ function passwordData(password) {
   return { salt, passwordHash: scryptSync(password, salt, 64).toString('hex') };
 }
 export function publicUsers(s) {
-  return s.users.map(({ salt, passwordHash, ...u }) => u);
+  return s.users.map(({ salt, passwordHash, recoveryHash, ...u }) => ({
+    ...u,
+    recoveryConfigured: !!recoveryHash,
+  }));
 }
 export function verifyPassword(s, username, password) {
   if (typeof password !== 'string' || password.length > 128) return null;
@@ -23,6 +27,25 @@ export function verifyPassword(s, username, password) {
   const expected = Buffer.from(u.passwordHash, 'hex'),
     actual = scryptSync(password, u.salt, 64);
   return expected.length === 64 && timingSafeEqual(expected, actual) ? u : null;
+}
+const recoveryHashOf = (code) => createHash('sha256').update(code).digest('hex');
+export function recoverLocal(s, p, now) {
+  check(
+    typeof p.code === 'string' && /^[a-f0-9]{48}$/i.test(p.code.trim()) && validPassword(p.password),
+    'Código ou senha inválidos',
+  );
+  const u = s.users.find((x) => x.active && x.username === norm(p.username));
+  const actual = Buffer.from(recoveryHashOf(p.code.trim().toLowerCase()), 'hex');
+  const expected = Buffer.from(u?.recoveryHash || '0'.repeat(64), 'hex');
+  check(
+    u?.recoveryHash && expected.length === actual.length && timingSafeEqual(expected, actual),
+    'Código ou usuário inválido',
+  );
+  Object.assign(u, passwordData(p.password));
+  delete u.recoveryHash;
+  u.credentialVersion++;
+  s.events.push({ action: 'user.recoverLocal', at: now, entity: u.id, actor: u.name });
+  return { id: u.id, recovered: true };
 }
 export function userOperation(s, a, p, now) {
   if (a === 'user.create') {
@@ -52,19 +75,37 @@ export function userOperation(s, a, p, now) {
   }
   const u = s.users.find((x) => x.id === p.id);
   check(u, 'Usuário não encontrado');
-  if (a === 'user.password') {
+  if (a === 'user.recoveryGenerate') {
+    check(u.active, 'Usuário inativo');
+    const code = randomBytes(24).toString('hex');
+    u.recoveryHash = recoveryHashOf(code);
+    return { id: u.id, code };
+  } else if (a === 'user.permissions') {
+    check(
+      u.role === 'cashier' && (p.permissions === null || validPermissions(p.permissions)),
+      'Permissões inválidas',
+    );
+    if (p.permissions === null) delete u.permissions;
+    else u.permissions = [...p.permissions];
+    u.catalogAllowed = allowedGroup(u, 'catalog');
+    // Sessions resolve the current user on every request, so permissions take effect immediately.
+  } else if (a === 'user.password') {
     check(validPassword(p.password), 'Senha deve ter 10–128 caracteres');
     Object.assign(u, passwordData(p.password));
+    delete u.recoveryHash;
     u.credentialVersion++;
   } else if (a === 'user.catalogPermission') {
     check(u.role === 'cashier' && typeof p.allowed === 'boolean', 'Permissão de catálogo inválida');
     u.catalogAllowed = p.allowed;
+    if (Array.isArray(u.permissions))
+      u.permissions = [...u.permissions.filter((k) => k !== 'catalog'), ...(p.allowed ? ['catalog'] : [])];
   } else if (a === 'user.disable') {
     check(
       u.role !== 'admin' || s.users.filter((x) => x.active && x.role === 'admin').length > 1,
       'Não é possível revogar o último administrador',
     );
     u.active = false;
+    delete u.recoveryHash;
     u.credentialVersion++;
   } else if (a === 'user.enable') {
     u.active = true;
@@ -93,6 +134,9 @@ const cashierActions = new Set([
   'cash.open',
   'cash.move',
   'cash.close',
+  'customer.save',
+  'customer.addressSave',
+  'customer.addressRemove',
   'delivery.create',
   'delivery.details',
   'delivery.advance',
@@ -100,8 +144,11 @@ const cashierActions = new Set([
   'kds.advance',
   'kds.prioritize',
 ]);
-export const cashierAllowed = (a, user) =>
-  cashierActions.has(a) || (a === 'product.save' && user?.catalogAllowed === true);
+export const cashierAllowed = (a, user) => {
+  if (!cashierActions.has(a) && a !== 'product.save') return false;
+  const group = Object.entries(permissionGroups).find(([, actions]) => actions.includes(a))?.[0];
+  return !!group && allowedGroup(user, group);
+};
 export function cashierState(s) {
   const sh = s.shifts.find((x) => x.closedAt == null);
   const orders = s.orders
@@ -178,6 +225,8 @@ export function createSessions(store) {
 // Ações do caixa que exigem aprovação de um administrador (PIN = login + senha do admin).
 export const DEFAULT_CASHIER_DISCOUNT_PCT = 10;
 export function approvalNeeded(s, action, data) {
+  if (action === 'cash.close' && s.settings.cashCloseApproval === true)
+    return 'Fechamento exige aprovação do administrador';
   const o = s.orders.find((x) => x.id === data?.id);
   if (!o) return null;
   if (action === 'order.discount') {

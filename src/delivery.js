@@ -69,18 +69,147 @@ function render() {
   $('zones').innerHTML = snapshot.zones
     .map((z) => '<div class="detail-line">' + escape(z.name) + '<b>' + money(z.fee) + '</b></div>')
     .join('');
-  $('customers').innerHTML = snapshot.customers
-    .map(
-      (c) =>
-        '<div class="detail-line"><span>' +
-        escape(c.name) +
+  const customerRoot = $('customers');
+  customerRoot.replaceChildren(
+    button(
+      'Novo cliente',
+      locked(async () => {
+        const name = prompt('Nome do cliente');
+        if (!name) return;
+        const phone = prompt('Telefone');
+        if (!phone) return;
+        await act('customer.save', { name, phone });
+        await refresh();
+      }),
+    ),
+  );
+  for (const c of snapshot.customers) {
+    const row = document.createElement('div');
+    row.className = 'detail-line';
+    const label = document.createElement('span');
+    label.textContent = c.name + ' · ' + c.phone + ' · ' + (c.address || 'Sem endereço');
+    row.append(
+      label,
+      button(
+        'Editar',
+        locked(async () => {
+          const name = prompt('Nome', c.name);
+          if (!name) return;
+          const phone = prompt('Telefone', c.phone);
+          if (!phone) return;
+          await act('customer.save', { id: c.id, name, phone });
+          await refresh();
+        }),
+      ),
+      button('Endereços', () => customerAddresses(c)),
+    );
+    if (snapshot.actor?.role === 'admin')
+      row.append(
+        button(
+          'Histórico',
+          locked(() => showHistory(c)),
+        ),
+      );
+    customerRoot.append(row);
+  }
+}
+function customerAddresses(c) {
+  const dialog = document.createElement('dialog');
+  const root = document.createElement('div');
+  const h = document.createElement('h2');
+  h.textContent = 'Endereços de ' + c.name;
+  root.append(h);
+  const save = (a) =>
+    locked(async () => {
+      const label = prompt('Identificação (casa, trabalho...)', a?.label || 'Casa');
+      if (!label) return;
+      const address = prompt('Endereço completo', a?.address || '');
+      if (!address) return;
+      await act('customer.addressSave', {
+        id: c.id,
+        addressId: a?.id,
+        label,
+        address,
+        primary: confirm('Definir como endereço principal?'),
+      });
+      dialog.close();
+      await refresh();
+    });
+  root.append(button('Novo endereço', save()));
+  for (const a of c.addresses ||
+    (c.address ? [{ id: 'legacy', label: 'Principal', address: c.address }] : [])) {
+    const row = document.createElement('div');
+    row.className = 'detail-line';
+    const label = document.createElement('span');
+    label.textContent = a.label + ': ' + a.address;
+    row.append(
+      label,
+      button('Editar', save(a)),
+      button(
+        'Remover',
+        locked(async () => {
+          if (!confirm('Remover endereço do cadastro? Os pedidos antigos permanecem.')) return;
+          await act('customer.addressRemove', { id: c.id, addressId: a.id });
+          dialog.close();
+          await refresh();
+        }),
+        'danger',
+      ),
+    );
+    root.append(row);
+  }
+  root.append(button('Fechar', () => dialog.close()));
+  dialog.append(root);
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
+}
+async function showHistory(c) {
+  const dialog = document.createElement('dialog');
+  const root = document.createElement('div');
+  const h = document.createElement('h2');
+  h.textContent = 'Histórico de ' + c.name;
+  root.append(h);
+  const list = document.createElement('div'),
+    more = button(
+      'Carregar mais',
+      locked(async () => page()),
+    );
+  let next = null;
+  async function page() {
+    const url = '/api/customer/history?id=' + encodeURIComponent(c.id) + (next ? '&before=' + next : '');
+    const r = await fetch(url);
+    const data = await r.json();
+    if (!r.ok) throw Error(data.error);
+    for (const o of data.orders) {
+      const p = document.createElement('p');
+      p.textContent =
+        '#' +
+        o.number +
         ' · ' +
-        escape(c.phone) +
-        '</span><span>' +
-        escape(c.address) +
-        '</span></div>',
-    )
-    .join('');
+        new Date(o.at).toLocaleDateString('pt-BR') +
+        ' · ' +
+        o.status +
+        ' · ' +
+        money(o.total - o.returned) +
+        ' · ' +
+        o.items.map((i) => i.qty + '× ' + i.name).join(', ');
+      list.append(p);
+    }
+    next = data.next;
+    more.hidden = !next;
+    if (!list.children.length) list.textContent = 'Nenhum pedido vinculado.';
+  }
+  root.append(
+    list,
+    more,
+    button('Fechar', () => dialog.close()),
+  );
+  await page();
+  dialog.append(root);
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
 }
 function detail(o) {
   const d = $('details');
@@ -202,7 +331,17 @@ $('saved-customer').onchange = () => {
     const f = $('order-form');
     f.elements.customer.value = c.name;
     f.elements.phone.value = c.phone;
-    f.elements.address.value = c.address;
+    const addresses = c.addresses || (c.address ? [{ label: 'Principal', address: c.address }] : []);
+    f.elements.address.value = c.address || '';
+    if (addresses.length > 1) {
+      const choice = prompt(
+        'Endereço da entrega:\n' +
+          addresses.map((a, i) => i + 1 + ' — ' + a.label + ': ' + a.address).join('\n'),
+        '1',
+      );
+      const a = addresses[Number(choice) - 1];
+      if (a) f.elements.address.value = a.address;
+    }
   }
 };
 $('order-form').onsubmit = locked(async (e) => {

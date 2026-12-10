@@ -30,7 +30,7 @@ export function installPromotions(refresh) {
     quantity.textContent = 'Quantidade';
     const input = document.createElement('input');
     input.type = 'number';
-    input.min = fields.kind.value === 'quantity' ? '2' : '1';
+    input.min = fields.kind.value === 'quantity' && !fields.days.value.trim() ? '2' : '1';
     input.max = '1000';
     input.step = '1';
     input.required = true;
@@ -62,6 +62,9 @@ export function installPromotions(refresh) {
     fields.kind.value = rule?.kind || 'quantity';
     fields.price.value = rule ? rule.price / 100 : '';
     fields.active.checked = rule?.active !== false;
+    fields.days.value = rule?.schedule?.days.join(',') || '';
+    fields.start.value = rule?.schedule?.start || '';
+    fields.end.value = rule?.schedule?.end || '';
     resetRows(rule?.items);
     $('promotion-dialog').showModal();
   }
@@ -71,12 +74,29 @@ export function installPromotions(refresh) {
     if (fields.kind.value === 'bundle' && root.children.length < 10) line();
   };
   fields.kind.onchange = () => resetRows();
+  fields.days.oninput = () => {
+    for (const r of root.children)
+      r.querySelector('input').min = fields.days.value.trim()
+        ? '1'
+        : fields.kind.value === 'quantity'
+          ? '2'
+          : '1';
+  };
   form.onsubmit = locked(async () => {
     const rule = {
       id: editing,
       name: fields.name.value,
       kind: fields.kind.value,
       active: fields.active.checked,
+      ...(fields.days.value.trim() || fields.start.value || fields.end.value
+        ? {
+            schedule: {
+              days: fields.days.value.split(',').map((x) => (x.trim() === '' ? -1 : Number(x))),
+              start: fields.start.value,
+              end: fields.end.value,
+            },
+          }
+        : {}),
       price: cents(fields.price.value),
       items: [...root.children].map((r) => ({
         code: r.querySelector('select').value,
@@ -110,7 +130,10 @@ export function installPromotions(refresh) {
         ' · ' +
         money(rule.price) +
         ' · ' +
-        (rule.active ? 'Ativa' : 'Inativa');
+        (rule.active ? 'Ativa' : 'Inativa') +
+        (rule.schedule
+          ? ' · ' + rule.schedule.days.join(',') + ' · ' + rule.schedule.start + '–' + rule.schedule.end
+          : '');
       div.append(
         label,
         button('Editar', () => editor(rule)),

@@ -41,7 +41,7 @@ export const guides = [
         'configuracoes.html',
         '#business-form',
         'Identidade da loja',
-        'Abra o painel Identidade do estabelecimento e configure nome, logo e tema. Salve somente quando estiver correto.',
+        'Abra o painel Identidade do estabelecimento e configure nome, logo e tema. Salve somente quando estiver correto. Gerencie permissões, chaves offline, auditoria e comissões. Configure os dias e horários de happy hour e ative o cardápio QR somente na rede local.',
       ),
       step(
         'configuracoes.html',
@@ -110,7 +110,7 @@ export const guides = [
         'catalogo.html',
         '#form [name="name"]',
         'Preencha o cadastro',
-        'Informe nome, preço e quantidade, que são obrigatórios. Confira a unidade e a disponibilidade; código, foto e opções complementares ficam no editor.',
+        'Informe nome, preço e quantidade, que são obrigatórios. Confira a unidade e a disponibilidade; código, foto e opções complementares ficam no editor. Cadastre cada variante com SKU, preço e estoque próprios.',
       ),
       step(
         'catalogo.html',
@@ -173,7 +173,7 @@ export const guides = [
         'financeiro.html',
         '#shift-actions',
         'Abra o turno',
-        'Em Caixa atual, escolha a abertura e informe o valor inicial. Confirme apenas se estiver iniciando um turno real.',
+        'Em Caixa atual, escolha a abertura e informe o valor inicial. Confirme apenas se estiver iniciando um turno real. Confira comissões a pagar e contagem por cédulas e moedas.',
       ),
       step(
         'financeiro.html',
@@ -240,7 +240,7 @@ export const guides = [
         'comandas.html',
         '#details',
         'Receba por Pix',
-        'Quando a chave Pix estiver configurada, gere o QR Code e confirme o recebimento no banco antes de concluir.',
+        'Quando a chave Pix estiver configurada, gere o QR Code e confirme o recebimento no banco antes de concluir. Compartilhe o comprovante não fiscal via WhatsApp ou copie o texto.',
       ),
       step(
         'index.html',
@@ -329,7 +329,7 @@ export const guides = [
         'fichas.html',
         '#recipe-form',
         'Monte a ficha técnica',
-        'Selecione o produto, ingredientes e quantidades para estimar custo e vincular a produção ao estoque.',
+        'Selecione o produto, ingredientes e quantidades para estimar custo e vincular a produção ao estoque. Consulte as versões anteriores e restaure como uma nova versão.',
       ),
       step(
         'lotes.html',
@@ -380,7 +380,7 @@ export const guides = [
         'delivery.html',
         '#zone-form',
         'Confira regiões e taxas',
-        'Se autorizado, configure as áreas atendidas e respectivas taxas. Caso contrário, solicite ao administrador.',
+        'Se autorizado, configure as áreas atendidas e respectivas taxas. Cadastre vários endereços por cliente e consulte seu histórico como administrador.',
       ),
       step(
         'delivery.html',

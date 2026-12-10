@@ -16,6 +16,7 @@ async function init() {
   }
   const s = await (await fetch('/api/auth/status')).json();
   forgot.hidden = !license.required || s.setup;
+  document.getElementById('offline-forgot').hidden = s.setup;
   if (!s.required || s.user) {
     location.replace('/index.html');
     return;
@@ -95,6 +96,29 @@ recovery.onsubmit = (e) => {
   e.preventDefault();
   void submitCommercial(recovery.querySelector('button[type="submit"], button.primary'), async () => {
     await commercialPost('recovery/verify', Object.fromEntries(new FormData(recovery)));
+    location.reload();
+  });
+};
+
+const offline = document.getElementById('offline-recovery');
+document.getElementById('offline-forgot').onclick = () => {
+  form.hidden = true;
+  forgot.hidden = true;
+  recovery.hidden = true;
+  offline.hidden = false;
+  document.getElementById('offline-forgot').hidden = true;
+};
+document.getElementById('offline-back').onclick = () => location.reload();
+offline.onsubmit = (e) => {
+  e.preventDefault();
+  void submitCommercial(offline.querySelector('button'), async () => {
+    const r = await fetch('/api/auth/recovery-local', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(new FormData(offline))),
+    });
+    const data = await r.json();
+    if (!r.ok) throw Error(data.error);
     location.reload();
   });
 };

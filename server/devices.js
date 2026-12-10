@@ -49,6 +49,23 @@ export function deviceCommand(s, a, p, device, now = Date.now()) {
   return v;
 }
 export function deviceOperation(s, a, p, now) {
+  if (a === 'settings.adminControls') {
+    check(
+      Number.isSafeInteger(p.commissionBps) &&
+        p.commissionBps >= 0 &&
+        p.commissionBps <= 10000 &&
+        typeof p.cashCloseApproval === 'boolean',
+      'Configuração inválida',
+    );
+    s.settings.commissionBps = p.commissionBps;
+    s.settings.cashCloseApproval = p.cashCloseApproval;
+    return { id: 'admin-controls' };
+  }
+  if (a === 'settings.publicMenu') {
+    check(typeof p.enabled === 'boolean', 'Configuração inválida');
+    s.settings.publicMenu = p.enabled;
+    return { publicMenu: p.enabled };
+  }
   if (a === 'settings.promotions') {
     try {
       s.settings = { ...s.settings, promotions: normalizePromotions(p.rules, s.products) };
