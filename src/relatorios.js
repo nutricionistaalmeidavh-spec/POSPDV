@@ -117,7 +117,14 @@ async function refresh() {
       )
       .join('') || '<p class="empty">Sem entregas concluídas.</p>';
   $('waiters').innerHTML =
-    r.waiters.map((x) => line(x.name, x.items + ' itens · ' + money(x.revenue))).join('') ||
+    r.waiters
+      .map((x) =>
+        line(
+          x.name,
+          x.items + ' itens · ' + (x.orders || 0) + ' comandas · Taxa: ' + money(x.serviceFees || 0),
+        ),
+      )
+      .join('') ||
     '<p class="empty">Sem itens atribuídos.</p>';
   renderAnalytics(r);
   renderMenu(r);
