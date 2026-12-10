@@ -36,16 +36,17 @@ function dispatch(s, o, now) {
   const totals = new Map();
   for (const item of o.items.filter((i) => !i.sent)) {
     const codes = [{ code: item.code, qty: item.qty }];
-    for (const c of item.components || [])
+    for (const c of item.components || []) {
       if (c.code) codes.push({ code: c.code, qty: c.qty * item.qty });
+    }
     for (const c of codes) {
       const p = s.products.find((x) => x.code === c.code);
-      if (p?.stockQty != null)
-        totals.set(p, (totals.get(p) || 0) + Math.round(c.qty * 1000));
+      if (p?.stockQty != null) totals.set(p, (totals.get(p) || 0) + Math.round(c.qty * 1000));
     }
   }
-  for (const [p, qty] of totals)
+  for (const [p, qty] of totals) {
     ok(Math.round(p.stockQty * 1000) >= qty, 'Quantidade insuficiente: ' + p.name);
+  }
   useStock(s, o, now);
   for (const [p, qty] of totals) p.stockQty = (Math.round(p.stockQty * 1000) - qty) / 1000;
   const groups = new Map();
@@ -154,8 +155,9 @@ export function execute(s, action, p = {}, now = Date.now()) {
         ok(child.active && !child.components.length, 'Componente deve ser produto simples ativo');
         seen.add(c.code);
       }
-      if (saleUnit === 'un' && stockQty !== null)
+      if (saleUnit === 'un' && stockQty !== null) {
         ok(Number.isInteger(stockQty), 'Quantidade de unidades deve ser inteira');
+      }
       if (components.length) ok(saleUnit === 'un', 'Combo não pode ser vendido por peso');
       if (components.length)
         ok(
