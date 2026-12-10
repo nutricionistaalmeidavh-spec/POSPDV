@@ -6,6 +6,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { pathToFileURL } from 'node:url';
 
 test('commercial HTTP gate and email recovery preserve operational records', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'pospdv-commercial-http-'));
@@ -32,7 +33,7 @@ test('commercial HTTP gate and email recovery preserve operational records', asy
     };
   `,
   );
-  const child = spawn(process.execPath, ['--import', preload, 'server/index.js'], {
+  const child = spawn(process.execPath, ['--import', pathToFileURL(preload).href, 'server/index.js'], {
     env: {
       ...process.env,
       NODE_ENV: 'test',
