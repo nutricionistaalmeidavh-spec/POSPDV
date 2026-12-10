@@ -6,7 +6,8 @@ const brl = (n) => (n / 100).toLocaleString('pt-BR', { style: 'currency', curren
 const fmt = (v) => new Date(v).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 export function rows(r) {
   return [
-    ['Receita de vendas', r.revenue],
+    ['Receita líquida de vendas', r.revenue],
+    ['Devoluções de vendas', -(r.returnedRevenue || 0)],
     ['Receita bruta de produtos', r.gross],
     ['Descontos', -r.discounts],
     ['Taxas de pagamento absorvidas', r.absorbedFees || 0],

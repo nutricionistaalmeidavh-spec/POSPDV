@@ -152,6 +152,12 @@ export const guides = [
       ),
       step(
         'estoque.html',
+        '#stock-logistics',
+        'Locais e reservas',
+        'Separe estoque principal e depósitos. Transfira os lotes, registre reservas e libere o saldo antes do consumo. A produção utiliza o estoque principal livre.',
+      ),
+      step(
+        'estoque.html',
         '#spreadsheet-open',
         'Exporte ou edite os registros',
         'Use Exportar Excel, Exportar CSV ou Editar planilha atual. As alterações em lote só são aplicadas após a confirmação.',
@@ -204,7 +210,7 @@ export const guides = [
         'index.html',
         '#itens',
         'Revise a comanda',
-        'Confira preços, quantidades e cliente. Use os atalhos de desconto ou remoção somente se necessário.',
+        'Confira preços, quantidades e cliente. Para comandas parcialmente pagas, F9 registra o saldo restante e F10 direciona ao mesmo fluxo.',
       ),
       step(
         'index.html',
@@ -272,7 +278,7 @@ export const guides = [
         'comandas.html',
         '#details',
         'Acompanhe e encerre',
-        'Selecione a comanda para revisar os itens e registrar o pagamento quando o atendimento terminar.',
+        'Selecione a comanda para transferir itens, dividir por pessoa ou item e receber parcialmente. O turno só fecha após quitar as comandas parcialmente pagas. Administradores podem devolver itens de vendas concluídas com motivo, abatimento de fiado ou estorno manual.',
       ),
     ],
   },
@@ -361,7 +367,7 @@ export const guides = [
         'compras.html',
         '#purchases',
         'Confira e receba',
-        'Confirme apenas após a chegada da mercadoria. O recebimento integral atualiza estoque e cria a conta a pagar.',
+        'Confirme apenas as quantidades realmente recebidas. O saldo fica pendente para nova conferência; cada recebimento atualiza o estoque e gera a conta correspondente. Para devolver, selecione o recebimento, a quantidade e o motivo; confira o crédito financeiro.',
       ),
     ],
   },
@@ -400,7 +406,7 @@ export const guides = [
         'financeiro.html',
         '#new-account',
         'Cadastre uma conta',
-        'Informe tipo, descrição, valor e vencimento reais.',
+        'Informe tipo, descrição, valor e vencimento reais. Use Centro de custo para classificar e buscar lançamentos. Em Gestão financeira avançada, cadastre contas, importe OFX, confira a conciliação e gere recorrências sem prazo final.',
       ),
       step(
         'financeiro.html',
@@ -476,7 +482,7 @@ export const guides = [
         'relatorios.html',
         '#trend',
         'Interprete as vendas',
-        'Compare faturamento, formas de pagamento e horários de movimento.',
+        'Compare faturamento líquido, pagamentos e horários. As devoluções aparecem no período do estorno.',
       ),
       step(
         'relatorios.html',

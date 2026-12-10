@@ -1,3 +1,4 @@
+import { renderAdvancedFinance } from './finance-advanced-ui.js';
 import { installRecurrence } from './recurrence-ui.js';
 import { accountBalance, filterAccounts, financeBuckets, projectedFlow } from './finance-board.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
@@ -32,6 +33,8 @@ function render() {
   if (!cashier) renderService();
   $('finance-planning').hidden = cashier;
   if (!cashier) renderPlanning();
+  $('finance-advanced').hidden = cashier;
+  if (!cashier) renderAdvancedFinance($('finance-advanced'), snapshot, refresh);
   const open = snapshot.shifts.find((x) => x.closedAt == null),
     summary = snapshot.shiftSummaries.find((x) => x.id === open?.id);
   const due = snapshot.accounts.filter((a) => !a.cancelled && balance(a) > 0);
@@ -295,6 +298,8 @@ function detail(a) {
     money(a.amount) +
     '</b></div><div class="detail-line">Competência <b>' +
     escape(a.competence) +
+    '</b></div><div class="detail-line">Centro de custo <b>' +
+    escape(a.costCenter || 'Não informado') +
     '</b></div>' +
     a.settlements
       .map(
@@ -390,7 +395,11 @@ const categories = {
     investment: 'Investimento',
     other: 'Outra despesa',
   },
-  receivable: { other_income: 'Outra receita', other: 'Outro recebimento' },
+  receivable: {
+    other_income: 'Outra receita',
+    inventory_return: 'Crédito de fornecedor',
+    other: 'Outro recebimento',
+  },
 };
 function category() {
   const f = $('account-form');
@@ -424,6 +433,11 @@ $('new-account').onclick = () => {
   f.reset();
   f.elements.due.value = f.elements.competence.value = localDate();
   category();
+  $('cost-centers').replaceChildren(
+    ...[...new Set(snapshot.accounts.map((a) => a.costCenter).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+      .map((v) => new Option(v, v)),
+  );
   recurring.reset();
   $('account-dialog').showModal();
 };

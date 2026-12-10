@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { upgrade, operation, consumption, useStock } from './operations.js';
 import { finance, requireShift } from './finance.js';
 import { allocateService } from './service.js';
-import { checkout } from '../src/checkout-model.js';
+import { returnSale } from './sales-returns.js';
+import { checkout, itemBalances } from '../src/checkout-model.js';
 import { promotionDiscounts } from '../src/promotions.js';
 import { deviceOperation } from './devices.js';
 import { userOperation } from './auth.js';
@@ -77,13 +78,14 @@ function dispatch(s, o, now) {
   for (const i of o.items.filter((i) => !i.sent)) {
     const lines = i.components.length
       ? i.components.map((c) => ({
+          itemId: i.id,
           name: c.name,
           qty: c.qty * i.qty,
           station: c.station,
           options: i.options,
           notes: i.notes,
         }))
-      : [{ name: i.name, qty: i.qty, station: i.station, options: i.options, notes: i.notes }];
+      : [{ itemId: i.id, name: i.name, qty: i.qty, station: i.station, options: i.options, notes: i.notes }];
     for (const l of lines) {
       if (l.station === 'Nenhum') continue;
       const a = groups.get(l.station) || [];
@@ -133,6 +135,13 @@ export function board(s, now = Date.now(), limit = 360000) {
 export function execute(s, action, p = {}, now = Date.now()) {
   upgrade(s);
   let out;
+  const paying = s.orders.find((o) => o.id === p.id && o.status === 'open' && o.payments.length);
+  if (
+    paying &&
+    action.startsWith('order.') &&
+    !['order.pay', 'order.requestClose', 'order.send'].includes(action)
+  )
+    throw new RuleError('Finalize o pagamento parcial antes de alterar a comanda');
   switch (action) {
     case 'product.save': {
       ok(txt(p.name), 'Informe o nome do produto (até 120 caracteres)');
@@ -386,6 +395,81 @@ export function execute(s, action, p = {}, now = Date.now()) {
       out = o;
       break;
     }
+    case 'order.transferItem': {
+      const a = open(s, p.id),
+        b = open(s, p.to);
+      const item = find(a.items, 'id', p.itemId);
+      ok(
+        a !== b && ['Mesa', 'Comanda'].includes(a.channel) && ['Mesa', 'Comanda'].includes(b.channel),
+        'Destino inválido',
+      );
+      ok(
+        !a.payments.length && !b.payments.length && !a.discount && !b.discount,
+        'Retire os descontos e finalize pagamentos antes de transferir',
+      );
+      ok(!b.items.some((x) => x.id === item.id), 'Item já transferido');
+      const rules = a.promotionRules || [];
+      ok(
+        !b.items.length || JSON.stringify(rules) === JSON.stringify(b.promotionRules || []),
+        'Promoções incompatíveis',
+      );
+      const affected = item.sent
+        ? s.tickets.filter((t) => t.orderId === a.id && t.items.some((x) => x.itemId === item.id))
+        : [];
+      if (item.sent) {
+        ok(
+          item.station === 'Nenhum' ||
+            affected.length ||
+            (item.components.length && item.components.every((x) => x.station === 'Nenhum')),
+          'Item de cozinha legado sem rastreio; transfira a comanda inteira',
+        );
+        ok(
+          !affected.some((t) => s.printJobs.some((j) => j.ticketId === t.id && j.status === 'sending')),
+          'Aguarde a impressão',
+        );
+      }
+      const nextA = { ...a, items: a.items.filter((x) => x.id !== item.id).map((x) => ({ ...x })) };
+      const nextB = {
+        ...b,
+        promotionRules: b.items.length ? b.promotionRules : rules,
+        items: [...b.items, item].map((x) => ({ ...x })),
+      };
+      total(nextA);
+      total(nextB);
+      clearUndo(s, a);
+      clearUndo(s, b);
+      Object.assign(a, nextA, { lastRemovedId: null, closeRequested: false });
+      Object.assign(b, nextB, { lastRemovedId: null, closeRequested: false });
+      for (const t of affected) {
+        const moved = t.items.filter((x) => x.itemId === item.id);
+        const remaining = t.items.filter((x) => x.itemId !== item.id);
+        const target = {
+          ...t,
+          id: id(),
+          orderId: b.id,
+          number: b.number,
+          items: moved,
+          transferredFrom: t.id,
+        };
+        if (remaining.length) t.items = remaining;
+        else {
+          t.status = 'cancelled';
+          t.statusAt = now;
+        }
+        s.tickets.push(target);
+        for (const j of s.printJobs.filter((j) => j.ticketId === t.id && j.status === 'pending')) {
+          j.status = 'resolved';
+          j.resolution = 'Transferência de item';
+        }
+        if (!['delivered', 'cancelled'].includes(target.status)) {
+          if (remaining.length && !['delivered', 'cancelled'].includes(t.status))
+            enqueueTicket(s, { ...t, id: id(), items: remaining }, now);
+          enqueueTicket(s, target, now);
+        }
+      }
+      out = b;
+      break;
+    }
     case 'order.customer': {
       const o = open(s, p.id);
       if (p.customerId) {
@@ -473,8 +557,87 @@ export function execute(s, action, p = {}, now = Date.now()) {
       break;
     }
     case 'order.pay': {
+      const existing = find(s.orders, 'id', p.id);
+      const request = p.requestId;
+      const signature = JSON.stringify({
+        payments: p.payments,
+        itemIds: p.itemIds || null,
+        partial: p.partial === true,
+      });
+      if (request != null) {
+        ok(
+          typeof request === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(request),
+          'Identificador inválido',
+        );
+        const prior = existing.paymentRequests?.find((x) => x.id === request);
+        if (prior) {
+          ok(prior.signature === signature, 'Reenvio divergente');
+          out = existing;
+          break;
+        }
+      }
       const o = open(s, p.id);
       ok(o.items.length, 'Pedido vazio');
+      if (p.partial === true || o.payments.length || p.itemIds) {
+        ok(
+          !p.checkout && ['Mesa', 'Comanda'].includes(o.channel),
+          'Use pagamento por saldo para comandas parcialmente pagas',
+        );
+        ok(
+          Array.isArray(p.payments) &&
+            p.payments.length &&
+            p.payments.length <= 20 &&
+            p.payments.every(
+              (x) => x && ['cash', 'pix', 'credit', 'debit', 'other'].includes(x.method) && int(x.amount),
+            ),
+          'Pagamento inválido',
+        );
+        const paid = o.payments.reduce((n, x) => n + x.amount, 0);
+        const incoming = p.payments.reduce((n, x) => n + x.amount, 0);
+        const balance = o.total - paid;
+        ok(
+          incoming > 0 && incoming <= balance && (incoming === balance || (p.partial === true && request)),
+          'Valor não corresponde ao saldo',
+        );
+        const previousItems = o.paidItemIds || [];
+        if (p.itemIds) {
+          ok(
+            request &&
+              Array.isArray(p.itemIds) &&
+              p.itemIds.length &&
+              new Set(p.itemIds).size === p.itemIds.length &&
+              (!paid || o.paymentMode === 'items'),
+            'Rateio por itens inválido',
+          );
+          const items = itemBalances(o);
+          ok(
+            p.itemIds.every((id) => !previousItems.includes(id) && items.some((i) => i.id === id)),
+            'Item já pago ou inexistente',
+          );
+          ok(
+            items.filter((i) => p.itemIds.includes(i.id)).reduce((n, i) => n + i.amount, 0) === incoming,
+            'Valor dos itens mudou',
+          );
+        } else ok(o.paymentMode !== 'items' || incoming === balance, 'Selecione os itens ou quite o saldo');
+        const shift = requireShift(s);
+        ok(!o.shiftId || o.shiftId === shift.id, 'Pagamento parcial de outro turno');
+        dispatch(s, o, now);
+        o.shiftId = shift.id;
+        o.payments.push(...p.payments.map(({ method, amount }) => ({ method, amount })));
+        if (request) o.paymentRequests = [...(o.paymentRequests || []), { id: request, signature, at: now }];
+        if (p.itemIds) {
+          o.paymentMode = 'items';
+          o.paidItemIds = [...previousItems, ...p.itemIds];
+        } else if (incoming < balance) o.paymentMode = 'value';
+        if (incoming === balance) {
+          o.status = 'paid';
+          o.paidAt = now;
+          allocateService(s, o, now);
+          enqueueReceipt(s, o, now);
+        }
+        out = o;
+        break;
+      }
       const advanced = p.checkout;
       let result;
       try {
@@ -548,6 +711,10 @@ export function execute(s, action, p = {}, now = Date.now()) {
       out = o;
       break;
     }
+    case 'order.return': {
+      out = returnSale(s, p, now, finance);
+      break;
+    }
     case 'order.cancel': {
       const o = open(s, p.id);
       ok(txt(p.reason, 500), 'Informe o motivo');
@@ -582,6 +749,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const a = active(s, p.from),
         b = active(s, p.to);
       ok(a && b && a !== b, 'União inválida');
+      ok(!a.payments.length && !b.payments.length, 'Comanda com pagamento parcial');
       ok(int(a.subtotal + b.subtotal), 'Valor fora do limite');
       ok(
         !a.waiter || !b.waiter || (a.waiter === b.waiter && a.waiterId === b.waiterId),
@@ -654,6 +822,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
     action,
     at: now,
     entity: out.id || out.code,
+    ...(action === 'order.transferItem' ? { from: p.id, to: p.to, itemId: p.itemId } : {}),
     ...(action === 'order.waiter' ? { waiter: out.waiter, waiterId: out.waiterId } : {}),
     ...(action === 'order.service' ? { enabled: out.serviceEnabled, serviceFee: out.serviceFee } : {}),
   });

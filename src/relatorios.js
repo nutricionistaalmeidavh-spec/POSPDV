@@ -70,6 +70,7 @@ async function refresh() {
     ? 'Atenção: ' + r.missingCost + ' item(ns) sem custo confiável. Resultado parcial, não lucro contábil.'
     : 'Resultado gerencial, não substitui contabilidade.';
   $('flow').innerHTML =
+    line('Devoluções de vendas no período', money(r.returnedRevenue || 0)) +
     line('Recebimentos (todos os meios)', money(r.cashIn)) +
     line('Pagamentos de contas', money(r.cashOut)) +
     line('Fluxo líquido registrado', money(r.cashIn - r.cashOut)) +

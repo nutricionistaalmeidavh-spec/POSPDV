@@ -1,3 +1,4 @@
+import { advancedFinance } from './finance-advanced.js';
 import { addMonths } from './recurrence.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
@@ -28,8 +29,8 @@ export function shiftSummary(s, sh, totals = null) {
     count = totals.orders;
   } else
     for (const o of s.orders)
-      if (o.status === 'paid' && o.shiftId === sh.id) {
-        count++;
+      if (['open', 'paid'].includes(o.status) && o.shiftId === sh.id) {
+        if (o.status === 'paid') count++;
         for (const p of o.payments) payments[p.method] += p.amount;
       }
   const moves = s.cashMoves.filter((m) => m.shiftId === sh.id);
@@ -80,6 +81,10 @@ export function finance(s, a, p, now) {
     }
     case 'cash.close': {
       const sh = requireShift(s);
+      check(
+        !s.orders.some((o) => o.status === 'open' && o.shiftId === sh.id && o.payments.length),
+        'Quite as comandas parcialmente pagas antes de fechar o turno',
+      );
       check(amount(p.counted, 0), 'Contagem inválida');
       const summary = shiftSummary(s, sh);
       Object.assign(sh, {
@@ -107,9 +112,14 @@ export function finance(s, a, p, now) {
       const categories =
         p.kind === 'payable' ? ['operating', 'inventory', 'investment', 'other'] : ['other_income', 'other'];
       check(categories.includes(p.category), 'Categoria inválida');
+      check(
+        p.costCenter == null || (typeof p.costCenter === 'string' && p.costCenter.length <= 80),
+        'Centro de custo inválido',
+      );
       const v = {
         id: randomUUID(),
         kind: p.kind,
+        costCenter: p.costCenter?.trim() || '',
         category: p.category,
         name: p.name,
         amount: p.amount,
@@ -149,6 +159,7 @@ export function finance(s, a, p, now) {
               (a, i) =>
                 a.kind === v.kind &&
                 a.category === v.category &&
+                (a.costCenter || '') === v.costCenter &&
                 a.name === v.name &&
                 a.amount === schedule[i].amount &&
                 a.due === schedule[i].due &&
@@ -212,7 +223,7 @@ export function finance(s, a, p, now) {
       const v = s.accounts.find((x) => x.id === p.id);
       check(
         v &&
-          !['service', 'sale_credit'].includes(v.category) &&
+          !['service', 'sale_credit', 'sale_refund', 'inventory_return'].includes(v.category) &&
           !v.purchaseId &&
           !v.cancelled &&
           !v.settlements.length &&
@@ -224,7 +235,7 @@ export function finance(s, a, p, now) {
       return v;
     }
     default:
-      throw new RuleError('Operação financeira desconhecida');
+      return advancedFinance(s, a, p, now, finance);
   }
 }
 const sum = (a, fn) => a.reduce((n, x) => n + fn(x), 0);
@@ -240,6 +251,10 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
   );
   const inTime = (v) => Number.isFinite(v) && v >= from && v < to;
   const paid = s.orders.filter((o) => o.status === 'paid' && inTime(o.paidAt));
+  const saleReturns = (s.saleReturns || []).filter((r) => inTime(r.at));
+  const returnedRevenue = sum(saleReturns, (r) => r.revenue);
+  const returnedService = sum(saleReturns, (r) => r.serviceFee);
+  const serviceLoss = sum(saleReturns, (r) => r.serviceFee - r.serviceReduction);
   const serviceFees = sum(paid, (o) => o.serviceFee || 0),
     revenue = sum(paid, (o) => o.total - (o.serviceFee || 0) - (o.passedFees || 0)),
     feeTotal = sum(paid, (o) => o.feeTotal || 0),
@@ -260,7 +275,9 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       (a) => a.amount,
     ),
     otherIncome = sum(
-      accounts.filter((a) => a.kind === 'receivable' && a.category !== 'sale_credit'),
+      accounts.filter(
+        (a) => a.kind === 'receivable' && a.category !== 'sale_credit' && a.category !== 'inventory_return',
+      ),
       (a) => a.amount,
     );
   const settlements = s.accounts
@@ -356,7 +373,12 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     to,
     startDate,
     endDate,
-    revenue,
+    revenue: revenue - returnedRevenue,
+    grossRevenue: revenue,
+    returnedRevenue,
+    saleReturns,
+    returnedService,
+    serviceLoss,
     feeTotal,
     passedFees,
     absorbedFees,
@@ -375,7 +397,16 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     cancelledCost,
     expenses,
     otherIncome,
-    operatingResult: revenue + otherIncome - cmv - waste - cancelledCost - expenses - absorbedFees,
+    operatingResult:
+      revenue -
+      returnedRevenue +
+      otherIncome -
+      cmv -
+      waste -
+      cancelledCost -
+      expenses -
+      absorbedFees -
+      serviceLoss,
     cashIn,
     cashOut,
     orders: paid.length,
