@@ -63,12 +63,6 @@ export const guides = [
       ),
       step(
         'configuracoes.html',
-        '#service-form',
-        'Configure a taxa de serviço',
-        'Informe 10% ou outro percentual, ou zero para desativar. Escolha o rateio individual, proporcional ou coletivo conforme a política do estabelecimento. Vale para novos vínculos.',
-      ),
-      step(
-        'configuracoes.html',
         '#setup-network',
         'Abra o acesso do garçom',
         'O garçom abre comandas por mesa ou cartão com sua credencial. O responsável é vinculado automaticamente; confira o serviço separado do total e solicite o fechamento ao caixa.',
@@ -208,12 +202,6 @@ export const guides = [
       ),
       step(
         'index.html',
-        '#comanda-atual',
-        'Confira a taxa no caixa',
-        'Ao retomar a comanda, confira o garçom e o valor de serviço separado do subtotal. No pagamento, confirme se o cliente aceita a taxa facultativa.',
-      ),
-      step(
-        'index.html',
         '[data-k="F9"]',
         'Receba e finalize',
         'Use F9 e confira a forma de pagamento e o total. Confirme somente após receber o valor real.',
@@ -247,28 +235,8 @@ export const guides = [
       step(
         'comandas.html',
         '#details',
-        'Vincule o garçom',
-        'Selecione uma comanda aberta. No detalhe, escolha o garçom responsável e vincule ou transfira. Confira a taxa e retire-a se o cliente não aceitar.',
-      ),
-      step(
-        'comandas.html',
-        '#details',
         'Acompanhe e encerre',
         'Selecione a comanda para revisar os itens e registrar o pagamento quando o atendimento terminar.',
-      ),
-    ],
-  },
-  {
-    id: 'garcom-servico',
-    title: 'Atendimento do garçom',
-    description: 'Acesso do garçom e taxa facultativa.',
-    admin: true,
-    steps: [
-      step(
-        'garcom.html',
-        '#login',
-        'Abra o acesso do garçom',
-        'O garçom abre comandas por mesa ou cartão com sua credencial. O responsável é vinculado automaticamente; confira o serviço separado do total e solicite o fechamento ao caixa.',
       ),
     ],
   },
@@ -386,18 +354,6 @@ export const guides = [
       ),
       step(
         'financeiro.html',
-        '#service-balances',
-        'Confira gorjetas e repasses',
-        'Revise os saldos por recebedor. Registre um repasse apenas após efetuar o pagamento real; os repasses em dinheiro reduzem o caixa.',
-      ),
-      step(
-        'financeiro.html',
-        '#service-payouts',
-        'Consulte comprovantes',
-        'No histórico de repasses, baixe o PDF do comprovante e confira o responsável, a referência e as comandas liquidadas.',
-      ),
-      step(
-        'financeiro.html',
         '#account-detail',
         'Registre a liquidação',
         'Selecione a conta e confirme a liquidação apenas quando o recebimento ou pagamento realmente ocorrer.',
@@ -453,12 +409,6 @@ export const guides = [
         '#menu-matrix',
         'Avalie o cardápio',
         'Confira a relação de popularidade e margem dos produtos quando houver dados de custo.',
-      ),
-      step(
-        'relatorios.html',
-        '#waiters',
-        'Confira as gorjetas',
-        'Compare as taxas recebidas e os repasses no período. O saldo acumulado é separado da receita de vendas; exporte as seções de gorjetas e repasses.',
       ),
       step(
         'relatorios.html',
