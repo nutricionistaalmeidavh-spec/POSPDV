@@ -65,6 +65,14 @@ export function validateBackup(b) {
       unique(s.shifts, 'id'),
     'Chaves inválidas ou duplicadas',
   );
+  for (const key of ['bankAccounts', 'bankEntries', 'recurringRules', 'costCenters']) {
+    if (s[key] !== undefined) assert(Array.isArray(s[key]) && unique(s[key], 'id'), 'Cadastro financeiro inválido: ' + key);
+  }
+  assert(
+    (s.bankEntries || []).every((e) => (s.bankAccounts || []).some((b) => b.id === e.bankId) &&
+      Number.isSafeInteger(e.amount) && ['pending', 'confirmed', 'matched'].includes(e.status)),
+    'Extrato bancário inválido',
+  );
   assert(
     s.products.every(
       (p) =>

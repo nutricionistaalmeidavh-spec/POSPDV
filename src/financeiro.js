@@ -1,3 +1,4 @@
+import { renderAdvancedFinance } from './finance-advanced-ui.js';
 import { installRecurrence } from './recurrence-ui.js';
 import { accountBalance, filterAccounts, financeBuckets, projectedFlow } from './finance-board.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
@@ -25,6 +26,8 @@ function render() {
   if (!cashier) renderService();
   $('finance-planning').hidden = cashier;
   if (!cashier) renderPlanning();
+  $('finance-advanced').hidden = cashier;
+  if (!cashier) renderAdvancedFinance($('finance-advanced'), snapshot, refresh);
   const open = snapshot.shifts.find((x) => x.closedAt == null),
     summary = snapshot.shiftSummaries.find((x) => x.id === open?.id);
   const due = snapshot.accounts.filter((a) => !a.cancelled && balance(a) > 0);

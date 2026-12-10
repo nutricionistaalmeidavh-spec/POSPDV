@@ -1,3 +1,4 @@
+import { advancedFinance } from './finance-advanced.js';
 import { addMonths } from './recurrence.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
@@ -220,7 +221,7 @@ export function finance(s, a, p, now) {
       return v;
     }
     default:
-      throw new RuleError('Operação financeira desconhecida');
+      return advancedFinance(s, a, p, now, finance);
   }
 }
 const sum = (a, fn) => a.reduce((n, x) => n + fn(x), 0);

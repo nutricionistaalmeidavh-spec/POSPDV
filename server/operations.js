@@ -22,6 +22,10 @@ export function upgrade(s) {
   s.shifts ??= [];
   s.cashMoves ??= [];
   s.accounts ??= [];
+  s.bankAccounts ??= [];
+  s.bankEntries ??= [];
+  s.recurringRules ??= [];
+  s.costCenters ??= [];
   s.devices ??= [];
   s.settings ??= {};
   s.users ??= [];
