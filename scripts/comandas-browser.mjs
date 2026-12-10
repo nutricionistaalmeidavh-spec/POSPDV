@@ -47,6 +47,7 @@ try {
   };
   await command('product.save', { code: '1001', name: 'Chopp', price: 1200, station: 'Nenhum' });
   await command('cash.open', { opening: 0 });
+  await command('settings.service', { serviceBps: 1000, serviceMode: 'individual' });
   // Histórico: 120 pedidos pagos para exercitar a paginação.
   for (let i = 0; i < 120; i++) {
     const o = await command('order.open', { customer: 'Hist ' + i });
@@ -69,6 +70,7 @@ try {
   await page.locator('[data-product="1001"]').click();
   await page.locator('#item-form button.primary, #item-form button:not([type])').first().click();
   await page.locator('#items', { hasText: 'Chopp' }).waitFor();
+  await page.locator('#service-line', { hasText: '1,20' }).waitFor();
   await page.locator('#cards [data-order]', { hasText: 'Comanda 33' }).waitFor();
 
   // Caixa: F3 busca a comanda 33 e a retoma; também abre a 34 direto pela busca.
@@ -84,11 +86,39 @@ try {
   await dlg.locator('button[name="new"]', { hasText: 'Abrir comanda 34' }).click();
   await page.locator('#comanda-atual', { hasText: 'Comanda 34' }).waitFor();
 
+  // Verifica taxa, saldo e repasse via interface em banco isolado.
+  await page.goto(base + '/comandas.html');
+  const serviceRow = page.locator('#orders tr', { hasText: 'Comanda 33' });
+  await serviceRow.getByRole('button', { name: 'Ver' }).click();
+  await page.locator('#details', { hasText: 'Ana' }).waitFor();
+  const state = await (await fetch(base + '/api/state')).json();
+  const serviceOrder = state.orders.find((o) => o.card === '33');
+  assert.equal(serviceOrder.serviceFee, 120);
+  await command('order.pay', { id: serviceOrder.id, payments: [{ method: 'cash', amount: 1320 }] });
+  await page.goto(base + '/financeiro.html');
+  await page.locator('#service-balances', { hasText: 'Ana' }).waitFor();
+  await page.locator('#service-balances').getByRole('button', { name: 'Repassar' }).click();
+  await page.locator('#service-payout-form input[name="reason"]').fill('Teste de repasse');
+  await page.locator('#service-payout-form select[name="method"]').selectOption('cash');
+  page.once('dialog', (d) => d.dismiss());
+  await page.locator('#service-payout-form').getByRole('button', { name: 'Confirmar repasse' }).click();
+  await page.locator('#service-payouts', { hasText: 'Ana' }).waitFor();
+  const after = await (await fetch(base + '/api/state')).json();
+  const fee = after.accounts.find((a) => a.service?.orderId === serviceOrder.id);
+  assert.equal(fee.settlements[0].amount, 120);
+  const receipt = await fetch(base + '/api/service/receipt.pdf?id=' + fee.settlements[0].payoutId);
+  assert.equal(receipt.status, 200);
+  assert.equal(receipt.headers.get('content-type'), 'application/pdf');
+
   // Comandas: busca no servidor pelo histórico e "Carregar mais".
   await page.goto(base + '/comandas.html');
   await page.selectOption('#filter', 'paid');
+  await page.locator('#search').fill('Hist');
   await page.locator('#orders tr', { hasText: 'Hist 119' }).waitFor();
-  assert.equal(await page.locator('#orders tr', { hasText: 'Hist' }).count(), 50);
+  await page.waitForFunction(() => {
+    const rows = [...document.querySelectorAll('#orders tr')].filter((r) => /Hist/.test(r.textContent));
+    return rows.length === 50;
+  });
   await page.getByRole('button', { name: 'Carregar mais' }).click();
   await page.locator('#orders tr', { hasText: 'Hist 69' }).waitFor();
   await page.locator('#search').fill('Hist 7');

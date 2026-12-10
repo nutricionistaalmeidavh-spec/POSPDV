@@ -77,12 +77,15 @@ function render() {
     .join('');
   $('count').textContent = '(' + items.length + ' itens)';
   $('subtotal').textContent = money(order?.subtotal || 0);
+  $('service-total').hidden = !order?.serviceFee;
+  $('service-amount').textContent = money(order?.serviceFee || 0);
   $('total').textContent = money(order?.total || 0);
   $('cliente-atual').textContent = 'Cliente: ' + (order?.customer || 'Consumidor Final') + ' (F6)';
   $('comanda-atual').textContent = order
     ? 'Comanda #' +
       order.number +
       (order.card ? ' • Comanda ' + order.card : '') +
+      (order.waiter ? ' • Garçom: ' + order.waiter : '') +
       (order.table ? ' • ' + (data?.tables.find((t) => t.id === order.table)?.name || 'Mesa') : '')
     : 'Mesa/Comanda: —';
 }
@@ -212,6 +215,14 @@ const actions = {
   F9: async () => {
     if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de finalizar a venda.');
     if (!order?.items.length) return;
+    if (
+      order.serviceEnabled &&
+      order.serviceFee &&
+      !confirm('Cliente aceita a taxa de serviço de ' + money(order.serviceFee) + '?')
+    ) {
+      await command('order.service', { id: order.id, enabled: false });
+      await refresh();
+    }
     const raw = prompt(
       'Pagamento: dinheiro=cash, Pix=pix, crédito=credit, débito=debit. Para dividir, use pix:10,00;cash:20,00',
       '',

@@ -134,6 +134,8 @@ function render() {
         '</div>',
     )
     .join('');
+  $('service-line').hidden = !o.serviceFee;
+  $('service-amount').textContent = money(o.serviceFee || 0);
   $('total').textContent = money(o.total);
   $('send').disabled = !o.items.some((i) => !i.sent);
   $('close').disabled = o.closeRequested || !o.items.length;

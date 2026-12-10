@@ -61,6 +61,8 @@ function detail(o) {
     escape(local(o)) +
     '</span><p>' +
     escape(o.customer || 'Consumidor final') +
+    '</p><p>Garçom: ' +
+    escape(o.waiter || 'Não vinculado') +
     '</p><div class="order-items">' +
     (o.items.length
       ? o.items
@@ -87,6 +89,8 @@ function detail(o) {
     money(o.discount) +
     '</b></div><div class="detail-line">Entrega <b>' +
     money(o.delivery?.fee || 0) +
+    '</b></div><div class="detail-line">Taxa de serviço <b>' +
+    money(o.serviceFee || 0) +
     '</b></div><div class="summary-total">Total <strong>' +
     money(o.total) +
     '</strong></div>';
@@ -119,7 +123,11 @@ function detail(o) {
       }),
     );
     send.disabled = !o.items.some((i) => !i.sent);
-    const pay = button('Fechar conta', () => payment(o), 'success');
+    const pay = button(
+      'Fechar conta',
+      locked(() => payment(o)),
+      'success',
+    );
     pay.disabled = !o.items.length;
     a.append(
       button('Atender no caixa', () => openCash(o.id), 'primary'),
@@ -135,6 +143,38 @@ function detail(o) {
         'danger',
       ),
     );
+    if (['Mesa', 'Comanda'].includes(o.channel) || o.card) {
+      const field = document.createElement('label');
+      field.className = 'field';
+      field.textContent = 'Garçom responsável';
+      const select = document.createElement('select');
+      select.add(new Option('Selecione o garçom', ''));
+      for (const w of (snapshot.devices || []).filter((x) => x.active && x.role === 'waiter'))
+        select.add(new Option(w.name, w.id));
+      select.value = o.waiterId || '';
+      field.append(select);
+      d.append(
+        field,
+        button(
+          'Vincular / transferir garçom',
+          locked(async () => {
+            if (!select.value) throw Error('Selecione um garçom');
+            await act('order.waiter', { id: o.id, waiterId: select.value });
+            await refresh();
+          }),
+        ),
+      );
+      if (o.waiter && o.serviceBps > 0)
+        a.append(
+          button(
+            o.serviceEnabled ? 'Retirar taxa de serviço' : 'Incluir taxa de serviço',
+            locked(async () => {
+              await act('order.service', { id: o.id, enabled: !o.serviceEnabled });
+              await refresh();
+            }),
+          ),
+        );
+    }
     d.append(a);
   }
 }
@@ -259,7 +299,17 @@ function balance() {
     $('pay-submit').disabled = true;
   }
 }
-function payment(o) {
+async function payment(o) {
+  if (
+    o.serviceEnabled &&
+    o.serviceFee &&
+    !confirm('Cliente aceita a taxa de serviço de ' + money(o.serviceFee) + '?')
+  ) {
+    await act('order.service', { id: o.id, enabled: false });
+    await refresh();
+    o = snapshot.orders.find((x) => x.id === o.id);
+    if (!o || o.status !== 'open') throw Error('Comanda indisponível');
+  }
   payOrder = o;
   $('pay-total').textContent = 'Comanda #' + o.number + ' — ' + money(o.total);
   $('payments').replaceChildren();
