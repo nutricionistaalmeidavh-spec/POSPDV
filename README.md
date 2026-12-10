@@ -11,6 +11,10 @@ Requer Node.js 22.13 ou posterior (SQLite nativo). `npm start` e abra `http://12
 - Produtos: editor de adicionais, variações e combos sem JSON manual.
 - Mesas: grade, planta arrastável, reserva, abertura, transferência e união.
 - Comandas: filtro, histórico, envio à cozinha, pagamentos mistos e cancelamento.
-- Estoque: protótipo visual, não integrado nesta fase.
+- Garçons: interface móvel, tokens individuais e API LAN restrita.
+- Estoque: ingredientes, compras, perdas, fichas técnicas e baixa na produção.
+- Delivery: clientes, regiões, taxas, entregadores e fluxo operacional.
+- Equipamentos: ESC/POS TCP, impressão do sistema, venda por kg e serial opcional.
+- [Configuração e limitações P5–P8](docs/P5-P8.md).
 - Dados em `data/pos.sqlite`; não apagar nem versionar a pasta.
 - [Contratos e limites P0–P4](docs/P0-P4.md).

@@ -19,7 +19,7 @@ async function add(code){
  const p=data.products.find(x=>x.code===code.trim()&&x.active);if(!p)throw Error('Produto não encontrado: '+code);
  const options=[];for(const g of p.groups){const list=g.options.map((a,i)=>(i+1)+'. '+a.name+' ('+money(a.price)+')').join('\n');const val=prompt(g.name+' — escolha '+g.min+' a '+g.max+' (números separados por vírgula)\n'+list,'');if(val===null)return;
  const indices=val.trim()?val.split(',').map(x=>Number(x.trim())-1):[];if(indices.some(i=>!Number.isInteger(i)||!g.options[i]))throw Error('Adicional inválido');options.push(...indices.map(i=>g.options[i].id));}
- const o=await ensure();order=await command('order.add',{id:o.id,code:p.code,qty,options});last=p;selected=order.items.at(-1).id;qty=1;
+ let quantity=qty;if(p.saleUnit==='kg'){const raw=prompt('Peso líquido em kg (ex.: 0,425). Digite ou utilize leitor teclado. Para ler serial configurada, digite SERIAL:');if(raw===null)return;if(raw.trim().toUpperCase()==='SERIAL'){const res=await fetch('/api/hardware/weight',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const result=await res.json();if(!res.ok)throw Error(result.error);quantity=result.weight;}else quantity=Number(raw.trim().replace(/\s*kg$/i,'').replace(',','.'));}const o=await ensure();order=await command('order.add',{id:o.id,code:p.code,qty:quantity,options});last=p;selected=order.items.at(-1).id;qty=1;
 }
 const actions={
  F5:()=> $('barcode').focus(),
@@ -31,7 +31,7 @@ const actions={
  const payments=raw.includes(':')?raw.split(';').map(x=>{const [method,v]=x.split(':');return {method:method.trim(),amount:Math.round(Number(v?.trim().replace(',','.'))*100)};}):[{method:raw.trim(),amount:order.total}];
  if(confirm('Registrar pagamento manual de '+money(order.total)+'?')){await command('order.pay',{id:order.id,payments});sessionStorage.removeItem('pospdv-order');last=null;selected=null;}},
  F10:async()=>actions.F9(),
- F11:()=>window.print(),
+ F11:()=>location.href='equipamentos.html',
  Delete:async()=>{if(order&&selected)await command('order.remove',{id:order.id,itemId:selected});selected=null;},
  F12:async()=>{if(!order)return;const reason=prompt('Motivo do cancelamento:');if(reason?.trim()){await command('order.cancel',{id:order.id,reason});sessionStorage.removeItem('pospdv-order');last=null;selected=null;}},
 };
