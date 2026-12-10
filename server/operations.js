@@ -4,7 +4,7 @@ const check=(v,m)=>{if(!v)throw new RuleError(m)};
 const int=(v,min=0,max=100000000)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const text=(v,max=120)=>typeof v==='string'&&v.trim()&&v.length<=max;
 const find=(a,key,val)=>{const x=a.find(i=>i[key]===val);check(x,'Registro não encontrado');return x;};
-export function upgrade(s){s.ingredients??=[];s.recipes??=[];s.movements??=[];s.drivers??=[];s.zones??=[];s.customers??=[];s.shifts??=[];s.cashMoves??=[];s.accounts??=[];s.devices??=[];s.settings??={};s.version=3;return s;}
+export function upgrade(s){s.ingredients??=[];s.recipes??=[];s.movements??=[];s.drivers??=[];s.zones??=[];s.customers??=[];s.shifts??=[];s.cashMoves??=[];s.accounts??=[];s.devices??=[];s.settings??={};s.users??=[];s.version=3;return s;}
 function movement(s,i,kind,delta,reason,now,extra={}){check(int(i.qty+delta),'Estoque insuficiente ou fora do limite: '+i.name);i.qty+=delta;s.movements.push({id:randomUUID(),code:i.code,kind,delta,reason,at:now,balance:i.qty,...extra});}
 function recipeLines(s,code,quantity){const recipe=s.recipes.find(r=>r.code===code);if(!recipe)return [];return recipe.items.map(i=>({code:i.code,qty:Math.ceil(i.qty*quantity/recipe.yield)}));}
 export function consumption(s,product,qty,selected=[]){const lines=product.components.length?product.components.flatMap(c=>recipeLines(s,c.code,c.qty*qty)):recipeLines(s,product.code,qty);for(const a of selected)lines.push(...recipeLines(s,product.code+'::'+a.id,qty));const map=new Map();for(const l of lines)map.set(l.code,(map.get(l.code)||0)+l.qty);return [...map].map(([code,qty])=>({code,qty}));}

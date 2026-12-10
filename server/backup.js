@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';import {RuleError} from './domain.js';
-const arrays=['products','tables','orders','tickets','events','ingredients','recipes','movements','drivers','zones','customers','shifts','cashMoves','accounts','devices'];
+const arrays=['products','tables','orders','tickets','events','ingredients','recipes','movements','drivers','zones','customers','shifts','cashMoves','accounts','devices','users'];
 const digest=s=>createHash('sha256').update(JSON.stringify(s)).digest('hex');
 const assert=(v,m)=>{if(!v)throw new RuleError(m);};
 const num=v=>Number.isSafeInteger(v)&&v>=0;
@@ -13,6 +13,7 @@ export function validateBackup(b){
  assert(s.products.every(p=>num(p.price)&&typeof p.name==='string'&&Array.isArray(p.groups)&&Array.isArray(p.components)),'Produtos inválidos');
  assert(s.orders.every(o=>num(o.number)&&o.number<s.nextOrder&&['open','paid','cancelled','merged'].includes(o.status)&&Array.isArray(o.items)&&Array.isArray(o.payments)&&num(o.total)&&num(o.subtotal)&&num(o.discount)&&o.items.every(i=>num(i.total)&&Number.isFinite(i.qty)&&i.qty>0&&Array.isArray(i.options)&&Array.isArray(i.components))),'Comandas inválidas');
  assert(s.ingredients.every(i=>num(i.qty)&&num(i.cost)&&num(i.min))&&s.accounts.every(a=>num(a.amount)&&Array.isArray(a.settlements)&&a.settlements.every(x=>num(x.amount)))&&s.shifts.filter(x=>x.closedAt==null).length<=1,'Estoque ou financeiro inválido');
+ assert(s.users.every(u=>['admin','cashier'].includes(u.role)&&typeof u.username==='string'&&/^[a-f0-9]{128}$/.test(u.passwordHash)&&/^[a-f0-9]{32}$/.test(u.salt))&&(!s.users.length||s.users.some(u=>u.role==='admin'&&u.active)),'Usuários inválidos');
  assert(s.devices.every(d=>['waiter','kitchen'].includes(d.role)&&typeof d.hash==='string'&&/^[a-f0-9]{64}$/.test(d.hash)),'Credenciais inválidas');
  return structuredClone(s);
 }

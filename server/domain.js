@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {upgrade,operation,consumption,useStock} from './operations.js';
 import {finance,requireShift} from './finance.js';
 import {deviceOperation} from './devices.js';
+import {userOperation} from './auth.js';
 export class RuleError extends Error {}
 const ok=(v,m)=>{if(!v)throw new RuleError(m);};
 const int=(v,min=0,max=100000000)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -57,7 +58,7 @@ export function execute(s,action,p={},now=Date.now()){
  case 'table.merge':{const a=active(s,p.from),b=active(s,p.to);ok(a&&b&&a!==b,'União inválida');ok(int(a.subtotal+b.subtotal),'Valor fora do limite');b.items.push(...a.items);b.discount+=a.discount;total(b);for(const t of s.tickets.filter(t=>t.orderId===a.id)){t.orderId=b.id;t.number=b.number;}a.status='merged';a.mergedInto=b.id;out=b;break;}
  case 'kds.advance':{const t=find(s.tickets,'id',p.id);const next={received:'preparing',preparing:'ready',ready:'delivered'};ok(t.status===p.expected&&next[t.status],'Estado do pedido mudou');if(t.status==='preparing')t.prepMs=Math.max(0,now-t.statusAt);t.status=next[t.status];t.statusAt=now;out=t;break;}
  case 'kds.prioritize':{const t=find(s.tickets,'id',p.id);ok(t.status==='preparing'||t.status==='received','Pedido não está em preparo/recebido');t.priority=true;out=t;break;}
- default:out=action.startsWith('cash.')||action.startsWith('finance.')?finance(s,action,p,now):action.startsWith('device.')||action==='settings.save'?deviceOperation(s,action,p,now):operation(s,action,p,now);
+ default:out=action.startsWith('user.')?userOperation(s,action,p,now):action.startsWith('cash.')||action.startsWith('finance.')?finance(s,action,p,now):action.startsWith('device.')||action==='settings.save'?deviceOperation(s,action,p,now):operation(s,action,p,now);
  }
  s.events.push({action,at:now,entity:out.id||out.code});return out;
 }
