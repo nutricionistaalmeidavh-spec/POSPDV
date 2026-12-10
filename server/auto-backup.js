@@ -36,9 +36,17 @@ export function backupStatus(dir, settings = {}) {
   const folder = join(dir, 'backups');
   const files = existsSync(folder)
     ? readdirSync(folder)
-        .filter((name) => /^POSPDV-\d{4}-\d{2}-\d{2}\.json$/.test(name) && lstatSync(join(folder, name)).isFile())
+        .filter(
+          (name) => /^POSPDV-\d{4}-\d{2}-\d{2}\.json$/.test(name) && lstatSync(join(folder, name)).isFile(),
+        )
         .sort()
         .reverse()
     : [];
-  return { latest: files[0] || null, count: files.length, retention: retention(settings), files, enabled: settings.autoBackup !== false };
+  return {
+    latest: files[0] || null,
+    count: files.length,
+    retention: retention(settings),
+    files,
+    enabled: settings.autoBackup !== false,
+  };
 }
