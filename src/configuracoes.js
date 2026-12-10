@@ -425,6 +425,13 @@ async function backupHistory() {
     root.append(a);
   }
   if (!status.files.length) root.append('Nenhuma cópia automática registrada.');
+  for (const name of status.nativeFiles || []) {
+    const a = document.createElement('a');
+    a.href = '/api/backup/automatic/file?name=' + encodeURIComponent(name);
+    a.className = 'btn';
+    a.textContent = 'SQLite · ' + name.slice(7, 17);
+    root.append(a);
+  }
 }
 const renderPromotions = installPromotions(async (render = true) => {
   if (!render) return load();

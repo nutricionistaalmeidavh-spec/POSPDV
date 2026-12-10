@@ -515,7 +515,10 @@ function handler(secure = false) {
       }
       if (path === '/api/backup/automatic/file' && req.method === 'GET') {
         const name = url.searchParams.get('name') || '';
-        if (!backupStatus(dir).files.includes(name))
+        const status = backupStatus(dir);
+        if (status.nativeFiles.includes(name))
+          return download(res, readFileSync(join(dir, 'backups', name)), 'application/octet-stream', name);
+        if (!status.files.includes(name))
           return json(res, 404, { error: 'Backup não encontrado' });
         return download(res, readFileSync(join(dir, 'backups', name), 'utf8'), 'application/json', name);
       }

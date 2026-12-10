@@ -77,7 +77,7 @@ export const guides = [
         'configuracoes.html',
         '#auto-backup-form',
         'Proteja seus dados',
-        'Configure e confira a rotina de backup. Não é necessário restaurar nada para concluir este guia.',
+        'Configure a rotina de backup e baixe a cópia JSON ou SQLite. A cópia nativa é verificada; a restauração pelo painel usa JSON.',
       ),
       step(
         'configuracoes.html',

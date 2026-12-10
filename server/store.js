@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { checkIntegrity, checkedSnapshot } from './sqlite-integrity.js';
 import { initial, execute } from './domain.js';
 import { upgrade } from './operations.js';
 import { backup, validateBackup } from './backup.js';
@@ -56,6 +57,13 @@ const str = (v) => (v == null ? null : String(v));
 
 export function createStore(path) {
   const db = new DatabaseSync(path);
+  try {
+    db.exec('PRAGMA busy_timeout=5000');
+    checkIntegrity(db);
+  } catch (e) {
+    db.close();
+    throw e;
+  }
   // P16 gravava pedidos por posição (idx). Converte para chave por id antes de criar o esquema atual.
   const oldOrders = db.prepare("SELECT 1 FROM pragma_table_info('orders') WHERE name = 'idx'").get();
   if (oldOrders) {
@@ -537,6 +545,8 @@ export function createStore(path) {
       return true;
     },
     revision: () => state.events.length,
+    checkIntegrity: () => checkIntegrity(db),
+    nativeBackup: (target) => checkedSnapshot(db, target),
     exportBackup: () => backup({ ...clone(), orders: q.ordAll.all().map(parse) }),
     restoreBackup(value) {
       const next = upgrade(validateBackup(value));

@@ -1,0 +1,26 @@
+name: QA roadmap Plus
+on:
+  push:
+    branches:
+      - feat/plus-roadmap-p0-p3
+permissions:
+  contents: read
+jobs:
+  format-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run format
+      - name: Patch de formatação
+        run: |
+          echo FORMAT_PATCH_BEGIN
+          git diff --no-color -- src server test
+          echo FORMAT_PATCH_END
+      - run: npm run format:check
+      - run: npm run check
+      - run: node --test test/sqlite-integrity.test.js test/auto-backup.test.js
+      - run: npm test
