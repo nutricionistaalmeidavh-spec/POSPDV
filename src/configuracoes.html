@@ -100,6 +100,30 @@
             restritos ao administrador.
           </p>
         </section>
+        <section class="panel" style="margin-bottom: 14px">
+          <h2>Recebimento Pix</h2>
+          <p>Gere QR Code local. O recebimento continua sujeito à conferência manual no banco.</p>
+          <form id="pix-form">
+            <div class="formrow">
+              <label class="field"
+                >Tipo de chave<select name="type">
+                  <option value="cpf">CPF</option>
+                  <option value="cnpj">CNPJ</option>
+                  <option value="phone">Telefone</option>
+                  <option value="email">E-mail</option>
+                  <option value="random">Chave aleatória</option>
+                </select></label
+              >
+              <label class="field">Chave<input name="key" maxlength="77" required /></label>
+              <label class="field">Recebedor<input name="name" maxlength="25" required /></label>
+              <label class="field">Cidade<input name="city" maxlength="15" required /></label>
+            </div>
+            <div class="actions">
+              <button class="btn primary">Salvar Pix</button>
+              <button type="button" class="btn" id="pix-disable">Desativar QR Code</button>
+            </div>
+          </form>
+        </section>
         <div class="layout">
           <section class="panel">
             <h2>Usuários e terminais LAN</h2>

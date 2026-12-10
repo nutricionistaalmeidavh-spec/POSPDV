@@ -225,7 +225,9 @@ function category() {
   );
 }
 $('account-form').elements.kind.onchange = category;
+let accountRequestId;
 $('new-account').onclick = () => {
+  accountRequestId = crypto.randomUUID();
   const f = $('account-form');
   f.reset();
   f.elements.due.value = f.elements.competence.value = localDate();
@@ -234,7 +236,12 @@ $('new-account').onclick = () => {
 };
 $('account-form').onsubmit = locked(async (e) => {
   const v = Object.fromEntries(new FormData(e.target));
-  await act('finance.create', { ...v, amount: cents(v.amount) });
+  await act('finance.create', {
+    ...v,
+    amount: cents(v.amount),
+    repeat: Number(v.repeat),
+    requestId: accountRequestId,
+  });
   $('account-dialog').close();
   await refresh();
   feedback('Conta registrada.');

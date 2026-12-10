@@ -117,7 +117,7 @@ export function cashierState(s) {
     accounts: [],
     devices: [],
     users: [],
-    settings: { business: s.settings?.business || {} },
+    settings: { business: s.settings?.business || {}, pix: s.settings?.pix || null },
   };
 }
 export function createSessions(store) {

@@ -1,3 +1,4 @@
+import { addMonths } from './recurrence.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
 const check = (v, m) => {
@@ -113,8 +114,38 @@ export function finance(s, a, p, now) {
         settlements: [],
         cancelled: false,
       };
-      s.accounts.push(v);
-      return v;
+      const repeat = p.repeat ?? 1;
+      check([1, 3, 6, 12].includes(repeat), 'Recorrência inválida');
+      if (p.requestId != null)
+        check(typeof p.requestId === 'string' && /^[a-f0-9-]{36}$/.test(p.requestId), 'Identificador inválido');
+      check(repeat === 1 || p.requestId, 'Identificador obrigatório para recorrência');
+      const previous = p.requestId ? s.accounts.filter((a) => a.recurrenceId === p.requestId) : [];
+      if (previous.length) {
+        check(
+          previous.length === repeat &&
+            previous.every(
+              (a, i) =>
+                a.kind === v.kind &&
+                a.category === v.category &&
+                a.name === v.name &&
+                a.amount === v.amount &&
+                a.due === addMonths(v.due, i) &&
+                a.competence === addMonths(v.competence, i),
+            ),
+          'Reenvio divergente de conta',
+        );
+        return previous[0];
+      }
+      const entries = Array.from({ length: repeat }, (_, i) => ({
+        ...v,
+        id: i === 0 ? v.id : randomUUID(),
+        settlements: [],
+        due: addMonths(v.due, i),
+        competence: addMonths(v.competence, i),
+        ...(p.requestId ? { recurrenceId: p.requestId, recurrenceIndex: i } : {}),
+      }));
+      s.accounts.push(...entries);
+      return entries[0];
     }
     case 'finance.settle': {
       const v = s.accounts.find((x) => x.id === p.id);

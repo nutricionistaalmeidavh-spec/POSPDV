@@ -429,8 +429,22 @@ async function extraSettings() {
   $('auto-backup-form').elements.retention.value = settings.backupRetention || 14;
   $('analytics-form').elements.enabled.checked = settings.variableBps != null;
   $('analytics-form').elements.percent.value = (settings.variableBps || 0) / 100;
+  const pix = settings.pix;
+  for (const key of ['type', 'key', 'name', 'city'])
+    $('pix-form').elements[key].value = pix?.[key] || (key === 'type' ? 'cpf' : '');
   await backupHistory();
 }
+$('pix-form').onsubmit = locked(async (e) => {
+  await act('settings.pix', { config: Object.fromEntries(new FormData(e.target)) });
+  await extraSettings();
+  feedback('Chave Pix salva.');
+});
+$('pix-disable').onclick = locked(async () => {
+  if (!confirm('Desativar geração de QR Code Pix?')) return;
+  await act('settings.pix', { config: null });
+  await extraSettings();
+  feedback('QR Code Pix desativado.');
+});
 $('business-form').elements.logo.onchange = locked(async (e) => {
   const file = e.target.files[0];
   if (!file) return;

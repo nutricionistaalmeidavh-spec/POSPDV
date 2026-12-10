@@ -1,3 +1,4 @@
+import { confirmPix } from './pix-dialog.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
 import { searchOrders } from './api.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
@@ -287,7 +288,9 @@ $('new-form').onsubmit = locked(async (e) => {
 });
 $('pay-form').onsubmit = locked(async (e) => {
   e.preventDefault();
-  await act('order.pay', { id: payOrder.id, payments: lines() });
+  const payments = lines();
+  if (!(await confirmPix(snapshot.settings?.pix, payOrder, payments))) return;
+  await act('order.pay', { id: payOrder.id, payments });
   $('pay-dialog').close();
   await refresh();
   feedback('Pagamento registrado.');

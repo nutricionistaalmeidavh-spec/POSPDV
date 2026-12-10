@@ -127,6 +127,15 @@
               ><label class="field">Vencimento<input name="due" type="date" required /></label
               ><label class="field">Competência<input name="competence" type="date" required /></label>
             </div>
+            <label class="field"
+              >Recorrência mensal<select name="repeat">
+                <option value="1">Conta única</option>
+                <option value="3">3 meses</option>
+                <option value="6">6 meses</option>
+                <option value="12">12 meses</option>
+              </select></label
+            >
+            <p class="muted">Cria contas futuras, sem pagamentos automáticos.</p>
             <p class="muted">
               Compras de estoque e investimentos entram no fluxo financeiro, não novamente como CMV ou despesa
               operacional. Não duplique vendas já pagas no PDV.

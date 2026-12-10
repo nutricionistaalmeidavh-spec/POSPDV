@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypt
 import { execute, board, RuleError } from './domain.js';
 import { waiterCommand, waiterState } from './waiter.js';
 import { privatePrinter } from './hardware.js';
+import { normalizePixConfig } from '../src/pix.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
 };
@@ -45,6 +46,14 @@ export function deviceCommand(s, a, p, device, now = Date.now()) {
   return v;
 }
 export function deviceOperation(s, a, p, now) {
+  if (a === 'settings.pix') {
+    try {
+      s.settings = { ...s.settings, pix: p.config === null ? null : normalizePixConfig(p.config) };
+    } catch (e) {
+      throw new RuleError(e.message);
+    }
+    return { pix: s.settings.pix };
+  }
   if (a === 'settings.business') {
     check(
       typeof p.name === 'string' &&

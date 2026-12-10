@@ -1,3 +1,4 @@
+import { confirmPix } from './pix-dialog.js';
 import { startLive } from './realtime.js';
 import { state, command, money, escape, searchOrders } from './api.js';
 const $ = (id) => document.getElementById(id);
@@ -223,6 +224,7 @@ const actions = {
           return { method: method.trim(), amount: Math.round(Number(v?.trim().replace(',', '.')) * 100) };
         })
       : [{ method: raw.trim(), amount: order.total }];
+    if (!(await confirmPix(data.settings?.pix, order, payments))) return;
     if (confirm('Registrar pagamento manual de ' + money(order.total) + '?')) {
       await command('order.pay', { id: order.id, payments });
       sessionStorage.removeItem('pospdv-order');
