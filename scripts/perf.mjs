@@ -42,7 +42,7 @@ for (const count of [10000, 50000, 100000]) {
     const reportMs = performance.now() - reportStart;
     assert.equal(r.orders, count);
     assert.equal(r.revenue, count * 1000);
-    assert.equal(new Set(data.orders.map(o => o.id)).size, count);
+    assert.equal(new Set(data.orders.map((o) => o.id)).size, count);
     const operationStart = performance.now();
     const newOrder = store.command('order.open', {});
     store.command('order.add', { id: newOrder.id, code: 'P', qty: 1 });
@@ -50,7 +50,16 @@ for (const count of [10000, 50000, 100000]) {
     const saleMs = performance.now() - operationStart;
     const final = report(store.read(), 0, Date.now() + 1000, '1970-01-01', '2099-12-31');
     assert.equal(final.revenue, (count + 1) * 1000);
-    const row = { historicalSales: count, seedMs: Math.round(seedMs), readMs: Math.round(readMs), reportMs: Math.round(reportMs), saleMs: Math.round(saleMs), sqliteBytes: statSync(path).size, rssBytes: process.memoryUsage().rss, revenue: final.revenue };
+    const row = {
+      historicalSales: count,
+      seedMs: Math.round(seedMs),
+      readMs: Math.round(readMs),
+      reportMs: Math.round(reportMs),
+      saleMs: Math.round(saleMs),
+      sqliteBytes: statSync(path).size,
+      rssBytes: process.memoryUsage().rss,
+      revenue: final.revenue,
+    };
     results.push(row);
     console.log(JSON.stringify(row));
     assert.ok(readMs < 15000 && reportMs < 15000 && saleMs < 30000, 'Excedeu limites de regressão do runner');
