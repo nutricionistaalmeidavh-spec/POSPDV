@@ -83,6 +83,8 @@ function render() {
     ? 'Comanda #' +
       order.number +
       (order.card ? ' • Comanda ' + order.card : '') +
+      (order.waiter ? ' • Garçom: ' + order.waiter : '') +
+      (order.serviceFee ? ' • Serviço: ' + money(order.serviceFee) : '') +
       (order.table ? ' • ' + (data?.tables.find((t) => t.id === order.table)?.name || 'Mesa') : '')
     : 'Mesa/Comanda: —';
 }
@@ -212,6 +214,10 @@ const actions = {
   F9: async () => {
     if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de finalizar a venda.');
     if (!order?.items.length) return;
+    if (order.serviceEnabled && order.serviceFee && !confirm('Cliente aceita a taxa de serviço de ' + money(order.serviceFee) + '?')) {
+      await command('order.service', { id: order.id, enabled: false });
+      await refresh();
+    }
     const raw = prompt(
       'Pagamento: dinheiro=cash, Pix=pix, crédito=credit, débito=debit. Para dividir, use pix:10,00;cash:20,00',
       '',
