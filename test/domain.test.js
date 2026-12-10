@@ -14,7 +14,7 @@ test('table transfer, merge, split payment and closed sale protection',()=>{
  execute(s,'product.save',{code:'A',name:'Lanche',price:1000,station:'Chapa'});
  const o=execute(s,'order.open',{table:'1'}); execute(s,'order.add',{id:o.id,code:'A',qty:2}); execute(s,'table.transfer',{from:'1',to:'2'});
  const p=execute(s,'order.open',{table:'1'}); execute(s,'order.add',{id:p.id,code:'A',qty:1}); execute(s,'table.merge',{from:'1',to:'2'});
- assert.equal(o.total,3000); assert.equal(p.status,'merged'); assert.throws(()=>execute(s,'order.pay',{id:o.id,payments:[{method:'pix',amount:1}]}));
+ execute(s,'cash.open',{opening:0});assert.equal(o.total,3000); assert.equal(p.status,'merged'); assert.throws(()=>execute(s,'order.pay',{id:o.id,payments:[{method:'pix',amount:1}]}));
  execute(s,'order.pay',{id:o.id,payments:[{method:'pix',amount:1000},{method:'cash',amount:2000}]}); assert.equal(o.status,'paid'); assert.throws(()=>execute(s,'order.add',{id:o.id,code:'A',qty:1}));
 });
 test('KDS dispatch idempotency, overdue, priority and delivery transitions',()=>{

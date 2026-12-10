@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {upgrade,operation,consumption,useStock} from './operations.js';
+import {finance,requireShift} from './finance.js';
+import {deviceOperation} from './devices.js';
 export class RuleError extends Error {}
 const ok=(v,m)=>{if(!v)throw new RuleError(m);};
 const int=(v,min=0,max=100000000)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -42,20 +44,20 @@ export function execute(s,action,p={},now=Date.now()){
  const selected=[];for(const g of product.groups){const a=g.options.filter(x=>options.includes(x.id));ok(a.length>=g.min&&a.length<=g.max,'Seleção inválida: '+g.name);selected.push(...a);}
  ok(selected.length===options.length,'Adicional desconhecido');const price=product.price+selected.reduce((v,x)=>v+x.price,0);const lineTotal=Math.round(price*p.qty);ok(int(lineTotal),'Valor inválido');
  const components=product.components.map(c=>{const x=find(s.products,'code',c.code);ok(x.active&&!x.components.length,'Componente indisponível');return {name:x.name,station:x.station,qty:c.qty};});
- o.closeRequested=false;o.items.push({id:id(),code:product.code,name:product.name,qty:p.qty,price,total:lineTotal,saleUnit:product.saleUnit||'un',consumption:consumption(s,product,p.qty,selected),station:product.station,options:selected.map(x=>x.name),notes:typeof p.notes==='string'?p.notes.slice(0,500):'',components,sent:false});total(o);out=o;break;}
+ o.closeRequested=false;o.items.push({id:id(),code:product.code,name:product.name,qty:p.qty,price,total:lineTotal,saleUnit:product.saleUnit||'un',recipeKnown:(product.components.length?product.components.every(c=>s.recipes.some(r=>r.code===c.code)):s.recipes.some(r=>r.code===product.code))&&selected.every(a=>s.recipes.some(r=>r.code===product.code+'::'+a.id)),consumption:consumption(s,product,p.qty,selected),station:product.station,options:selected.map(x=>x.name),notes:typeof p.notes==='string'?p.notes.slice(0,500):'',components,sent:false});total(o);out=o;break;}
  case 'order.remove':{const o=open(s,p.id);const i=find(o.items,'id',p.itemId);ok(!i.sent,'Item já enviado à cozinha');ok(o.subtotal-i.total>=o.discount,'Remova o desconto primeiro');o.closeRequested=false;o.items=o.items.filter(x=>x!==i);total(o);out=o;break;}
  case 'order.customer':{const o=open(s,p.id);ok(typeof p.customer==='string'&&p.customer.length<=120,'Cliente inválido');o.customer=p.customer;out=o;break;}
  case 'order.discount':{const o=open(s,p.id);ok(int(p.amount,0,o.subtotal),'Desconto inválido');o.discount=p.amount;total(o);out=o;break;}
  case 'order.send':{const o=open(s,p.id);ok(o.items.length,'Pedido vazio');dispatch(s,o,now);out=o;break;}
  case 'order.pay':{const o=open(s,p.id);ok(o.items.length&&Array.isArray(p.payments)&&p.payments.length>0&&p.payments.length<=20,'Pagamento inválido');
  ok(p.payments.every(x=>['cash','pix','credit','debit','other'].includes(x.method)&&int(x.amount))&&p.payments.reduce((v,x)=>v+x.amount,0)===o.total,'Pagamento deve corresponder ao total');
- dispatch(s,o,now);o.payments=p.payments;o.status='paid';o.paidAt=now;out=o;break;}
- case 'order.cancel':{const o=open(s,p.id);ok(txt(p.reason,500),'Informe o motivo');o.status='cancelled';o.reason=p.reason;if(o.delivery)o.delivery.status='cancelled';for(const t of s.tickets.filter(x=>x.orderId===o.id&&!['delivered','cancelled'].includes(x.status))){t.status='cancelled';t.statusAt=now;}out=o;break;}
+ const shift=requireShift(s);dispatch(s,o,now);o.shiftId=shift.id;o.payments=p.payments;o.status='paid';o.paidAt=now;out=o;break;}
+ case 'order.cancel':{const o=open(s,p.id);ok(txt(p.reason,500),'Informe o motivo');o.status='cancelled';o.cancelledAt=now;o.reason=p.reason;if(o.delivery)o.delivery.status='cancelled';for(const t of s.tickets.filter(x=>x.orderId===o.id&&!['delivered','cancelled'].includes(x.status))){t.status='cancelled';t.statusAt=now;}out=o;break;}
  case 'table.transfer':{const o=active(s,p.from);ok(o&&p.from!==p.to&&!active(s,p.to),'Transferência inválida');const t=find(s.tables,'id',p.to);ok(!t.reserved,'Mesa reservada');o.table=t.id;out=o;break;}
  case 'table.merge':{const a=active(s,p.from),b=active(s,p.to);ok(a&&b&&a!==b,'União inválida');ok(int(a.subtotal+b.subtotal),'Valor fora do limite');b.items.push(...a.items);b.discount+=a.discount;total(b);for(const t of s.tickets.filter(t=>t.orderId===a.id)){t.orderId=b.id;t.number=b.number;}a.status='merged';a.mergedInto=b.id;out=b;break;}
  case 'kds.advance':{const t=find(s.tickets,'id',p.id);const next={received:'preparing',preparing:'ready',ready:'delivered'};ok(t.status===p.expected&&next[t.status],'Estado do pedido mudou');if(t.status==='preparing')t.prepMs=Math.max(0,now-t.statusAt);t.status=next[t.status];t.statusAt=now;out=t;break;}
  case 'kds.prioritize':{const t=find(s.tickets,'id',p.id);ok(t.status==='preparing'||t.status==='received','Pedido não está em preparo/recebido');t.priority=true;out=t;break;}
- default:out=operation(s,action,p,now);
+ default:out=action.startsWith('cash.')||action.startsWith('finance.')?finance(s,action,p,now):action.startsWith('device.')||action==='settings.save'?deviceOperation(s,action,p,now):operation(s,action,p,now);
  }
  s.events.push({action,at:now,entity:out.id||out.code});return out;
 }

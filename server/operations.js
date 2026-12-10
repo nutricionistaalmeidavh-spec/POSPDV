@@ -4,12 +4,12 @@ const check=(v,m)=>{if(!v)throw new RuleError(m)};
 const int=(v,min=0,max=100000000)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const text=(v,max=120)=>typeof v==='string'&&v.trim()&&v.length<=max;
 const find=(a,key,val)=>{const x=a.find(i=>i[key]===val);check(x,'Registro não encontrado');return x;};
-export function upgrade(s){s.ingredients??=[];s.recipes??=[];s.movements??=[];s.drivers??=[];s.zones??=[];s.customers??=[];s.version=2;return s;}
+export function upgrade(s){s.ingredients??=[];s.recipes??=[];s.movements??=[];s.drivers??=[];s.zones??=[];s.customers??=[];s.shifts??=[];s.cashMoves??=[];s.accounts??=[];s.devices??=[];s.settings??={};s.version=3;return s;}
 function movement(s,i,kind,delta,reason,now,extra={}){check(int(i.qty+delta),'Estoque insuficiente ou fora do limite: '+i.name);i.qty+=delta;s.movements.push({id:randomUUID(),code:i.code,kind,delta,reason,at:now,balance:i.qty,...extra});}
 function recipeLines(s,code,quantity){const recipe=s.recipes.find(r=>r.code===code);if(!recipe)return [];return recipe.items.map(i=>({code:i.code,qty:Math.ceil(i.qty*quantity/recipe.yield)}));}
 export function consumption(s,product,qty,selected=[]){const lines=product.components.length?product.components.flatMap(c=>recipeLines(s,c.code,c.qty*qty)):recipeLines(s,product.code,qty);for(const a of selected)lines.push(...recipeLines(s,product.code+'::'+a.id,qty));const map=new Map();for(const l of lines)map.set(l.code,(map.get(l.code)||0)+l.qty);return [...map].map(([code,qty])=>({code,qty}));}
 export function useStock(s,o,now){const pending=o.items.filter(i=>!i.sent),totals=new Map();for(const i of pending)for(const l of i.consumption||[])totals.set(l.code,(totals.get(l.code)||0)+l.qty);for(const [code,qty] of totals){const ing=find(s.ingredients,'code',code);check(int(qty,1)&&ing.qty>=qty,'Estoque insuficiente: '+ing.name);}
- for(const i of pending){let cost=0;for(const l of i.consumption||[]){const ing=find(s.ingredients,'code',l.code);const lineCost=Math.round(ing.cost*l.qty/1000);cost+=lineCost;movement(s,ing,'sale',-l.qty,'Produção da comanda #'+o.number,now,{orderId:o.id,itemId:i.id,cost:lineCost});}i.cost=cost;}
+ for(const i of pending){let cost=0;for(const l of i.consumption||[]){const ing=find(s.ingredients,'code',l.code);const lineCost=Math.round(ing.cost*l.qty/1000);cost+=lineCost;movement(s,ing,'sale',-l.qty,'Produção da comanda #'+o.number,now,{orderId:o.id,itemId:i.id,cost:lineCost});}i.cost=cost;i.costKnown=!!i.recipeKnown;}
 }
 export function estimateCost(s,code){const p=s.products.find(p=>p.code===code);if(!p)return 0;return consumption(s,p,1).reduce((sum,l)=>sum+Math.round((s.ingredients.find(i=>i.code===l.code)?.cost||0)*l.qty/1000),0);}
 export function operation(s,a,p,now){
