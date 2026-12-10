@@ -117,7 +117,10 @@ export function finance(s, a, p, now) {
       const repeat = p.repeat ?? 1;
       check([1, 3, 6, 12].includes(repeat), 'Recorrência inválida');
       if (p.requestId != null)
-        check(typeof p.requestId === 'string' && /^[a-f0-9-]{36}$/.test(p.requestId), 'Identificador inválido');
+        check(
+          typeof p.requestId === 'string' && /^[a-f0-9-]{36}$/.test(p.requestId),
+          'Identificador inválido',
+        );
       check(repeat === 1 || p.requestId, 'Identificador obrigatório para recorrência');
       const previous = p.requestId ? s.accounts.filter((a) => a.recurrenceId === p.requestId) : [];
       if (previous.length) {
