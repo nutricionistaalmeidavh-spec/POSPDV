@@ -103,7 +103,7 @@ export function pixPaymentCents(total, payments) {
     !payments.length ||
     !payments.every(
       (p) =>
-        ['cash', 'pix', 'credit', 'debit', 'other'].includes(p.method) &&
+        ['cash', 'pix', 'credit', 'debit', 'other', 'fiado'].includes(p.method) &&
         Number.isSafeInteger(p.amount) &&
         p.amount >= 0,
     ) ||

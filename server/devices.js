@@ -4,6 +4,7 @@ import { waiterCommand, waiterState } from './waiter.js';
 import { privatePrinter } from './hardware.js';
 import { serviceModes } from './service.js';
 import { normalizePixConfig } from '../src/pix.js';
+import { normalizeFees } from '../src/checkout-model.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
 };
@@ -47,6 +48,14 @@ export function deviceCommand(s, a, p, device, now = Date.now()) {
   return v;
 }
 export function deviceOperation(s, a, p, now) {
+  if (a === 'settings.paymentFees') {
+    try {
+      s.settings = { ...s.settings, paymentFees: normalizeFees(p.config) };
+    } catch (e) {
+      throw new RuleError(e.message);
+    }
+    return { paymentFees: s.settings.paymentFees };
+  }
   if (a === 'settings.pix') {
     try {
       s.settings = { ...s.settings, pix: p.config === null ? null : normalizePixConfig(p.config) };

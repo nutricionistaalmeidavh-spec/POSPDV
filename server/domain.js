@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { upgrade, operation, consumption, useStock } from './operations.js';
 import { finance, requireShift } from './finance.js';
 import { allocateService } from './service.js';
+import { checkout } from '../src/checkout-model.js';
 import { deviceOperation } from './devices.js';
 import { userOperation } from './auth.js';
 import { enqueueTicket, enqueueReceipt, printOperation } from './peripherals/queue.js';
@@ -466,22 +467,72 @@ export function execute(s, action, p = {}, now = Date.now()) {
     }
     case 'order.pay': {
       const o = open(s, p.id);
-      ok(
-        o.items.length && Array.isArray(p.payments) && p.payments.length > 0 && p.payments.length <= 20,
-        'Pagamento inválido',
-      );
-      ok(
-        p.payments.every(
-          (x) => ['cash', 'pix', 'credit', 'debit', 'other'].includes(x.method) && int(x.amount),
-        ) && p.payments.reduce((v, x) => v + x.amount, 0) === o.total,
-        'Pagamento deve corresponder ao total',
-      );
+      ok(o.items.length, 'Pedido vazio');
+      const advanced = p.checkout;
+      let result;
+      try {
+        result = checkout(o, s.settings.paymentFees || {}, advanced || { rows: p.payments });
+      } catch (e) {
+        throw new RuleError(e.message);
+      }
+      if (advanced) {
+        ok(
+          advanced.expectedTotal === result.total &&
+            advanced.expectedFeeTotal === result.feeTotal &&
+            advanced.expectedBase === o.total,
+          'Valores alterados; confira novamente o pagamento',
+        );
+      } else {
+        ok(!result.deferred && p.payments.length <= 20, 'Use o pagamento avançado para venda fiado');
+      }
       const shift = requireShift(s);
+      let customer, due;
+      if (result.deferred) {
+        customer = find(s.customers, 'id', advanced.customerId || o.customerId);
+        ok(!o.delivery || o.customerId === customer.id, 'Cliente deve corresponder ao delivery');
+        due = advanced.creditDue;
+        const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now);
+        ok(
+          typeof due === 'string' &&
+            /^\d{4}-\d{2}-\d{2}$/.test(due) &&
+            !isNaN(Date.parse(due)) &&
+            new Date(due + 'T00:00:00Z').toISOString().slice(0, 10) === due &&
+            due >= day,
+          'Informe um vencimento válido para o fiado',
+        );
+        ok(o.total - result.deferred >= (o.serviceFee || 0), 'Receba a taxa de serviço antes de registrar fiado');
+      }
       dispatch(s, o, now);
       o.shiftId = shift.id;
-      o.payments = p.payments;
+      o.total = result.total;
+      o.payments = result.payments.map(({ method, amount }) => ({ method, amount }));
+      o.itemPayments = result.itemPayments;
+      o.paymentFees = result.fees;
+      o.feeTotal = result.feeTotal;
+      o.passedFees = result.passedFees;
+      o.deferredAmount = result.deferred;
       o.status = 'paid';
       o.paidAt = now;
+      if (result.deferred) {
+        o.customer = customer.name;
+        o.customerId = customer.id;
+        const account = {
+          id: id(),
+          kind: 'receivable',
+          category: 'sale_credit',
+          name: 'Fiado • Comanda #' + o.number + ' • ' + customer.name.slice(0, 70),
+          amount: result.deferred,
+          due,
+          competence: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now),
+          createdAt: now,
+          settlements: [],
+          cancelled: false,
+          orderId: o.id,
+          customerId: customer.id,
+        };
+        s.accounts.push(account);
+        o.creditAccountId = account.id;
+      }
       allocateService(s, o, now);
       enqueueReceipt(s, o, now);
       out = o;

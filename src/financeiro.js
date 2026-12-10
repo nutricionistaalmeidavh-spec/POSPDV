@@ -5,7 +5,7 @@ import { cents } from './ui-model.js';
 let snapshot, mode, accountId, selected, serviceRecipient, serviceRequest;
 const dt = (n) => (n == null ? '—' : new Date(n).toLocaleString('pt-BR'));
 const balance = accountBalance;
-const methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro' };
+const methods = { cash: 'Dinheiro', pix: 'Pix', credit: 'Crédito', debit: 'Débito', other: 'Outro', fiado: 'Fiado' };
 const localDate = () =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
@@ -322,7 +322,7 @@ function detail(a) {
         $('edit-month-info').textContent = a.name + ' · ' + a.due.slice(0, 7);
         $('edit-month-dialog').showModal();
       }));
-    if (!a.settlements.length)
+    if (!a.settlements.length && a.category !== 'sale_credit' && !a.purchaseId)
       row.append(
         button(
           'Cancelar conta',

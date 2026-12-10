@@ -21,7 +21,7 @@ export function requireShift(s) {
 }
 // `totals` (opcional) traz pagamentos/quantidade já agregados no banco; sem ele, usa os pedidos em memória.
 export function shiftSummary(s, sh, totals = null) {
-  const payments = Object.fromEntries(methods.map((m) => [m, 0]));
+  const payments = Object.fromEntries([...methods, 'fiado'].map((m) => [m, 0]));
   let count = 0;
   if (totals) {
     for (const [m, v] of Object.entries(totals.payments)) payments[m] = (payments[m] || 0) + v;
@@ -206,7 +206,7 @@ export function finance(s, a, p, now) {
     case 'finance.cancel': {
       const v = s.accounts.find((x) => x.id === p.id);
       check(
-        v && v.category !== 'service' && !v.cancelled && !v.settlements.length && text(p.reason, 500),
+        v && !['service', 'sale_credit'].includes(v.category) && !v.purchaseId && !v.cancelled && !v.settlements.length && text(p.reason, 500),
         'Somente contas sem liquidação podem ser canceladas',
       );
       v.cancelled = true;
@@ -231,7 +231,11 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
   const inTime = (v) => Number.isFinite(v) && v >= from && v < to;
   const paid = s.orders.filter((o) => o.status === 'paid' && inTime(o.paidAt));
   const serviceFees = sum(paid, (o) => o.serviceFee || 0),
-    revenue = sum(paid, (o) => o.total - (o.serviceFee || 0)),
+    revenue = sum(paid, (o) => o.total - (o.serviceFee || 0) - (o.passedFees || 0)),
+    feeTotal = sum(paid, (o) => o.feeTotal || 0),
+    passedFees = sum(paid, (o) => o.passedFees || 0),
+    absorbedFees = feeTotal - passedFees,
+    deferred = sum(paid, (o) => o.deferredAmount || 0),
     gross = sum(paid, (o) => o.subtotal),
     discounts = sum(paid, (o) => o.discount),
     delivery = sum(paid, (o) => o.delivery?.fee || 0);
@@ -245,7 +249,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       (a) => a.amount,
     ),
     otherIncome = sum(
-      accounts.filter((a) => a.kind === 'receivable'),
+      accounts.filter((a) => a.kind === 'receivable' && a.category !== 'sale_credit'),
       (a) => a.amount,
     );
   const settlements = s.accounts
@@ -253,7 +257,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     .flatMap((a) => a.settlements.filter((x) => inTime(x.at)).map((x) => ({ ...x, kind: a.kind })));
   const cashIn =
       revenue +
-      serviceFees +
+      serviceFees - deferred - absorbedFees +
       sum(
         settlements.filter((x) => x.kind === 'receivable'),
         (x) => x.amount,
@@ -265,12 +269,12 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
   const map = new Map(),
     channels = {},
     hours = Array(24).fill(0),
-    payments = Object.fromEntries(methods.map((m) => [m, 0])),
+    payments = Object.fromEntries([...methods, 'fiado'].map((m) => [m, 0])),
     waiters = new Map(),
     drivers = new Map();
   const hourFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz });
   for (const o of paid) {
-    const net = o.total - (o.serviceFee || 0);
+    const net = o.total - (o.serviceFee || 0) - (o.passedFees || 0);
     channels[o.channel] = (channels[o.channel] || 0) + net;
     hours[Number(hourFormat.format(new Date(o.paidAt)))] += net;
     if (o.waiter) {
@@ -339,6 +343,10 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     startDate,
     endDate,
     revenue,
+    feeTotal,
+    passedFees,
+    absorbedFees,
+    deferred,
     serviceFees,
     servicePaid: sum(servicePayouts(s.accounts, from, to), (x) => x.amount),
     serviceBalances: serviceBalances(s.accounts),
@@ -352,7 +360,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     cancelledCost,
     expenses,
     otherIncome,
-    operatingResult: revenue + otherIncome - cmv - waste - cancelledCost - expenses,
+    operatingResult: revenue + otherIncome - cmv - waste - cancelledCost - expenses - absorbedFees,
     cashIn,
     cashOut,
     orders: paid.length,
@@ -384,7 +392,10 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       at: o.paidAt,
       channel: o.channel,
       customer: o.customer,
-      total: o.total - (o.serviceFee || 0),
+      total: o.total - (o.serviceFee || 0) - (o.passedFees || 0),
+      fees: o.feeTotal || 0,
+      passedFees: o.passedFees || 0,
+      deferred: o.deferredAmount || 0,
       collected: o.total,
       serviceFee: o.serviceFee || 0,
       waiter: o.waiter || null,
