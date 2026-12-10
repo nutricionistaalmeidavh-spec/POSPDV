@@ -37,24 +37,11 @@ async function refresh() {
     );
   }
   for (const p of [...(snapshot.purchases || [])].reverse()) {
-    const status = { draft: 'Rascunho', received: 'Recebida', cancelled: 'Cancelada' }[p.status];
+    const status = { draft: 'Rascunho', partial: 'Recebida parcialmente', received: 'Recebida', cancelled: 'Cancelada' }[p.status];
     const controls = [];
     if (p.status === 'draft') {
       controls.push(
         button('Editar', () => purchase(p)),
-        button(
-          'Conferir e receber',
-          locked(async () => {
-            const detail = p.lines
-              .map((l) => l.name + ': ' + l.qty / 1000 + ' ' + l.unit + ' · ' + money(l.total))
-              .join('\n');
-            if (!confirm(detail + '\n\nReceber ' + money(p.total) + ' e gerar conta a pagar?')) return;
-            await act('purchase.receive', { id: p.id, expectedUpdatedAt: p.updatedAt });
-            await refresh();
-            feedback('Compra recebida. Estoque e financeiro atualizados.');
-          }),
-          'success',
-        ),
         button(
           'Cancelar',
           locked(async () => {
@@ -67,6 +54,8 @@ async function refresh() {
         ),
       );
     }
+    if (['draft', 'partial'].includes(p.status))
+      controls.push(button('Conferir e receber', () => receive(p), 'success'));
     const detail = p.lines.map((l) => l.name + ' × ' + l.qty / 1000 + ' ' + l.unit).join(', ');
     row(
       $('purchases'),
@@ -74,6 +63,53 @@ async function refresh() {
       ...controls,
     );
   }
+}
+function receive(p) {
+  const dialog = document.createElement('dialog');
+  const form = document.createElement('form');
+  const title = document.createElement('h2');
+  title.textContent = 'Conferir recebimento';
+  form.append(title);
+  const inputs = [];
+  for (const l of p.lines) {
+    const received = (p.receipts || []).reduce(
+      (n, r) => n + (r.lines.find((x) => x.code === l.code)?.qty || 0), 0,
+    );
+    const remaining = l.qty - received;
+    if (!remaining) continue;
+    const label = document.createElement('label');
+    label.className = 'field';
+    label.textContent = l.name + ' — restante: ' + remaining / 1000 + ' ' + l.unit;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = 0;
+    input.max = remaining / 1000;
+    input.step = l.lot ? remaining / 1000 : l.unit === 'un' ? 1 : 0.001;
+    input.value = remaining / 1000;
+    input.required = true;
+    inputs.push({ code: l.code, input });
+    label.append(input);
+    form.append(label);
+  }
+  const submit = document.createElement('button');
+  submit.className = 'btn success';
+  submit.textContent = 'Registrar recebimento';
+  form.append(submit, button('Cancelar', () => dialog.close()));
+  const receiptId = crypto.randomUUID();
+  form.onsubmit = locked(async (event) => {
+    event.preventDefault();
+    const lines = inputs.filter(({ input }) => Number(input.value) > 0)
+      .map(({ code, input }) => ({ code, qty: milli(input.value) }));
+    if (!lines.length) throw Error('Informe a quantidade recebida');
+    await act('purchase.receive', { id: p.id, expectedUpdatedAt: p.updatedAt, receiptId, lines });
+    dialog.close();
+    await refresh();
+    feedback('Recebimento registrado; estoque e financeiro atualizados.');
+  });
+  dialog.append(form);
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
 }
 function supplier(s) {
   const f = $('supplier-form');

@@ -72,14 +72,29 @@ export function validateBackup(b) {
   assert(
     (s.purchases || []).every(
       (p) =>
-        ['draft', 'received', 'cancelled'].includes(p.status) &&
+        ['draft', 'partial', 'received', 'cancelled'].includes(p.status) &&
         (s.suppliers || []).some((v) => v.id === p.supplierId) &&
         num(p.total) &&
         Array.isArray(p.lines) &&
         p.lines.length > 0 &&
         p.lines.every((l) => num(l.qty) && l.qty > 0 && num(l.cost) && num(l.total)) &&
         p.lines.reduce((n, l) => n + l.total, 0) === p.total &&
-        (p.status !== 'received' || s.accounts.some((a) => a.id === p.accountId && a.purchaseId === p.id)),
+        (p.status !== 'received' || s.accounts.some((a) => a.id === p.accountId && a.purchaseId === p.id)) &&
+        (p.receipts === undefined ||
+          (Array.isArray(p.receipts) &&
+            unique(p.receipts, 'id') &&
+            p.receipts.every(
+              (r) =>
+                Array.isArray(r.lines) &&
+                r.lines.every((l) => num(l.qty) && l.qty > 0 && num(l.total)) &&
+                r.lines.reduce((n, l) => n + l.total, 0) === r.total &&
+                (r.total === 0 ||
+                  s.accounts.some((a) => a.id === r.accountId && a.purchaseId === p.id && a.amount === r.total)),
+            ) &&
+            p.lines.every((l) => {
+              const qty = p.receipts.reduce((n, r) => n + (r.lines.find((x) => x.code === l.code)?.qty || 0), 0);
+              return qty <= l.qty && (p.status !== 'received' || qty === l.qty);
+            }))),
     ),
     'Compras inválidas',
   );

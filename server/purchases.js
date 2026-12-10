@@ -96,25 +96,44 @@ export function purchasing(s, action, p, now, move) {
     return old;
   }
   if (action === 'purchase.receive') {
-    if (old.status === 'received') return old;
-    check(old.status === 'draft', 'Compra indisponível');
+    const receipts = old.receipts || [];
+    if (p.receiptId != null) {
+      check(uuid(p.receiptId), 'Identificador de recebimento inválido');
+      const previous = receipts.find((r) => r.id === p.receiptId);
+      if (previous) {
+        check(JSON.stringify(previous.request) === JSON.stringify(p.lines ?? null), 'Reenvio divergente');
+        return old;
+      }
+    } else if (old.status === 'received' && !p.lines) return old;
+    check(['draft', 'partial'].includes(old.status), 'Compra indisponível');
     check(p.expectedUpdatedAt === old.updatedAt, 'Compra alterada; confira novamente');
-    check(
-      s.suppliers.some((v) => v.id === old.supplierId && v.active),
-      'Fornecedor inativo',
-    );
-    for (const line of old.lines) {
+    check(s.suppliers.some((v) => v.id === old.supplierId && v.active), 'Fornecedor inativo');
+    check(!p.lines || (uuid(p.receiptId) && Array.isArray(p.lines) && p.lines.length > 0), 'Recebimento inválido');
+    check(old.status !== 'partial' || uuid(p.receiptId), 'Identificador obrigatório');
+    const received = (code) => receipts.reduce((n, r) => n + (r.lines.find((l) => l.code === code)?.qty || 0), 0);
+    const requested = p.lines ?? old.lines
+      .map((l) => ({ code: l.code, qty: l.qty - received(l.code) }))
+      .filter((l) => l.qty > 0);
+    check(requested.length <= old.lines.length && new Set(requested.map((l) => l?.code)).size === requested.length, 'Itens repetidos');
+    const lines = requested.map((r) => {
+      const line = old.lines.find((l) => l.code === r?.code);
+      check(line && int(r.qty, 1), 'Item ou quantidade inválida');
+      const before = received(line.code);
+      check(before + r.qty <= line.qty, 'Quantidade acima do saldo a receber');
+      check(!line.lot || r.qty === line.qty, 'Receba integralmente a linha que possui lote definido');
       const ing = s.ingredients.find((v) => v.code === line.code);
-      check(ing && ing.unit === line.unit && int(ing.qty + line.qty), 'Saldo ou ingrediente inválido');
+      check(ing && ing.unit === line.unit && int(ing.qty + r.qty), 'Saldo ou ingrediente inválido');
+      check(ing.unit !== 'un' || r.qty % 1000 === 0, 'Unidades exigem quantidade inteira');
       if (line.lot) {
         check(line.expires >= today(now), 'Lote vencido: ' + line.lot);
-        check(
-          !s.batches.some((b) => b.code === line.code && b.lot === line.lot),
-          'Lote já cadastrado: ' + line.lot,
-        );
+        check(!s.batches.some((b) => b.code === line.code && b.lot === line.lot), 'Lote já cadastrado');
       }
-    }
-    for (const line of old.lines) {
+      const total = Math.round(((before + r.qty) * line.cost) / 1000) - Math.round((before * line.cost) / 1000);
+      return { ...line, qty: r.qty, total };
+    });
+    check(lines.length > 0, 'Nada a receber');
+    const total = lines.reduce((n, l) => n + l.total, 0);
+    for (const line of lines) {
       if (line.lot) {
         const b = move('batch.receive', line);
         b.purchaseId = old.id;
@@ -130,25 +149,29 @@ export function purchasing(s, action, p, now, move) {
       const movement = s.movements.at(-1);
       movement.purchaseId = old.id;
       movement.supplierId = old.supplierId;
+      if (p.receiptId) movement.receiptId = p.receiptId;
     }
-    const account = finance(
-      s,
-      'finance.create',
-      {
+    let accountId = null;
+    if (total > 0) {
+      const account = finance(s, 'finance.create', {
         kind: 'payable',
         category: 'inventory',
         name: ('Compra: ' + old.supplierName).slice(0, 120),
-        amount: old.total,
+        amount: total,
         due: old.due,
         competence: old.competence,
-      },
-      now,
-    );
-    account.purchaseId = old.id;
-    account.supplierId = old.supplierId;
-    old.accountId = account.id;
-    old.status = 'received';
-    old.receivedAt = now;
+      }, now);
+      account.purchaseId = old.id;
+      account.supplierId = old.supplierId;
+      if (p.receiptId) account.receiptId = p.receiptId;
+      accountId = account.id;
+      old.accountId = account.id;
+    }
+    old.receipts = [...receipts, { id: p.receiptId || old.id, request: p.lines ?? null, lines, total, accountId, at: now }];
+    old.updatedAt = Math.max(now, old.updatedAt + 1);
+    const complete = old.lines.every((l) => received(l.code) + (lines.find((x) => x.code === l.code)?.qty || 0) === l.qty);
+    old.status = complete ? 'received' : 'partial';
+    if (complete) old.receivedAt = now;
     return old;
   }
   throw new RuleError('Operação de compras desconhecida');
