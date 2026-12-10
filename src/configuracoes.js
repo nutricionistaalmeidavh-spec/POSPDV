@@ -188,7 +188,14 @@ $('hardware-form').onsubmit = locked(async (e) => {
 async function cashierLimit() {
   const s = await load();
   $('cashier-form').elements.cashierDiscountPct.value = s?.settings?.cashierDiscountPct ?? 10;
+  $('service-form').elements.servicePercent.value = (s?.settings?.serviceBps ?? 0) / 100;
 }
+$('service-form').onsubmit = locked(async (e) => {
+  const v = Number(new FormData(e.target).get('servicePercent'));
+  await act('settings.service', { serviceBps: Math.round(v * 100) });
+  await cashierLimit();
+  feedback('Taxa de serviço salva.');
+});
 $('cashier-form').onsubmit = locked(async (e) => {
   const v = Number(new FormData(e.target).get('cashierDiscountPct'));
   await act('settings.cashier', { cashierDiscountPct: v });
