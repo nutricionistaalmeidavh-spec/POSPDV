@@ -21,3 +21,19 @@ test('Caixas lógicos independentes conciliam pagamentos e sangrias sem cruzamen
   assert.equal(sb.closedAt, null);
   assert.throws(() => execute(s, 'settings.multiCash', { enabled: false }));
 });
+
+test('Pagamentos atribuídos ao turno autenticado e fechamentos não misturam operadores', () => {
+  const s = initial();
+  execute(s, 'settings.multiCash', { enabled: true });
+  execute(s, 'product.save', { code: 'A', name: 'A', price: 100 });
+  const a = { id: 'a' }, b = { id: 'b' };
+  const cmd = (user, action, data) => withCashTerminal(s, user, () => execute(s, action, data));
+  const sa = cmd(a, 'cash.open', { opening: 0 });
+  const sb = cmd(b, 'cash.open', { opening: 0 });
+  const o = cmd(a, 'order.open', {});
+  cmd(a, 'order.add', { id: o.id, code: 'A', qty: 2 });
+  cmd(b, 'order.pay', { id: o.id, payments: [{ method: 'cash', amount: 200 }] });
+  assert.equal(o.shiftId, sb.id);
+  assert.equal(shiftSummary(s, sa).expected, 0);
+  assert.equal(shiftSummary(s, sb).expected, 200);
+});

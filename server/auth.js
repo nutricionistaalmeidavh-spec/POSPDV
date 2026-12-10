@@ -83,7 +83,7 @@ export function userOperation(s, a, p, now) {
     return { id: u.id, code };
   } else if (a === 'user.permissions') {
     check(
-      u.role === 'cashier' && (p.permissions === null || validPermissions(p.permissions)),
+      ['cashier', 'manager'].includes(u.role) && (p.permissions === null || validPermissions(p.permissions)),
       'Permissões inválidas',
     );
     if (p.permissions === null) delete u.permissions;
@@ -96,7 +96,7 @@ export function userOperation(s, a, p, now) {
     delete u.recoveryHash;
     u.credentialVersion++;
   } else if (a === 'user.catalogPermission') {
-    check(u.role === 'cashier' && typeof p.allowed === 'boolean', 'Permissão de catálogo inválida');
+    check(['cashier', 'manager'].includes(u.role) && typeof p.allowed === 'boolean', 'Permissão de catálogo inválida');
     u.catalogAllowed = p.allowed;
     if (Array.isArray(u.permissions))
       u.permissions = [...u.permissions.filter((k) => k !== 'catalog'), ...(p.allowed ? ['catalog'] : [])];

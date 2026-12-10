@@ -37,7 +37,7 @@ function render() {
   if (!cashier) renderAdvancedFinance($('finance-advanced'), snapshot, refresh);
   const open = snapshot.shifts.find((x) => snapshot.multiCash ? x.id === snapshot.currentShiftId : x.closedAt == null),
     summary = snapshot.shiftSummaries.find((x) => x.id === open?.id);
-  const blind = open?.blind === true && cashier;
+  const blind = open?.blind === true && snapshot.actor?.role === 'cashier';
   const due = snapshot.accounts.filter((a) => !a.cancelled && balance(a) > 0);
   $('metrics').innerHTML =
     metric('Turno', open ? 'Aberto' : 'Fechado', true) +
@@ -88,7 +88,7 @@ function render() {
         '</td><td>' +
         dt(sh.closedAt) +
         '</td><td>' +
-        (sh.blind && sh.closedAt == null && cashier
+        (sh.blind && sh.closedAt == null && snapshot.actor?.role === 'cashier'
           ? 'Oculto'
           : money(sh.expected ?? snapshot.shiftSummaries.find((x) => x.id === sh.id)?.expected ?? 0)) +
         '</td><td>' +

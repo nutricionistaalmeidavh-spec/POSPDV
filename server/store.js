@@ -584,18 +584,20 @@ export function createStore(path) {
         }
       }
       dirty = newDirty();
-      db.exec('BEGIN IMMEDIATE');
+      let begun = false;
       try {
+        db.exec('BEGIN IMMEDIATE');
+        begun = true;
         upgrade(proxy);
         const result = handler(proxy, action, data);
         persist();
         db.exec('COMMIT');
+        begun = false;
         if (++sinceEvict >= 500) evict();
         // O resultado devolvido é uma cópia desacoplada do estado vivo.
         return result === undefined ? result : JSON.parse(JSON.stringify(result));
       } catch (e) {
-        db.exec('ROLLBACK');
-        revert();
+        if (begun) { db.exec('ROLLBACK'); revert(); }
         throw e;
       } finally {
         dirty = null;

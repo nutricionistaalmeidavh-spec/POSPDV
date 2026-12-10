@@ -42,7 +42,7 @@ export function installPromotions(refresh) {
     if (fields.kind.value === 'bundle')
       r.append(
         button('Remover', () => {
-          if (root.children.length > 2) r.remove();
+          if (root.children.length > 2) { r.remove(); margin(); }
         }),
       );
     root.append(r);
@@ -57,7 +57,7 @@ export function installPromotions(refresh) {
   function editor(rule) {
     fields.kind.value = rule?.kind || 'quantity';
     if (!state?.products?.some((p) => p.active) && !rule) {
-      feedback('Cadastre um produto simples vendido por unidade antes de criar promoções.', true);
+      feedback('Cadastre um produto ativo antes de criar promoções.', true);
       return;
     }
     form.reset();
@@ -76,7 +76,7 @@ export function installPromotions(refresh) {
   $('promotion-new').onclick = () => editor();
   $('promotion-close').onclick = () => $('promotion-dialog').close();
   $('promotion-add-item').onclick = () => {
-    if (fields.kind.value === 'bundle' && root.children.length < 10) line();
+    if (fields.kind.value === 'bundle' && root.children.length < 10) { line(); margin(); }
   };
   fields.kind.onchange = () => resetRows();
   fields.days.oninput = () => {
@@ -84,6 +84,15 @@ export function installPromotions(refresh) {
       r.querySelector('input').min = fields.kind.value === 'weight' ? '.001' :
         fields.kind.value === 'bundle' || fields.days.value.trim() ? '1' : '2';
   };
+  form.addEventListener('input', margin);
+  function margin() {
+    if (!state) return;
+    const rows = [...root.children].map((r) => ({ code: r.querySelector('select').value, qty: Number(r.querySelector('input').value) }));
+    const cost = rows.reduce((n, r) => n + (state.costs?.[r.code] || 0) * r.qty, 0);
+    const revenue = Number(fields.price.value) * 100 * (fields.kind.value === 'weight' ? rows[0]?.qty || 0 : 1);
+    const known = rows.length && rows.every((r) => (state.costs?.[r.code] || 0) > 0);
+    $('promotion-margin').textContent = known && revenue > 0 ? 'Margem estimada do conjunto (antes de taxas): ' + money(Math.round(revenue - cost)) : 'Margem indisponível sem custo conhecido.';
+  }
   form.onsubmit = locked(async () => {
     const rule = {
       id: editing,

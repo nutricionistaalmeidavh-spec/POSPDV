@@ -436,7 +436,7 @@ function handler(secure = false) {
               ? Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)]))
               : {},
           shiftSummaries: shiftSummaries(s, view.shifts, store.shiftTotals()).map((summary) =>
-            user.role !== 'admin' &&
+            user.role === 'cashier' &&
             view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
               ? { id: summary.id, blind: true }
               : summary,
@@ -462,7 +462,7 @@ function handler(secure = false) {
               return json(res, 429, { error: 'Muitas tentativas; aguarde um minuto' });
             attempts.push(Date.now());
             const admin = verifyPassword(store.read(), approval.username, approval.password);
-            if (!admin || !['admin', 'manager'].includes(admin.role))
+            if (!admin || !['admin', 'manager'].includes(admin.role) || admin.id === user.id)
               return json(res, 403, {
                 error: 'Aprovação recusada: credencial de administrador inválida',
                 approval: true,

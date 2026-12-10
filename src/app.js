@@ -36,7 +36,7 @@ function renderQuickActions() {
 }
 function render() {
   $('atendente').textContent = data?.actor?.name || 'ADMIN';
-  if (data?.actor?.role === 'cashier') {
+  if (data?.actor && data.actor.role !== 'admin') {
     for (const b of document.querySelectorAll('.nav button'))
       if (
         ['Produtos', 'Estoque', 'BI'].includes(b.textContent.trim()) &&
