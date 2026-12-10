@@ -45,7 +45,8 @@ export function createStore(path) {
     const meta = metaGet.get();
     const { scalars, collections } = JSON.parse(meta.payload);
     const state = { ...scalars };
-    for (const name of collections) Object.defineProperty(state, name, { value: [], writable: true, enumerable: true, configurable: true });
+    for (const name of collections)
+      Object.defineProperty(state, name, { value: [], writable: true, enumerable: true, configurable: true });
     const rows = rowsGet.all();
     for (const row of rows) state[row.collection].push(JSON.parse(row.payload));
     return { state: upgrade(state), rows, meta: meta.payload };

@@ -11,7 +11,12 @@ const path = join(dir, 'pos.sqlite');
 if (process.argv[2] === 'seed') {
   mkdirSync(dir, { recursive: true });
   const state = initial();
-  execute(state, 'user.create', { name: 'Administrador antigo', username: 'admin', password: 'qa-password-1234', role: 'admin' });
+  execute(state, 'user.create', {
+    name: 'Administrador antigo',
+    username: 'admin',
+    password: 'qa-password-1234',
+    role: 'admin',
+  });
   execute(state, 'product.save', { code: 'OLD', name: 'Açaí artesanal', price: 1500, station: 'Nenhum' });
   execute(state, 'cash.open', { opening: 1000 });
   const order = execute(state, 'order.open', {});

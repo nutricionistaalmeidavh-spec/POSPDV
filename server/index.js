@@ -39,7 +39,13 @@ const commercial = createCommercial({
   dir,
   required: commercialRequired,
   key: commercialRequired
-    ? JSON.parse(readFileSync(testMode && process.env.POSPDV_TEST_COMMERCIAL_KEY ? process.env.POSPDV_TEST_COMMERCIAL_KEY : embeddedKey))
+    ? JSON.parse(
+        readFileSync(
+          testMode && process.env.POSPDV_TEST_COMMERCIAL_KEY
+            ? process.env.POSPDV_TEST_COMMERCIAL_KEY
+            : embeddedKey,
+        ),
+      )
     : null,
 });
 // Login local só pode ser desligado em execução de teste (NODE_ENV=test). Fora disso é ignorado.
@@ -192,7 +198,8 @@ function handler(secure = false) {
         return json(res, 200, result);
       }
       if (!commercial.status().active) {
-        if (!local || path.startsWith('/api/')) return json(res, 403, { error: 'Ative sua licença POSPDV', code: 'LICENSE_REQUIRED' });
+        if (!local || path.startsWith('/api/'))
+          return json(res, 403, { error: 'Ative sua licença POSPDV', code: 'LICENSE_REQUIRED' });
         if (path === '/' || (path.endsWith('.html') && path !== '/login.html')) {
           res.writeHead(302, { Location: '/login.html' });
           return res.end();
