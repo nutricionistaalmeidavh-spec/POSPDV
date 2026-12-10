@@ -1,53 +1,45 @@
-// Catálogo de exemplo — trocar pela fonte de dados real (SQLite/IPC no Electron).
-const PRODUTOS = {
-  '1001': { nome: 'Combo X-Burger + Refri 500ml', preco: 47 },
-  '1002': { nome: 'Batata Frita Média', preco: 12 },
-  '1003': { nome: 'Molho Especial', preco: 3 },
-};
-const brl = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const qfmt = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 3 });
-const $ = id => document.getElementById(id);
-
-const state = { itens: [], sel: -1, qtd: 1, atual: null };
-
-function render() {
-  const p = state.atual;
-  $('banner').textContent = p ? p.nome : 'Caixa livre';
-  $('qtd').textContent = qfmt(state.qtd);
-  $('unit').textContent = brl(p ? p.preco : 0);
-  $('tot').textContent = brl(p ? p.preco * state.qtd : 0);
-  $('itens').innerHTML = state.itens.map((it, i) =>
-    `<tr class="${i === state.sel ? 'sel' : ''}" data-i="${i}"><td>${i + 1}</td><td>${it.nome}</td><td>${qfmt(it.qtd)}</td><td>${brl(it.preco)}</td><td class="r">${brl(it.preco * it.qtd)}</td></tr>`).join('');
-  const total = state.itens.reduce((s, it) => s + it.preco * it.qtd, 0);
-  $('count').textContent = `(${state.itens.length} ${state.itens.length === 1 ? 'item' : 'itens'})`;
-  $('subtotal').textContent = $('total').textContent = 'R$ ' + brl(total);
+import {state,command,money,escape} from './api.js';
+const $=id=>document.getElementById(id);
+let data,order=null,selected=null,last=null,qty=1,busy=false;
+const fmt=n=>(n/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const qfmt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:3});
+function render(){
+ $('banner').textContent=last?.name||'Caixa livre';$('foto').textContent=last?.name||'Foto do produto';
+ $('qtd').textContent=qfmt(qty);$('unit').textContent=fmt(last?.price||0);$('tot').textContent=fmt((last?.price||0)*qty);
+ const items=order?.items||[];
+ $('itens').innerHTML=items.map((i,n)=>'<tr class="'+(selected===i.id?'sel':'')+'" data-id="'+escape(i.id)+'"><td>'+(n+1)+'</td><td>'+escape(i.name)+(i.options.length?' + '+escape(i.options.join(', ')):'')+'</td><td>'+qfmt(i.qty)+'</td><td>'+fmt(i.price)+'</td><td class="r">'+fmt(i.total)+'</td></tr>').join('');
+ $('count').textContent='('+items.length+' itens)';$('subtotal').textContent=money(order?.subtotal||0);$('total').textContent=money(order?.total||0);
+ $('cliente-atual').textContent='Cliente: '+(order?.customer||'Consumidor Final')+' (F6)';
+ $('comanda-atual').textContent=order?'Comanda #'+order.number+(order.table?' • '+(data?.tables.find(t=>t.id===order.table)?.name||'Mesa'):''):'Mesa/Comanda: —';
 }
-
-function adicionar(codigo) {
-  const p = PRODUTOS[codigo.trim()];
-  if (!p) { alert('Produto não encontrado: ' + codigo); return; }
-  state.atual = p;
-  state.itens.push({ ...p, qtd: state.qtd });
-  state.sel = state.itens.length - 1;
-  state.qtd = 1;
-  render();
+async function refresh(){data=await state();const saved=sessionStorage.getItem('pospdv-order');order=data.orders.find(o=>o.id===saved&&o.status==='open')||null;render();}
+async function ensure(){if(!order){order=await command('order.open',{});sessionStorage.setItem('pospdv-order',order.id);}return order;}
+async function run(fn){if(busy)return;busy=true;try{await fn();await refresh();}catch(e){alert(e.message);}finally{busy=false;}}
+async function add(code){
+ const p=data.products.find(x=>x.code===code.trim()&&x.active);if(!p)throw Error('Produto não encontrado: '+code);
+ const options=[];for(const g of p.groups){const list=g.options.map((a,i)=>(i+1)+'. '+a.name+' ('+money(a.price)+')').join('\n');const val=prompt(g.name+' — escolha '+g.min+' a '+g.max+' (números separados por vírgula)\n'+list,'');if(val===null)return;
+ const indices=val.trim()?val.split(',').map(x=>Number(x.trim())-1):[];if(indices.some(i=>!Number.isInteger(i)||!g.options[i]))throw Error('Adicional inválido');options.push(...indices.map(i=>g.options[i].id));}
+ const o=await ensure();order=await command('order.add',{id:o.id,code:p.code,qty,options});last=p;selected=order.items.at(-1).id;qty=1;
 }
-
-$('barcode').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.value) { adicionar(e.target.value); e.target.value = ''; }
-});
-$('mais').onclick = () => { state.qtd += 1; render(); };
-$('menos').onclick = () => { state.qtd = Math.max(1, state.qtd - 1); render(); };
-$('itens').onclick = e => { const tr = e.target.closest('tr'); if (tr) { state.sel = +tr.dataset.i; render(); } };
-
-const acoes = {
-  F5: () => $('barcode').focus(),
-  Delete: () => { if (state.sel >= 0) { state.itens.splice(state.sel, 1); state.sel = state.itens.length - 1; render(); } },
-  F12: () => { if (confirm('Cancelar a venda?')) { state.itens = []; state.sel = -1; state.atual = null; render(); } },
-  F9: () => { if (state.itens.length) alert('Finalizar venda: ' + $('total').textContent); },
+const actions={
+ F5:()=> $('barcode').focus(),
+ F2:async()=>{const products=data.products.filter(p=>p.active);if(!products.length){alert('Catálogo vazio. Cadastre produtos no módulo de cadastro (contrato em docs/P0-P4.md).');return;}const c=prompt(products.map(p=>p.code+' — '+p.name+' — '+money(p.price)).join('\n')+'\nCódigo:');if(c)await add(c);},
+ F6:async()=>{const c=prompt('Nome do cliente:',order?.customer||'');if(c!==null){const o=await ensure();await command('order.customer',{id:o.id,customer:c});}},
+ F7:async()=>{if(!order)return;const v=prompt('Desconto em reais:',String(order.discount/100));if(v!==null&&v.trim())await command('order.discount',{id:order.id,amount:Math.round(Number(v.replace(',','.'))*100)});},
+ F8:async()=>{if(!order)return;if(confirm('Enviar os itens pendentes à cozinha?'))await command('order.send',{id:order.id});},
+ F9:async()=>{if(!order?.items.length)return;const raw=prompt('Pagamento: dinheiro=cash, Pix=pix, crédito=credit, débito=debit. Para dividir, use pix:10,00;cash:20,00','');if(!raw?.trim())return;
+ const payments=raw.includes(':')?raw.split(';').map(x=>{const [method,v]=x.split(':');return {method:method.trim(),amount:Math.round(Number(v?.trim().replace(',','.'))*100)};}):[{method:raw.trim(),amount:order.total}];
+ if(confirm('Registrar pagamento manual de '+money(order.total)+'?')){await command('order.pay',{id:order.id,payments});sessionStorage.removeItem('pospdv-order');last=null;selected=null;}},
+ F10:async()=>actions.F9(),
+ F11:()=>window.print(),
+ Delete:async()=>{if(order&&selected)await command('order.remove',{id:order.id,itemId:selected});selected=null;},
+ F12:async()=>{if(!order)return;const reason=prompt('Motivo do cancelamento:');if(reason?.trim()){await command('order.cancel',{id:order.id,reason});sessionStorage.removeItem('pospdv-order');last=null;selected=null;}},
 };
-document.addEventListener('keydown', e => { if (acoes[e.key] && document.activeElement.id !== 'barcode' || e.key === 'F5' || e.key.startsWith('F')) { if (acoes[e.key]) { e.preventDefault(); acoes[e.key](); } } });
-document.querySelectorAll('.keys button').forEach(b => b.onclick = () => acoes[b.dataset.k]?.());
-
-setInterval(() => { const d = new Date(); $('clock').textContent = d.toLocaleDateString('pt-BR') + '  ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }, 1000);
-['1001', '1002', '1003'].forEach(adicionar); state.sel = 0; state.atual = PRODUTOS['1001']; render(); $('barcode').focus();
+$('barcode').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.value){const c=e.target.value;e.target.value='';run(()=>add(c));}});
+$('mais').onclick=()=>{qty=Math.min(1000,qty+1);render();};$('menos').onclick=()=>{qty=Math.max(1,qty-1);render();};
+$('itens').onclick=e=>{const t=e.target.closest('tr');if(t){selected=t.dataset.id;render();}};
+document.addEventListener('keydown',e=>{if(actions[e.key]&&!(e.key==='Delete'&&e.target.matches('input,textarea'))){e.preventDefault();run(actions[e.key]);}});
+document.querySelectorAll('.keys button').forEach(b=>b.onclick=()=>run(actions[b.dataset.k]||(()=>{})));
+$('retomar').onclick=()=>run(async()=>{const orders=data.orders.filter(o=>o.status==='open');const n=prompt(orders.map(o=>'#'+o.number+' — '+money(o.total)).join('\n')+'\nNúmero da comanda:');const o=orders.find(o=>o.number===Number(n));if(o){sessionStorage.setItem('pospdv-order',o.id);selected=null;last=null;}});
+function clock(){const d=new Date();$('clock').textContent=d.toLocaleDateString('pt-BR')+'  '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});}
+clock();setInterval(clock,1000);run(refresh);$('barcode').focus();

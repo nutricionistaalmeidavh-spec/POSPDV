@@ -1,6 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Nexus — Cozinha (KDS)</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Inter:wght@400;500;600;700&display=swap">
+<html lang="pt-BR"><head><meta charset="utf-8"><title>POSPDV — Cozinha (KDS)</title>
 <link rel="stylesheet" href="nexus.css">
 <style>
 .main{color:#fff}
@@ -33,8 +32,8 @@ select{background:#333;color:#fff;border:1px solid #555;border-radius:8px;paddin
 .resumo .grow{flex:1}.media{font:700 32px Inter}
 </style></head>
 <body><div class="shell">
-<div class="brand">🍔 <div>NEXUS<small>PDV RESTAURANTE</small></div></div>
-<div class="topbar">☰ <b class="pill" style="font-size:19px">Restaurante ArtiSys</b> | <span style="font-size:26px">Cozinha (KDS)</span><div class="grow"></div><span class="pill"><i class="dot"></i>Turno: Aberto</span><span class="pill">👤 ADMIN</span></div>
+<div class="brand">🍔 <div>POSPDV<small>PDV RESTAURANTE</small></div></div>
+<div class="topbar">☰ <b class="pill" style="font-size:19px">Restaurante ArtiSys</b> | <span style="font-size:26px">Cozinha (KDS)</span><div class="grow"></div><span class="pill"><i class="dot"></i><span id="kds-status">Conectando...</span></span><span class="pill">👤 ADMIN</span></div>
 <nav class="side">
 <a href="index.html">🛒 Nova Venda</a><a href="#">Mesas</a><a href="#">Pedidos</a><a class="on" href="kds.html">Cozinha (KDS)</a><a href="#">Delivery</a><a href="#">Cardápio</a><a href="estoque.html">Estoque</a><a href="#">Financeiro</a><a href="#">Relatórios</a><a href="#">Configurações</a><div class="grow"></div><a href="#">⏻ Sair</a>
 </nav>
@@ -45,4 +44,4 @@ select{background:#333;color:#fff;border:1px solid #555;border-radius:8px;paddin
 <div class="board" id="board"></div>
 <div class="resumo"><b>Resumo da cozinha</b><span><b class="n" style="background:var(--blue)" id="n-rec">0</b>Recebidos</span><span><b class="n" style="background:var(--yel)" id="n-pre">0</b>Em preparo</span><span><b class="n" style="background:var(--grn)" id="n-pro">0</b>Prontos</span><span><b class="n" style="background:var(--red)" id="n-atr">0</b>Atrasado</span><div class="grow"></div>Tempo médio de preparo <span class="media" id="media">00:00</span></div>
 </main></div>
-<script src="kds.js"></script></body></html>
+<script type="module" src="kds.js"></script></body></html>
