@@ -116,9 +116,9 @@ function datasets(r) {
     {
       id: 'waiters',
       name: 'Garçons',
-      headers: ['Nome', 'Itens', 'Receita bruta'],
-      data: r.waiters.map((x) => [x.name, x.items, x.revenue / 100]),
-      money: [3],
+      headers: ['Nome', 'Itens', 'Receita bruta', 'Comandas', 'Taxa de serviço'],
+      data: r.waiters.map((x) => [x.name, x.items, x.revenue / 100, x.orders || 0, (x.serviceFees || 0) / 100]),
+      money: [3, 5],
     },
     {
       id: 'drivers',
