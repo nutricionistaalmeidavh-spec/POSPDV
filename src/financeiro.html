@@ -95,6 +95,34 @@
             <div id="account-detail"></div>
           </section>
         </div>
+        <section class="panel" id="service-panel" hidden>
+          <h2>Gorjetas e repasses</h2>
+          <p class="muted">Valores recebidos, repassados e a repassar. Repasses em dinheiro movimentam o caixa.</p>
+          <div id="service-metrics" class="metrics"></div>
+          <div id="service-balances"></div>
+          <h3>Histórico de repasses</h3>
+          <div id="service-payouts"></div>
+        </section>
+        <dialog id="service-dialog">
+          <form id="service-payout-form">
+            <h2>Registrar repasse</h2>
+            <p id="service-recipient"></p>
+            <label class="field"
+              >Valor (R$)<input name="amount" type="number" min="0.01" step="0.01" required
+            /></label>
+            <label class="field"
+              >Meio<select name="method">
+                <option value="pix">Pix</option>
+                <option value="cash">Dinheiro</option>
+                <option value="other">Outro</option></select
+              ></label>
+            <label class="field">Referência / observação<input name="reason" maxlength="500" required /></label>
+            <div class="actions">
+              <button class="btn primary">Confirmar repasse</button>
+              <button type="button" class="btn" data-close="service-dialog">Cancelar</button>
+            </div>
+          </form>
+        </dialog>
         <dialog id="cash-dialog">
           <form id="cash-form">
             <h2 id="cash-title"></h2>
