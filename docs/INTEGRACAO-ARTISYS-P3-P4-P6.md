@@ -17,4 +17,5 @@ Núcleo local, SQLite, sem API paga ou dependência de internet para operações
 - Auditoria de comandos por usuário e aprovação, com paginação e busca; diagnóstico local sem senhas.
 - Contagem de caixa por denominação, motivo e aprovação administrativa opcional. Mantido um turno de caixa aberto por instalação.
 - Comissão percentual opcional sobre receita líquida de venda vinculada ao garçom, separada de gorjeta, com conta a pagar. Devoluções reduzem comissão ainda não liquidada; comissões já pagas não são estornadas automaticamente.
-- P5 não incluído. Validar fluxos, persistência, segurança LAN, CI e instalador antes de publicar.
+- P5 da integração ArtiSys (especialização por segmentos: pizzarias, padarias e conveniências) descartado por decisão do responsável em 10/12/2026. Não integra o backlog futuro. Esta decisão não altera a numeração do roadmap histórico do POSPDV.
+- Validar fluxos, persistência, segurança LAN, CI e instalador antes de publicar.
