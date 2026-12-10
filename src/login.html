@@ -50,6 +50,21 @@
             maxlength="128" /></label
         ><button class="btn primary">Entrar</button>
       </form>
+      <form id="activation" hidden>
+        <label class="field">E-mail da licença<input name="email" type="email" required /></label>
+        <label class="field">Código de ativação<input name="code" inputmode="numeric" pattern="[0-9]{6}" required /></label>
+        <button class="btn primary">Ativar POSPDV</button>
+      </form>
+      <button id="forgot" class="btn" type="button" hidden>Esqueci minha senha</button>
+      <form id="recovery" hidden>
+        <label class="field">E-mail da licença<input name="email" type="email" required /></label>
+        <button id="request-code" class="btn" type="button">Solicitar código por e-mail</button>
+        <label class="field">Usuário administrador<input name="username" required /></label>
+        <label class="field">Código recebido<input name="code" inputmode="numeric" pattern="[0-9]{6}" required /></label>
+        <label class="field">Nova senha<input name="password" type="password" minlength="10" maxlength="128" required /></label>
+        <button class="btn primary">Redefinir senha</button>
+        <button id="recovery-back" class="btn" type="button">Voltar</button>
+      </form>
       <p id="message" role="alert"></p>
     </main>
     <script type="module" src="login.js"></script>

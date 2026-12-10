@@ -73,7 +73,14 @@ async function startServer() {
   if (app.isPackaged && !existsSync(runtime)) throw Error('Runtime local ausente');
   child = spawn(runtime, [join(root, 'server', 'index.js')], {
     cwd: root,
-    env: { ...process.env, PORT: '0', POSPDV_DATA_DIR: data, POSPDV_LAN: '0', POSPDV_LOCAL_AUTH: '1' },
+    env: {
+      ...process.env,
+      PORT: '0',
+      POSPDV_DATA_DIR: data,
+      POSPDV_LAN: '0',
+      POSPDV_LOCAL_AUTH: '1',
+      POSPDV_COMMERCIAL_REQUIRED: app.isPackaged ? '1' : '0',
+    },
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -155,10 +162,10 @@ async function launch() {
     ]),
   );
   if (process.argv.includes('--smoke-test')) {
-    const r = await fetch(base + '/api/auth/status');
+    const r = await fetch(base + '/api/commercial/status');
     if (!r.ok) throw Error('API falhou');
     const data = await r.json();
-    if (!data.required) throw Error('Autenticação desktop não ativa');
+    if (!data.required || data.active) throw Error('Ativação comercial não obrigatória');
     child?.kill();
     app.exit(0);
     return;

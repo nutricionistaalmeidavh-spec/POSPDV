@@ -1,9 +1,10 @@
 import { createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
-import { mkdirSync, createReadStream, statSync } from 'node:fs';
+import { mkdirSync, createReadStream, statSync, readFileSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './store.js';
+import { createCommercial } from './commercial.js';
 import { board, RuleError, execute as executeCommand } from './domain.js';
 import { estimateCost } from './operations.js';
 import { parseTokens, authenticate, waiterState, waiterCommand } from './waiter.js';
@@ -29,6 +30,12 @@ const root = fileURLToPath(new URL('../src/', import.meta.url)),
   dir = process.env.POSPDV_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url));
 mkdirSync(dir, { recursive: true });
 const store = createStore(resolve(dir, 'pos.sqlite'));
+const commercialRequired = process.env.POSPDV_COMMERCIAL_REQUIRED === '1';
+const commercial = createCommercial({
+  dir,
+  required: commercialRequired,
+  key: commercialRequired ? JSON.parse(readFileSync(new URL('./commercial-key.json', import.meta.url))) : null,
+});
 // Login local só pode ser desligado em execução de teste (NODE_ENV=test). Fora disso é ignorado.
 const authOffRequested = process.env.POSPDV_LOCAL_AUTH === '0';
 const testMode = process.env.NODE_ENV === 'test';
@@ -128,6 +135,7 @@ const changed = () => {
   worker?.kick().catch((e) => console.error('Fila de impressão:', e.message));
 };
 const verifyDevice = (token, role) => {
+  if (!commercial.status().active) return null;
   const d = authenticateDevice(store.read(), token);
   return d?.role === role ? d : null;
 };
@@ -168,6 +176,34 @@ function handler(secure = false) {
         // Com Origin: precisa bater. Sem Origin: só JSON, que navegador não envia entre sites sem CORS.
         if (req.headers.origin ? req.headers.origin !== origin : !isJson(req))
           return json(res, 403, { error: 'Origem inválida' });
+      }
+      if (local && path === '/api/commercial/status' && req.method === 'GET')
+        return json(res, 200, commercial.status());
+      if (local && path === '/api/commercial/activate' && req.method === 'POST' && commercialRequired) {
+        const result = await commercial.activate(await body(req));
+        changed();
+        return json(res, 200, result);
+      }
+      if (!commercial.status().active) {
+        if (!local || path.startsWith('/api/')) return json(res, 403, { error: 'Ative sua licença POSPDV' });
+        if (path === '/' || (path.endsWith('.html') && path !== '/login.html')) {
+          res.writeHead(302, { Location: '/login.html' });
+          return res.end();
+        }
+      }
+      if (local && commercialRequired && req.method === 'POST' && path === '/api/commercial/recovery/request')
+        return json(res, 200, await commercial.requestRecovery(await body(req)));
+      if (local && commercialRequired && req.method === 'POST' && path === '/api/commercial/recovery/verify') {
+        const p = await body(req);
+        if (typeof p.password !== 'string' || p.password.length < 10 || p.password.length > 128)
+          throw new RuleError('Senha deve ter 10–128 caracteres');
+        const u = store.read().users.find((x) => x.active && x.role === 'admin' && x.username === p.username);
+        if (!u) throw new RuleError('Informe o usuário administrador existente');
+        await commercial.verifyRecovery(p);
+        store.command('user.password', { id: u.id, password: p.password });
+        sessions.clear();
+        changed();
+        return json(res, 200, { recovered: true });
       }
       if (path.startsWith('/api/waiter/') || path.startsWith('/api/kitchen/')) {
         const role = path.startsWith('/api/kitchen/') ? 'kitchen' : 'waiter',
@@ -279,7 +315,7 @@ function handler(secure = false) {
         });
       }
       if (path === '/api/command' && req.method === 'POST') {
-        const p = await body(req);
+        const p = await body(req, 512 * 1024);
         if (!validCommand(p)) return json(res, 400, { error: 'Comando inválido' });
         if (['print.claim', 'print.finish', 'print.drawer', 'print.manual'].includes(p.action))
           return json(res, 403, { error: 'Utilize a operação de equipamento' });
@@ -511,21 +547,29 @@ function handler(secure = false) {
       createReadStream(file).pipe(res);
     } catch (e) {
       if (!res.headersSent)
-        json(res, e instanceof RuleError ? 422 : 500, {
-          error: e instanceof RuleError ? e.message : 'Falha interna',
+        json(res, e instanceof RuleError ? 422 : e.status || 500, {
+          error: e instanceof RuleError || e.status ? e.message : 'Falha interna',
         });
       else res.end();
       if (!(e instanceof RuleError)) console.error(e);
     }
   };
 }
+if (commercialRequired) {
+  const refresh = async () => {
+    await commercial.revalidate();
+    notify();
+  };
+  void refresh();
+  setInterval(refresh, 15 * 60 * 1000).unref();
+}
 const server = createServer(handler());
 let remote = null;
 hubs.push(
   createRealtime(server, {
-    tokens,
+    tokens: commercialRequired ? [] : tokens,
     verifyDevice,
-    authorizeAdmin: (req) => !localAuth || !!sessions.get(req),
+    authorizeAdmin: (req) => commercial.status().active && (!localAuth || !!sessions.get(req)),
     initialRevision: store.read().events.length,
   }),
 );

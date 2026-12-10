@@ -1,8 +1,20 @@
 const form = document.getElementById('form'),
   message = document.getElementById('message');
 let setup = false;
+const activation = document.getElementById('activation');
+const recovery = document.getElementById('recovery');
+const forgot = document.getElementById('forgot');
 async function init() {
+  const license = await (await fetch('/api/commercial/status')).json();
+  if (!license.active) {
+    form.hidden = true;
+    activation.hidden = false;
+    document.getElementById('title').textContent = 'Liberar POSPDV';
+    document.getElementById('intro').textContent = 'Informe o e-mail e o código enviados pela Central ArtiSys.';
+    return;
+  }
   const s = await (await fetch('/api/auth/status')).json();
+  forgot.hidden = !license.required || s.setup;
   if (!s.required || s.user) {
     location.replace('/index.html');
     return;
@@ -38,3 +50,50 @@ form.onsubmit = async (e) => {
   }
 };
 init().catch((e) => (message.textContent = e.message));
+
+async function commercialPost(route, data) {
+  const r = await fetch('/api/commercial/' + route, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  const j = await r.json();
+  if (!r.ok) throw Error(j.error);
+  return j;
+}
+async function submitCommercial(button, fn) {
+  button.disabled = true;
+  message.textContent = '';
+  try {
+    await fn();
+  } catch (e) {
+    message.textContent = e.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+activation.onsubmit = (e) => {
+  e.preventDefault();
+  void submitCommercial(activation.querySelector('button'), async () => {
+    await commercialPost('activate', Object.fromEntries(new FormData(activation)));
+    location.reload();
+  });
+};
+forgot.onclick = () => {
+  form.hidden = true;
+  forgot.hidden = true;
+  recovery.hidden = false;
+};
+document.getElementById('recovery-back').onclick = () => location.reload();
+document.getElementById('request-code').onclick = (e) =>
+  void submitCommercial(e.target, async () => {
+    await commercialPost('recovery/request', { email: recovery.elements.email.value });
+    message.textContent = 'Solicitação aceita. Confira sua caixa de entrada e spam.';
+  });
+recovery.onsubmit = (e) => {
+  e.preventDefault();
+  void submitCommercial(recovery.querySelector('button[type="submit"], button.primary'), async () => {
+    await commercialPost('recovery/verify', Object.fromEntries(new FormData(recovery)));
+    location.reload();
+  });
+};
