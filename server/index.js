@@ -5,6 +5,7 @@ import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './store.js';
 import { createCommercial } from './commercial.js';
+import { automaticBackup, backupStatus, BACKUP_LIMIT } from './auto-backup.js';
 import { board, RuleError, execute as executeCommand } from './domain.js';
 import { estimateCost } from './operations.js';
 import { parseTokens, authenticate, waiterState, waiterCommand } from './waiter.js';
@@ -48,7 +49,7 @@ if (authOffRequested && !testMode)
   );
 const sessions = createSessions(store);
 let attempts = [];
-const tokens = parseTokens(process.env.POSPDV_WAITERS),
+const tokens = commercialRequired ? [] : parseTokens(process.env.POSPDV_WAITERS),
   cfg = lanConfig(dir);
 const json = (res, status, value) => {
   res.writeHead(status, {
@@ -379,10 +380,15 @@ function handler(secure = false) {
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'POSPDV-relatorio.xlsx',
         );
-      if (path === '/api/backup' && req.method === 'GET')
-        return download(res, JSON.stringify(store.exportBackup()), 'application/json', 'POSPDV-backup.json');
+      if (path === '/api/backup/status' && req.method === 'GET')
+        return json(res, 200, backupStatus(dir));
+      if (path === '/api/backup' && req.method === 'GET') {
+        const data = JSON.stringify(store.exportBackup());
+        if (Buffer.byteLength(data) > BACKUP_LIMIT) throw new RuleError('Backup excede o limite de restauração');
+        return download(res, data, 'application/json', 'POSPDV-backup.json');
+      }
       if (path === '/api/restore' && req.method === 'POST') {
-        const p = await body(req, 50 * 1024 * 1024);
+        const p = await body(req, BACKUP_LIMIT + 1024);
         if (p.confirm !== 'RESTAURAR') throw new RuleError('Confirmação obrigatória');
         if (worker?.busy()) throw new RuleError('Aguarde o fim do trabalho de impressão antes de restaurar');
         const result = store.restoreBackup(p.backup);
@@ -554,7 +560,7 @@ function handler(secure = false) {
       createReadStream(file).pipe(res);
     } catch (e) {
       if (!res.headersSent)
-        json(res, e instanceof RuleError ? 422 : e.status || 500, {
+        json(res, e instanceof RuleError ? 422 : Number.isInteger(e.status) && e.status >= 400 && e.status <= 599 ? e.status : 500, {
           error: e instanceof RuleError || e.status ? e.message : 'Falha interna',
         });
       else res.end();
@@ -569,6 +575,17 @@ if (commercialRequired) {
   };
   void refresh();
   setInterval(refresh, 15 * 60 * 1000).unref();
+}
+function runAutomaticBackup() {
+  try {
+    automaticBackup(store, dir);
+  } catch (e) {
+    console.error('Backup automático:', e.message);
+  }
+}
+if (!testMode) {
+  setTimeout(runAutomaticBackup, 10000).unref();
+  setInterval(runAutomaticBackup, 3600000).unref();
 }
 const server = createServer(handler());
 let remote = null;

@@ -153,7 +153,7 @@ $('restore-form').onsubmit = locked(async (e) => {
   const f = e.target,
     file = f.elements.file.files[0];
   if (f.elements.confirm.value !== 'RESTAURAR') throw Error('Digite RESTAURAR');
-  if (file.size > 45 * 1024 * 1024) throw Error('Arquivo acima de 45 MB');
+  if (file.size > 256 * 1024 * 1024) throw Error('Arquivo acima de 256 MB');
   if (!confirm('Substituir toda a base por este backup?')) return;
   const b = JSON.parse(await file.text());
   await json('/api/restore', { backup: b, confirm: 'RESTAURAR' });
@@ -230,3 +230,9 @@ $('password-form').onsubmit = locked(async (e) => {
   await devices();
   feedback('Senha alterada.');
 });
+
+json('/api/backup/status').then((status) => {
+  $('auto-backup-status').textContent = status.latest
+    ? 'Último backup automático: ' + status.latest + ' · ' + status.count + ' cópias locais'
+    : 'Backup diário automático habilitado; nenhuma cópia registrada ainda.';
+}).catch((e) => { $('auto-backup-status').textContent = e.message; });
