@@ -88,10 +88,18 @@ export function finance(s, a, p, now) {
       );
       check(amount(p.counted, 0), 'Contagem inválida');
       if (p.denominations != null) {
-        let counted; try { counted = countCash(p.denominations); } catch (e) { throw new RuleError(e.message); }
+        let counted;
+        try {
+          counted = countCash(p.denominations);
+        } catch (e) {
+          throw new RuleError(e.message);
+        }
         check(counted === p.counted, 'Contagem diverge do total');
       }
-      check(p.reason == null || typeof p.reason === 'string' && p.reason.length <= 500, 'Observação inválida');
+      check(
+        p.reason == null || (typeof p.reason === 'string' && p.reason.length <= 500),
+        'Observação inválida',
+      );
       const summary = shiftSummary(s, sh);
       Object.assign(sh, {
         closedAt: now,
@@ -279,7 +287,9 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       (a) => !a.cancelled && a.competence >= startDate && a.competence <= endDate,
     ),
     expenses = sum(
-      accounts.filter((a) => a.kind === 'payable' && ['operating', 'other', 'commission'].includes(a.category)),
+      accounts.filter(
+        (a) => a.kind === 'payable' && ['operating', 'other', 'commission'].includes(a.category),
+      ),
       (a) => a.amount,
     ),
     otherIncome = sum(

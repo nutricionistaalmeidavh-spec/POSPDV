@@ -80,8 +80,20 @@
           <div id="local-users"></div>
           <h2>Controles administrativos</h2>
           <form id="admin-controls">
-            <label class="field">Comissão do garçom sobre vendas (%)<input name="commission" type="number" min="0" max="100" step=".01" value="0" required /></label>
-            <label><input name="closeApproval" type="checkbox" /> Exigir aprovação do administrador para fechar o caixa</label>
+            <label class="field"
+              >Comissão do garçom sobre vendas (%)<input
+                name="commission"
+                type="number"
+                min="0"
+                max="100"
+                step=".01"
+                value="0"
+                required
+            /></label>
+            <label
+              ><input name="closeApproval" type="checkbox" /> Exigir aprovação do administrador para fechar o
+              caixa</label
+            >
             <button class="btn primary">Salvar controles</button>
           </form>
           <button type="button" class="btn" id="admin-audit">Auditoria de operações</button>
@@ -155,7 +167,9 @@
                 >Preço do conjunto (R$)<input name="price" type="number" min=".01" step=".01" required
               /></label>
               <label><input type="checkbox" name="active" checked /> Ativa</label>
-              <label class="field">Dias do happy hour (opcional, 0=domingo, 6=sábado)<input name="days" placeholder="1,2,3,4,5" /></label>
+              <label class="field"
+                >Dias do happy hour (opcional, 0=domingo, 6=sábado)<input name="days" placeholder="1,2,3,4,5"
+              /></label>
               <div class="formrow">
                 <label class="field">Início<input name="start" type="time" /></label>
                 <label class="field">Fim<input name="end" type="time" /></label>

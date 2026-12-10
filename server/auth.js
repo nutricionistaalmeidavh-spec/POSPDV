@@ -12,7 +12,10 @@ function passwordData(password) {
   return { salt, passwordHash: scryptSync(password, salt, 64).toString('hex') };
 }
 export function publicUsers(s) {
-  return s.users.map(({ salt, passwordHash, recoveryHash, ...u }) => ({ ...u, recoveryConfigured: !!recoveryHash }));
+  return s.users.map(({ salt, passwordHash, recoveryHash, ...u }) => ({
+    ...u,
+    recoveryConfigured: !!recoveryHash,
+  }));
 }
 export function verifyPassword(s, username, password) {
   if (typeof password !== 'string' || password.length > 128) return null;
@@ -27,12 +30,20 @@ export function verifyPassword(s, username, password) {
 }
 const recoveryHashOf = (code) => createHash('sha256').update(code).digest('hex');
 export function recoverLocal(s, p, now) {
-  check(typeof p.code === 'string' && /^[a-f0-9]{48}$/i.test(p.code.trim()) && validPassword(p.password), 'Código ou senha inválidos');
+  check(
+    typeof p.code === 'string' && /^[a-f0-9]{48}$/i.test(p.code.trim()) && validPassword(p.password),
+    'Código ou senha inválidos',
+  );
   const u = s.users.find((x) => x.active && x.username === norm(p.username));
   const actual = Buffer.from(recoveryHashOf(p.code.trim().toLowerCase()), 'hex');
   const expected = Buffer.from(u?.recoveryHash || '0'.repeat(64), 'hex');
-  check(u?.recoveryHash && expected.length === actual.length && timingSafeEqual(expected, actual), 'Código ou usuário inválido');
-  Object.assign(u, passwordData(p.password)); delete u.recoveryHash; u.credentialVersion++;
+  check(
+    u?.recoveryHash && expected.length === actual.length && timingSafeEqual(expected, actual),
+    'Código ou usuário inválido',
+  );
+  Object.assign(u, passwordData(p.password));
+  delete u.recoveryHash;
+  u.credentialVersion++;
   s.events.push({ action: 'user.recoverLocal', at: now, entity: u.id, actor: u.name });
   return { id: u.id, recovered: true };
 }
@@ -70,7 +81,10 @@ export function userOperation(s, a, p, now) {
     u.recoveryHash = recoveryHashOf(code);
     return { id: u.id, code };
   } else if (a === 'user.permissions') {
-    check(u.role === 'cashier' && (p.permissions === null || validPermissions(p.permissions)), 'Permissões inválidas');
+    check(
+      u.role === 'cashier' && (p.permissions === null || validPermissions(p.permissions)),
+      'Permissões inválidas',
+    );
     if (p.permissions === null) delete u.permissions;
     else u.permissions = [...p.permissions];
     u.catalogAllowed = allowedGroup(u, 'catalog');
@@ -83,7 +97,8 @@ export function userOperation(s, a, p, now) {
   } else if (a === 'user.catalogPermission') {
     check(u.role === 'cashier' && typeof p.allowed === 'boolean', 'Permissão de catálogo inválida');
     u.catalogAllowed = p.allowed;
-    if (Array.isArray(u.permissions)) u.permissions = [...u.permissions.filter((k) => k !== 'catalog'), ...(p.allowed ? ['catalog'] : [])];
+    if (Array.isArray(u.permissions))
+      u.permissions = [...u.permissions.filter((k) => k !== 'catalog'), ...(p.allowed ? ['catalog'] : [])];
     u.credentialVersion++;
   } else if (a === 'user.disable') {
     check(
@@ -210,7 +225,8 @@ export function createSessions(store) {
 // Ações do caixa que exigem aprovação de um administrador (PIN = login + senha do admin).
 export const DEFAULT_CASHIER_DISCOUNT_PCT = 10;
 export function approvalNeeded(s, action, data) {
-  if (action === 'cash.close' && s.settings.cashCloseApproval === true) return 'Fechamento exige aprovação do administrador';
+  if (action === 'cash.close' && s.settings.cashCloseApproval === true)
+    return 'Fechamento exige aprovação do administrador';
   const o = s.orders.find((x) => x.id === data?.id);
   if (!o) return null;
   if (action === 'order.discount') {

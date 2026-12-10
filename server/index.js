@@ -232,10 +232,17 @@ function handler(secure = false) {
       }
       if (path === '/cardapio' && req.method === 'GET') {
         const s = store.read();
-        if (!(local || secure) || s.settings.publicMenu !== true || !commercial.status().active) return json(res, 404, { error: 'Cardápio indisponível' });
+        if (!(local || secure) || s.settings.publicMenu !== true || !commercial.status().active)
+          return json(res, 404, { error: 'Cardápio indisponível' });
         const tableId = url.searchParams.get('mesa');
-        if (tableId && !s.tables.some((t) => t.id === tableId)) return json(res, 404, { error: 'Mesa inexistente' });
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" });
+        if (tableId && !s.tables.some((t) => t.id === tableId))
+          return json(res, 404, { error: 'Mesa inexistente' });
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+        });
         return res.end(publicMenu(s, tableId));
       }
       if (path === '/api/pairing/redeem' && req.method === 'POST' && secure) {
@@ -297,7 +304,9 @@ function handler(secure = false) {
           attempts.push(Date.now());
           const p = await body(req, 4096);
           const result = store.command('user.recoverLocal', p, (s, _a, d) => recoverLocal(s, d, Date.now()));
-          sessions.clear(); changed(); return json(res, 200, result);
+          sessions.clear();
+          changed();
+          return json(res, 200, result);
         }
         if (path === '/api/auth/setup' && req.method === 'POST') {
           if (store.read().users.length) return json(res, 409, { error: 'Administrador já configurado' });
@@ -470,31 +479,62 @@ function handler(secure = false) {
       if (path === '/api/admin/audit' && req.method === 'GET' && local && user?.role === 'admin') {
         const all = store.read().events;
         const before = Number(url.searchParams.get('before') || all.length);
-        if (!Number.isSafeInteger(before) || before < 0 || before > all.length) throw new RuleError('Página inválida');
+        if (!Number.isSafeInteger(before) || before < 0 || before > all.length)
+          throw new RuleError('Página inválida');
         const term = (url.searchParams.get('q') || '').toLowerCase().slice(0, 100);
-        const rows = []; let i = before - 1;
+        const rows = [];
+        let i = before - 1;
         for (; i >= 0 && rows.length < 100; i--) {
           const e = all[i];
-          if (!term || [e.action, e.actor, e.entity, e.approvedBy].some((v) => String(v || '').toLowerCase().includes(term)))
-            rows.push({ index: i, action: e.action, at: e.at, entity: e.entity, actor: e.actor, approvedBy: e.approvedBy });
+          if (
+            !term ||
+            [e.action, e.actor, e.entity, e.approvedBy].some((v) =>
+              String(v || '')
+                .toLowerCase()
+                .includes(term),
+            )
+          )
+            rows.push({
+              index: i,
+              action: e.action,
+              at: e.at,
+              entity: e.entity,
+              actor: e.actor,
+              approvedBy: e.approvedBy,
+            });
         }
         return json(res, 200, { rows, next: i >= 0 ? i + 1 : null });
       }
       if (path === '/api/admin/diagnostics' && req.method === 'GET' && local && user?.role === 'admin') {
         const s = store.read();
-        return json(res, 200, { database: 'SQLite', orders: store.orderCount(), products: s.products.length, customers: s.customers.length,
-          activeUsers: s.users.filter((u) => u.active).length, openShift: s.shifts.some((x) => x.closedAt == null),
-          pendingPrint: s.printJobs.filter((j) => ['pending', 'uncertain', 'sending'].includes(j.status)).length,
-          lan: !!remote?.listening, node: process.version, platform: process.platform, memoryMiB: Math.round(process.memoryUsage().rss / 1048576),
-          backupEnabled: s.settings.autoBackup !== false, at: Date.now() });
+        return json(res, 200, {
+          database: 'SQLite',
+          orders: store.orderCount(),
+          products: s.products.length,
+          customers: s.customers.length,
+          activeUsers: s.users.filter((u) => u.active).length,
+          openShift: s.shifts.some((x) => x.closedAt == null),
+          pendingPrint: s.printJobs.filter((j) => ['pending', 'uncertain', 'sending'].includes(j.status))
+            .length,
+          lan: !!remote?.listening,
+          node: process.version,
+          platform: process.platform,
+          memoryMiB: Math.round(process.memoryUsage().rss / 1048576),
+          backupEnabled: s.settings.autoBackup !== false,
+          at: Date.now(),
+        });
       }
       if (path === '/api/customer/history' && req.method === 'GET' && local && user?.role === 'admin') {
         const id = url.searchParams.get('id');
-        if (!store.read().customers.some((c) => c.id === id)) return json(res, 404, { error: 'Cliente inexistente' });
+        if (!store.read().customers.some((c) => c.id === id))
+          return json(res, 404, { error: 'Cliente inexistente' });
         const before = Number(url.searchParams.get('before') || Number.MAX_SAFE_INTEGER);
         if (!Number.isSafeInteger(before) || before < 1) throw new RuleError('Página inválida');
         const rows = store.customerOrders(id, before, 51);
-        return json(res, 200, { orders: customerHistory(rows.slice(0, 50)), next: rows.length > 50 ? rows[49].number : null });
+        return json(res, 200, {
+          orders: customerHistory(rows.slice(0, 50)),
+          next: rows.length > 50 ? rows[49].number : null,
+        });
       }
       if (path === '/api/orders' && req.method === 'GET') {
         const num = (k) => {

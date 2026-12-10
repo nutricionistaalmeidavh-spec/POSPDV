@@ -223,11 +223,27 @@ export function execute(s, action, p = {}, now = Date.now()) {
       ok(typeof variantName === 'string' && variantName.length <= 80, 'Nome da variante inválido');
       if (variantOf) {
         const parent = s.products.find((x) => x.code === variantOf);
-        ok(parent && parent.code !== code && !parent.variantOf && !s.products.some((x) => x.variantOf === code) && txt(variantName, 80), 'Produto base inválido');
-        ok(!s.products.some((x) => x.code !== code && x.variantOf === variantOf && x.variantName.toLowerCase() === variantName.trim().toLowerCase()), 'Variante já cadastrada');
+        ok(
+          parent &&
+            parent.code !== code &&
+            !parent.variantOf &&
+            !s.products.some((x) => x.variantOf === code) &&
+            txt(variantName, 80),
+          'Produto base inválido',
+        );
+        ok(
+          !s.products.some(
+            (x) =>
+              x.code !== code &&
+              x.variantOf === variantOf &&
+              x.variantName.toLowerCase() === variantName.trim().toLowerCase(),
+          ),
+          'Variante já cadastrada',
+        );
       }
       const v = {
-        variantOf, variantName: variantOf ? variantName.trim() : '',
+        variantOf,
+        variantName: variantOf ? variantName.trim() : '',
         shelfLifeDays,
         image,
         code,

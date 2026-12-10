@@ -72,7 +72,7 @@ function render() {
       button('Suprimento', () => cash('supply')),
       button('Sangria', () => cash('withdrawal')),
       button('Fechar caixa', () => cash('close'), 'primary'),
-    button('Contar cédulas e moedas', locked(closeByDenominations)),
+      button('Contar cédulas e moedas', locked(closeByDenominations)),
     );
   else actions.append(button('Abrir caixa', () => cash('open'), 'primary'));
   $('shifts').innerHTML = snapshot.shifts
@@ -368,9 +368,12 @@ async function closeByDenominations() {
     if (qty) denominations.push({ value, qty });
   }
   const counted = denominations.reduce((n, r) => n + r.value * r.qty, 0);
-  const reason = prompt('Observação do fechamento (opcional)', ''); if (reason === null) return;
+  const reason = prompt('Observação do fechamento (opcional)', '');
+  if (reason === null) return;
   if (!confirm('Fechar turno com ' + money(counted) + '?')) return;
-  await act('cash.close', { counted, denominations, reason }); await refresh(); feedback('Caixa fechado.');
+  await act('cash.close', { counted, denominations, reason });
+  await refresh();
+  feedback('Caixa fechado.');
 }
 function cash(kind) {
   mode = kind;

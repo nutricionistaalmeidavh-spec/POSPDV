@@ -8,7 +8,13 @@ const sum = (a) => a.reduce((n, x) => n + x, 0);
 // A melhor combinação de faixas de um SKU ou de um kit repetível mais as faixas dos itens restantes.
 // Não há consumo duplo: um item participa de uma regra de cada vez.
 export function activePromotions(rules, now) {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now));
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(now));
   const get = (key) => parts.find((p) => p.type === key)?.value;
   const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
   const time = get('hour') + ':' + get('minute');
@@ -16,8 +22,9 @@ export function activePromotions(rules, now) {
     if (!r.active) return false;
     if (!r.schedule) return true;
     const { days, start, end } = r.schedule;
-    return start < end ? days.includes(day) && time >= start && time < end :
-      (days.includes(day) && time >= start) || (days.includes((day + 6) % 7) && time < end);
+    return start < end
+      ? days.includes(day) && time >= start && time < end
+      : (days.includes(day) && time >= start) || (days.includes((day + 6) % 7) && time < end);
   });
 }
 export function normalizePromotions(rules, products) {
@@ -61,12 +68,28 @@ export function normalizePromotions(rules, products) {
     if (r.schedule != null) {
       const { days, start, end } = r.schedule;
       const clock = (v) => typeof v === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
-      check(Array.isArray(days) && days.length > 0 && days.length <= 7 &&
-        new Set(days).size === days.length && days.every((d) => int(d, 0, 6)) &&
-        clock(start) && clock(end) && start !== end, 'Horário promocional inválido');
+      check(
+        Array.isArray(days) &&
+          days.length > 0 &&
+          days.length <= 7 &&
+          new Set(days).size === days.length &&
+          days.every((d) => int(d, 0, 6)) &&
+          clock(start) &&
+          clock(end) &&
+          start !== end,
+        'Horário promocional inválido',
+      );
       schedule = { days: [...days].sort(), start, end };
     }
-    return { id: r.id, name: r.name.trim(), active: r.active, kind: r.kind, price: r.price, items, ...(schedule ? { schedule } : {}) };
+    return {
+      id: r.id,
+      name: r.name.trim(),
+      active: r.active,
+      kind: r.kind,
+      price: r.price,
+      items,
+      ...(schedule ? { schedule } : {}),
+    };
   });
 }
 

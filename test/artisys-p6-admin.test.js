@@ -4,7 +4,12 @@ import { initial, execute } from '../server/domain.js';
 import { publicUsers, cashierAllowed, recoverLocal, verifyPassword } from '../server/auth.js';
 test('operator permissions and one-time offline key', () => {
   const s = initial();
-  const u = execute(s, 'user.create', { name: 'Caixa', username: 'caixa', password: 'senha-inicial-123', role: 'cashier' });
+  const u = execute(s, 'user.create', {
+    name: 'Caixa',
+    username: 'caixa',
+    password: 'senha-inicial-123',
+    role: 'cashier',
+  });
   execute(s, 'user.permissions', { id: u.id, permissions: ['orders'] });
   assert.equal(cashierAllowed('order.add', s.users[0]), true);
   assert.equal(cashierAllowed('order.pay', s.users[0]), false);
@@ -12,7 +17,9 @@ test('operator permissions and one-time offline key', () => {
   assert.equal(publicUsers(s)[0].recoveryHash, undefined);
   recoverLocal(s, { username: 'caixa', code: key, password: 'nova-senha-123' }, Date.now());
   assert.ok(verifyPassword(s, 'caixa', 'nova-senha-123'));
-  assert.throws(() => recoverLocal(s, { username: 'caixa', code: key, password: 'outra-senha-123' }, Date.now()));
+  assert.throws(() =>
+    recoverLocal(s, { username: 'caixa', code: key, password: 'outra-senha-123' }, Date.now()),
+  );
 });
 test('denomination count must match declared cash', () => {
   const s = initial();
