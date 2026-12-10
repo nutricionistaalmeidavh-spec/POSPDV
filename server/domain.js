@@ -37,7 +37,8 @@ const total = (o) => {
   o.subtotal = o.items.reduce((v, i) => v + i.total, 0);
   ok(int(o.subtotal), 'Valor fora do limite');
   ok(o.discount <= o.subtotal, 'Desconto superior ao subtotal');
-  o.serviceFee = o.waiter && o.serviceEnabled ? Math.round(((o.subtotal - o.discount) * o.serviceBps) / 10000) : 0;
+  o.serviceFee =
+    o.waiter && o.serviceEnabled ? Math.round(((o.subtotal - o.discount) * o.serviceBps) / 10000) : 0;
   o.total = o.subtotal - o.discount + (o.delivery?.fee || 0) + o.serviceFee;
   ok(int(o.total), 'Valor fora do limite');
 };
@@ -365,7 +366,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
     }
     case 'order.waiter': {
       const o = open(s, p.id);
-      ok(['Mesa', 'Comanda'].includes(o.channel) || o.card, 'Vincule apenas mesas ou comandas');
+      ok(['Mesa', 'Comanda'].includes(o.channel) || (o.channel === 'Balcão' && o.card), 'Vincule apenas mesas ou comandas');
       const d = p.waiterId == null ? null : find(s.devices, 'id', p.waiterId);
       ok(!d || (d.active && d.role === 'waiter'), 'Garçom indisponível');
       const previous = o.waiter || null;
