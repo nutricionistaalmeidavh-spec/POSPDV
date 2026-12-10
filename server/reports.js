@@ -1,5 +1,7 @@
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import { RuleError } from './domain.js';
+import { commercialBreakdown, menuEngineering } from '../src/analytics-model.js';
 const brl = (n) => (n / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmt = (v) => new Date(v).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 export function rows(r) {
@@ -19,35 +21,44 @@ export function rows(r) {
     ['Ticket médio', r.ticket],
   ];
 }
-export async function spreadsheet(r) {
-  const w = new ExcelJS.Workbook();
-  w.creator = 'POSPDV';
-  const add = (name, headers, data) => {
-    const s = w.addWorksheet(name);
-    s.addRow(headers);
-    for (const row of data) s.addRow(row);
-    s.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    s.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB7470A' } };
-    s.views = [{ state: 'frozen', ySplit: 1 }];
-    s.columns.forEach((c, i) => (c.width = i === 0 ? 34 : 24));
-    return s;
-  };
-  const moneyCols = (s, cols) => {
-    for (const i of cols) s.getColumn(i).numFmt = '"R$" #,##0.00;[Red]-"R$" #,##0.00';
-  };
-  const summary = add(
-    'Resultado gerencial',
-    ['Indicador', 'Valor (R$)'],
-    rows(r).map(([k, v]) => [k, v / 100]),
-  );
-  moneyCols(summary, [2]);
-  summary.addRow(['Itens sem CMV confiável', r.missingCost]);
-  summary.addRow(['Período', r.startDate + ' a ' + r.endDate]);
-  moneyCols(
-    add(
-      'Vendas',
-      ['Comanda', 'Data', 'Canal', 'Cliente', 'Total', 'Desconto', 'CMV'],
-      r.sales.map((o) => [
+
+export const REPORT_SECTIONS = [
+  'summary',
+  'sales',
+  'products',
+  'accounts',
+  'kitchen',
+  'waiters',
+  'drivers',
+  'inventory',
+  'analytics',
+  'menu',
+];
+export function selectedSections(value) {
+  if (value === null || value === undefined) return REPORT_SECTIONS;
+  const selected = [...new Set(value.split(','))];
+  if (!selected.length || selected.some((s) => !REPORT_SECTIONS.includes(s)))
+    throw new RuleError('Selecione seções válidas para exportação');
+  return selected;
+}
+function datasets(r) {
+  const commercial = commercialBreakdown(r);
+  const menu = menuEngineering(r.products, r.variableBps ?? null);
+  const inv = r.inventory || { low: [], expired: 0, expiring: 0 };
+  return [
+    {
+      id: 'summary',
+      name: 'Resultado gerencial',
+      headers: ['Indicador', 'Valor (R$)'],
+      data: rows(r).map(([k, v]) => [k, v / 100]),
+      money: [2],
+      note: 'Itens sem CMV confiável: ' + r.missingCost + '. Resultado parcial, não substitui contabilidade.',
+    },
+    {
+      id: 'sales',
+      name: 'Vendas',
+      headers: ['Comanda', 'Data', 'Canal', 'Cliente', 'Total', 'Desconto', 'CMV'],
+      data: r.sales.map((o) => [
         o.number,
         fmt(o.at),
         o.channel,
@@ -56,22 +67,36 @@ export async function spreadsheet(r) {
         o.discount / 100,
         o.cost / 100,
       ]),
-    ),
-    [5, 6, 7],
-  );
-  moneyCols(
-    add(
-      'Produtos',
-      ['Código', 'Produto', 'Quantidade', 'Receita antes desconto', 'CMV'],
-      r.products.map((p) => [p.code, p.name, p.qty, p.revenue / 100, p.cost / 100]),
-    ),
-    [4, 5],
-  );
-  moneyCols(
-    add(
-      'Contas',
-      ['Nome', 'Tipo', 'Categoria', 'Competência', 'Vencimento', 'Valor', 'Saldo'],
-      r.accounts.map((a) => [
+      money: [5, 6, 7],
+    },
+    {
+      id: 'products',
+      name: 'Produtos',
+      headers: [
+        'Código',
+        'Produto',
+        'Quantidade',
+        'Receita antes desconto',
+        'CMV',
+        'Classe ABC',
+        'Participação (%)',
+      ],
+      data: commercial.products.map((p) => [
+        p.code,
+        p.name,
+        p.qty,
+        p.revenue / 100,
+        p.cost / 100,
+        p.abc,
+        p.share,
+      ]),
+      money: [4, 5],
+    },
+    {
+      id: 'accounts',
+      name: 'Contas',
+      headers: ['Nome', 'Tipo', 'Categoria', 'Competência', 'Vencimento', 'Valor', 'Saldo'],
+      data: r.accounts.map((a) => [
         a.name,
         a.kind,
         a.category,
@@ -80,72 +105,150 @@ export async function spreadsheet(r) {
         a.amount / 100,
         a.balance / 100,
       ]),
-    ),
-    [6, 7],
-  );
-  add(
-    'Cozinha',
-    ['Estação', 'Pedidos', 'Média (s)'],
-    r.stations.map((x) => [x.station, x.count, x.averageMs / 1000]),
-  );
-  add(
-    'Garçons',
-    ['Nome', 'Itens', 'Receita bruta'],
-    r.waiters.map((x) => [x.name, x.items, x.revenue / 100]),
-  );
-  add(
-    'Entregadores',
-    ['Nome', 'Entregas'],
-    r.drivers.map((x) => [x.name, x.deliveries]),
-  );
+      money: [6, 7],
+    },
+    {
+      id: 'kitchen',
+      name: 'Cozinha',
+      headers: ['Estação', 'Pedidos', 'Média (s)'],
+      data: r.stations.map((x) => [x.station, x.count, x.averageMs / 1000]),
+    },
+    {
+      id: 'waiters',
+      name: 'Garçons',
+      headers: ['Nome', 'Itens', 'Receita bruta'],
+      data: r.waiters.map((x) => [x.name, x.items, x.revenue / 100]),
+      money: [3],
+    },
+    {
+      id: 'drivers',
+      name: 'Entregadores',
+      headers: ['Nome', 'Entregas', 'Receita', 'Tempo médio desde abertura (min)'],
+      data: r.drivers.map((x) => [
+        x.name,
+        x.deliveries,
+        (x.revenue || 0) / 100,
+        x.averageMs == null ? null : x.averageMs / 60000,
+      ]),
+      money: [3],
+    },
+    {
+      id: 'inventory',
+      name: 'Estoque e perdas',
+      headers: ['Indicador', 'Valor'],
+      data: [
+        ['Perdas (R$)', r.waste / 100],
+        ['Lotes vencidos com saldo', inv.expired],
+        ['Lotes próximos ao vencimento', inv.expiring],
+        ...inv.low.map((p) => [p.name, p.qty / 1000 + ' ' + p.unit + ' (mínimo ' + p.min / 1000 + ')']),
+      ],
+      note: 'Saldo atual, validade comparada à data final do período.',
+    },
+    {
+      id: 'analytics',
+      name: 'Evolução diária',
+      headers: ['Data', 'Faturamento', 'Vendas', 'CMV apurado'],
+      data: commercial.days.map((d) => [d.date, d.revenue / 100, d.count, d.cost / 100]),
+      money: [2, 4],
+    },
+    {
+      id: 'analytics',
+      name: 'Mapa de calor',
+      headers: ['Dia da semana', ...Array.from({ length: 24 }, (_, i) => i + 'h')],
+      data: commercial.heat.map((values, i) => [
+        ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][i],
+        ...values.map((v) => v / 100),
+      ]),
+      money: Array.from({ length: 24 }, (_, i) => i + 2),
+    },
+    {
+      id: 'menu',
+      name: 'Engenharia do cardápio',
+      headers: [
+        'Produto',
+        'Unidade',
+        'Quantidade',
+        'Receita líquida',
+        'Margem unitária',
+        'Popularidade (%)',
+        'Classe',
+      ],
+      data: menu.rows.map((p) => [
+        p.name,
+        p.saleUnit,
+        p.qty,
+        p.net / 100,
+        p.unitMargin === null ? null : p.unitMargin / 100,
+        p.popularity * 100,
+        p.category,
+      ]),
+      money: [4, 5],
+      note:
+        r.variableBps == null
+          ? 'Margem após descontos e CMV, sem outros custos variáveis configurados.'
+          : 'Margem estimada com custos variáveis adicionais de ' +
+            r.variableBps / 100 +
+            '% da receita líquida.',
+    },
+  ];
+}
+export async function spreadsheet(r, sections = REPORT_SECTIONS) {
+  const w = new ExcelJS.Workbook();
+  w.creator = 'POSPDV';
+  const selected = datasets(r).filter((d) => sections.includes(d.id));
+  for (const d of selected) {
+    const s = w.addWorksheet(d.name);
+    s.addRow(d.headers);
+    for (const row of d.data) s.addRow(row);
+    s.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    s.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB7470A' } };
+    s.views = [{ state: 'frozen', ySplit: 1 }];
+    s.columns.forEach((c, i) => (c.width = i === 0 ? 34 : 24));
+    for (const i of d.money || []) s.getColumn(i).numFmt = '"R$" #,##0.00;[Red]-"R$" #,##0.00';
+    if (d.note) s.addRow([d.note]);
+    s.addRow(['Período', r.startDate + ' a ' + r.endDate]);
+    if (r.business?.name) s.addRow(['Estabelecimento', r.business.name]);
+  }
   return Buffer.from(await w.xlsx.writeBuffer());
 }
-export function pdf(r) {
+export function pdf(r, sections = REPORT_SECTIONS) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 45, bufferPages: true }),
-      chunks = [];
+    const doc = new PDFDocument({ size: 'A4', margin: 45, bufferPages: true });
+    const chunks = [];
     doc.on('data', (c) => chunks.push(c));
     doc.on('error', reject);
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.fillColor('#B7470A').fontSize(24).text('POSPDV | Relatório gerencial');
+    if (r.business?.name) doc.fillColor('#333').fontSize(14).text(r.business.name);
     doc
       .fillColor('#333')
       .fontSize(11)
       .text(r.startDate + ' a ' + r.endDate + ' • Não fiscal');
-    doc.moveDown();
-    for (const [k, v] of rows(r)) {
-      doc
-        .fontSize(11)
-        .fillColor('#222')
-        .text(k + ': ' + brl(v));
+    for (const d of datasets(r).filter((x) => sections.includes(x.id))) {
+      doc.moveDown().fontSize(16).fillColor('#B7470A').text(d.name);
+      if (d.note) doc.fontSize(10).fillColor('#555').text(d.note);
+      if (!d.data.length) doc.fontSize(10).fillColor('#555').text('Sem registros no período.');
+      for (const row of d.data) {
+        const values = row.map((v, i) =>
+          v == null
+            ? '—'
+            : (d.money || []).includes(i + 1) && typeof v === 'number'
+              ? brl(v * 100)
+              : typeof v === 'number'
+                ? v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+                : String(v),
+        );
+        const details = values
+          .slice(1)
+          .map((v, i) => d.headers[i + 1] + ': ' + v)
+          .join(' · ');
+        doc
+          .moveDown(0.2)
+          .fontSize(10)
+          .fillColor('#222')
+          .text(values[0] + (details ? ' | ' + details : ''));
+      }
     }
-    doc
-      .moveDown()
-      .fontSize(10)
-      .text(
-        'Itens sem CMV confiável: ' +
-          r.missingCost +
-          '. Resultado parcial; não substitui contabilidade. Fluxo de recebimentos inclui todos os meios, não conciliação bancária.',
-      );
-    doc.moveDown().fontSize(16).fillColor('#B7470A').text('Produtos');
-    for (const p of r.products) {
-      doc
-        .fontSize(10)
-        .fillColor('#222')
-        .text(p.name + ' | ' + p.qty + ' | ' + brl(p.revenue) + ' | CMV ' + brl(p.cost));
-    }
-    doc.addPage().fontSize(16).fillColor('#B7470A').text('Vendas');
-    for (const o of r.sales)
-      doc
-        .fontSize(10)
-        .fillColor('#222')
-        .text('#' + o.number + ' | ' + fmt(o.at) + ' | ' + o.channel + ' | ' + brl(o.total));
-    doc.moveDown().fontSize(16).fillColor('#B7470A').text('Contas');
-    for (const a of r.accounts)
-      doc
-        .fontSize(10)
-        .fillColor('#222')
-        .text(a.name + ' | ' + a.kind + ' | ' + a.due + ' | ' + brl(a.amount) + ' | Saldo ' + brl(a.balance));
     doc.end();
   });
 }

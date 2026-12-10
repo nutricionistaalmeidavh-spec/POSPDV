@@ -195,11 +195,21 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     channels[o.channel] = (channels[o.channel] || 0) + o.total;
     hours[Number(hourFormat.format(new Date(o.paidAt)))] += o.total;
     for (const p of o.payments) payments[p.method] += p.amount;
+    let allocated = 0;
     for (const i of o.items) {
-      let x = map.get(i.code) || { code: i.code, name: i.name, qty: 0, revenue: 0, cost: 0 };
+      const cumulative = allocated + i.total;
+      const discount = o.subtotal
+        ? Math.round((o.discount * cumulative) / o.subtotal) -
+          Math.round((o.discount * allocated) / o.subtotal)
+        : 0;
+      allocated = cumulative;
+      let x = map.get(i.code) || { code: i.code, name: i.name, qty: 0, revenue: 0, cost: 0, missingCost: 0 };
       x.qty += i.qty;
+      x.netRevenue = (x.netRevenue || 0) + i.total - discount;
+      x.saleUnit = i.saleUnit || s.products?.find((p) => p.code === i.code)?.saleUnit || 'un';
       x.revenue += i.total;
       x.cost += i.cost || 0;
+      if (i.costKnown !== true) x.missingCost++;
       map.set(i.code, x);
       if (i.actor) {
         const w = waiters.get(i.actor) || { name: i.actor, items: 0, revenue: 0 };
@@ -213,8 +223,13 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     (o) => o.delivery?.status === 'delivered' && inTime(o.delivery.updatedAt) && o.delivery.driver,
   )) {
     const name = s.drivers.find((d) => d.id === o.delivery.driver)?.name || o.delivery.driver;
-    const x = drivers.get(o.delivery.driver) || { name, deliveries: 0 };
+    const x = drivers.get(o.delivery.driver) || { name, deliveries: 0, revenue: 0, totalMs: 0, timed: 0 };
     x.deliveries++;
+    x.revenue += o.total;
+    if (Number.isFinite(o.createdAt) && o.delivery.updatedAt >= o.createdAt) {
+      x.totalMs += o.delivery.updatedAt - o.createdAt;
+      x.timed++;
+    }
     drivers.set(o.delivery.driver, x);
   }
   const tickets = s.tickets.filter((t) => Number.isFinite(t.prepMs) && inTime(t.statusAt)),
@@ -253,13 +268,28 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     cashOut,
     orders: paid.length,
     ticket: paid.length ? Math.round(revenue / paid.length) : 0,
+    variableBps: s.settings?.variableBps ?? null,
+    business: s.settings?.business || {},
     products: [...map.values()].sort((a, b) => b.revenue - a.revenue),
     channels,
     hours,
     payments,
     waiters: [...waiters.values()],
-    drivers: [...drivers.values()],
+    drivers: [...drivers.values()].map((x) => ({
+      ...x,
+      averageMs: x.timed ? Math.round(x.totalMs / x.timed) : null,
+    })),
     stations: [...stations.values()].map((x) => ({ ...x, averageMs: Math.round(x.ms / x.count) })),
+    inventory: {
+      low: (s.ingredients || [])
+        .filter((i) => i.qty <= i.min)
+        .map((i) => ({ code: i.code, name: i.name, qty: i.qty, min: i.min, unit: i.unit })),
+      expired: (s.batches || []).filter((b) => b.qty > 0 && b.expires < endDate).length,
+      expiring: (s.batches || []).filter(
+        (b) =>
+          b.qty > 0 && b.expires >= endDate && Date.parse(b.expires) - Date.parse(endDate) <= 7 * 86400000,
+      ).length,
+    },
     sales: paid.map((o) => ({
       number: o.number,
       at: o.paidAt,

@@ -1,9 +1,11 @@
-import { mkdirSync, readdirSync, writeFileSync, renameSync, rmSync, existsSync } from 'node:fs';
+import { mkdirSync, readdirSync, writeFileSync, renameSync, rmSync, existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 export const BACKUP_LIMIT = 256 * 1024 * 1024;
-export function automaticBackup(store, dir, now = new Date()) {
+export function automaticBackup(store, dir, now = new Date(), manual = false) {
+  const settings = store.read().settings || {};
+  if (settings.autoBackup === false && !manual) return { created: false, disabled: true };
   const folder = join(dir, 'backups');
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const day = now.toISOString().slice(0, 10);
@@ -20,19 +22,31 @@ export function automaticBackup(store, dir, now = new Date()) {
     rmSync(tmp, { force: true });
   }
   const files = readdirSync(folder)
-    .filter((name) => /^POSPDV-\d{4}-\d{2}-\d{2}\.json$/.test(name))
+    .filter((name) => /^POSPDV-\d{4}-\d{2}-\d{2}\.json$/.test(name) && lstatSync(join(folder, name)).isFile())
     .sort()
     .reverse();
-  for (const name of files.slice(14)) rmSync(join(folder, name));
+  for (const name of files.slice(retention(settings))) rmSync(join(folder, name));
   return { created: true, day };
 }
-export function backupStatus(dir) {
+function retention(settings = {}) {
+  const n = settings.backupRetention;
+  return Number.isInteger(n) && n >= 7 && n <= 90 ? n : 14;
+}
+export function backupStatus(dir, settings = {}) {
   const folder = join(dir, 'backups');
   const files = existsSync(folder)
     ? readdirSync(folder)
-        .filter((name) => /^POSPDV-\d{4}-\d{2}-\d{2}\.json$/.test(name))
+        .filter(
+          (name) => /^POSPDV-\d{4}-\d{2}-\d{2}\.json$/.test(name) && lstatSync(join(folder, name)).isFile(),
+        )
         .sort()
         .reverse()
     : [];
-  return { latest: files[0] || null, count: files.length, retention: 14 };
+  return {
+    latest: files[0] || null,
+    count: files.length,
+    retention: retention(settings),
+    files,
+    enabled: settings.autoBackup !== false,
+  };
 }

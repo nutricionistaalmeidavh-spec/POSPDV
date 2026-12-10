@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { createServer as createHttps } from 'node:https';
 import { mkdirSync, createReadStream, statSync, readFileSync, existsSync } from 'node:fs';
-import { resolve, extname, sep } from 'node:path';
+import { resolve, extname, sep, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore } from './store.js';
 import { createCommercial } from './commercial.js';
@@ -19,7 +19,7 @@ import { createRealtime } from './realtime.js';
 import { authenticateDevice, deviceState, deviceCommand, publicDevices } from './devices.js';
 import { report } from './finance.js';
 import { adminView, shiftSummaries } from './views.js';
-import { pdf, spreadsheet } from './reports.js';
+import { pdf, spreadsheet, selectedSections } from './reports.js';
 import { lanConfig, publicLan, saveLan, privateAddress } from './lan.js';
 import {
   createSessions,
@@ -93,6 +93,8 @@ const remoteFiles = new Set([
   '/kds.js',
   '/api.js',
   '/operacao.css',
+  '/modern-ui.css',
+  '/modern-ui.js',
   '/nexus.css',
   '/realtime.js',
   '/pairing.js',
@@ -258,6 +260,7 @@ function handler(secure = false) {
             required: localAuth,
             setup: localAuth && !store.read().users.length,
             user: u ? { name: u.name, role: u.role } : null,
+            business: u ? store.read().settings?.business || {} : {},
           });
         }
         if (!localAuth) return json(res, 403, { error: 'Autenticação local desativada nesta execução' });
@@ -432,18 +435,31 @@ function handler(secure = false) {
       if (path === '/api/report.pdf' && req.method === 'GET')
         return download(
           res,
-          await pdf(reportFor(store.read(), url)),
+          await pdf(reportFor(store.read(), url), selectedSections(url.searchParams.get('sections'))),
           'application/pdf',
           'POSPDV-relatorio.pdf',
         );
       if (path === '/api/report.xlsx' && req.method === 'GET')
         return download(
           res,
-          await spreadsheet(reportFor(store.read(), url)),
+          await spreadsheet(reportFor(store.read(), url), selectedSections(url.searchParams.get('sections'))),
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'POSPDV-relatorio.xlsx',
         );
-      if (path === '/api/backup/status' && req.method === 'GET') return json(res, 200, backupStatus(dir));
+      if (path === '/api/backup/status' && req.method === 'GET')
+        return json(res, 200, backupStatus(dir, store.read().settings));
+      if (path === '/api/backup/automatic' && req.method === 'GET')
+        return json(res, 200, backupStatus(dir, store.read().settings));
+      if (path === '/api/backup/automatic' && req.method === 'POST') {
+        automaticBackup(store, dir, new Date(), true);
+        return json(res, 200, backupStatus(dir, store.read().settings));
+      }
+      if (path === '/api/backup/automatic/file' && req.method === 'GET') {
+        const name = url.searchParams.get('name') || '';
+        if (!backupStatus(dir).files.includes(name))
+          return json(res, 404, { error: 'Backup não encontrado' });
+        return download(res, readFileSync(join(dir, 'backups', name), 'utf8'), 'application/json', name);
+      }
       if (path === '/api/backup' && req.method === 'GET') {
         const data = JSON.stringify(store.exportBackup());
         if (Buffer.byteLength(data) > BACKUP_LIMIT)

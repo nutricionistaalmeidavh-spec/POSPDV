@@ -17,6 +17,19 @@ function render() {
     for (const b of document.querySelectorAll('.nav button'))
       if (['Produtos', 'Estoque', 'BI'].includes(b.textContent.trim())) b.hidden = true;
     document.querySelector('[aria-label="Configurações"]').hidden = true;
+    for (const a of document.querySelectorAll('#menu a'))
+      if (
+        [
+          'catalogo.html',
+          'estoque.html',
+          'fichas.html',
+          'lotes.html',
+          'relatorios.html',
+          'configuracoes.html',
+          'garcom.html',
+        ].includes(a.getAttribute('href'))
+      )
+        a.hidden = true;
   }
   const shift = data?.shifts?.find((x) => x.closedAt == null);
   caixaAberto = !!shift;
