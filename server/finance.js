@@ -267,7 +267,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       (a) => a.amount,
     ),
     otherIncome = sum(
-      accounts.filter((a) => a.kind === 'receivable' && a.category !== 'sale_credit'),
+      accounts.filter((a) => a.kind === 'receivable' && a.category !== 'sale_credit' && a.category !== 'inventory_return'),
       (a) => a.amount,
     );
   const settlements = s.accounts

@@ -1,5 +1,6 @@
 // FEFO adapted to POSPDV's ingredient millesimal ledger; Nexus product batches are not copied into ingredient balances.
 import { randomUUID } from 'node:crypto';
+import { availableAt, MAIN } from '../stock-logistics.js';
 import { RuleError } from '../domain.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
@@ -23,13 +24,12 @@ const ordered = (s, code) =>
 export function planBatches(s, code, qty, now, allowExpired = false) {
   const ing = s.ingredients.find((i) => i.code === code),
     batches = ordered(s, code);
-  const tracked = batches.reduce((n, b) => n + b.qty, 0),
-    untracked = ing.qty - tracked;
+  const untracked = availableAt(s, MAIN, code, null);
   check(untracked >= 0, 'Saldo de lotes inconsistente');
   let left = qty;
   const allocations = [];
   for (const b of batches.filter((b) => allowExpired || b.expires >= today(now))) {
-    const take = Math.min(left, b.qty);
+    const take = Math.min(left, availableAt(s, MAIN, code, b.id));
     if (take > 0) {
       allocations.push({ id: b.id, lot: b.lot, qty: take, cost: b.cost });
       left -= take;
@@ -100,7 +100,7 @@ export function batchOperation(s, a, p, now, move) {
       b &&
         Number.isSafeInteger(p.qty) &&
         p.qty > 0 &&
-        p.qty <= b.qty &&
+        p.qty <= availableAt(s, MAIN, b.code, b.id) &&
         typeof p.reason === 'string' &&
         p.reason.trim() &&
         p.reason.length <= 400,

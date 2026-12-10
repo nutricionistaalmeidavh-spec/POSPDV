@@ -1,3 +1,4 @@
+import { renderLogistics } from './stock-logistics-ui.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents } from './ui-model.js';
 import { installSpreadsheets } from './spreadsheets.js';
@@ -101,6 +102,7 @@ function render() {
     .join('');
   $('empty').hidden = !!(tab === 'stock' ? filtered.length : ms.length);
   detail(ing.find((i) => i.code === selected));
+  renderLogistics($('stock-logistics'), snapshot, refresh);
 }
 function detail(i) {
   const d = $('details');

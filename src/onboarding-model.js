@@ -152,6 +152,12 @@ export const guides = [
       ),
       step(
         'estoque.html',
+        '#stock-logistics',
+        'Locais e reservas',
+        'Separe estoque principal e depósitos. Transfira os lotes, registre reservas e libere o saldo antes do consumo. A produção utiliza o estoque principal livre.',
+      ),
+      step(
+        'estoque.html',
         '#spreadsheet-open',
         'Exporte ou edite os registros',
         'Use Exportar Excel, Exportar CSV ou Editar planilha atual. As alterações em lote só são aplicadas após a confirmação.',
@@ -361,7 +367,7 @@ export const guides = [
         'compras.html',
         '#purchases',
         'Confira e receba',
-        'Confirme apenas após a chegada da mercadoria. O recebimento integral atualiza estoque e cria a conta a pagar.',
+        'Confirme apenas as quantidades realmente recebidas. O saldo fica pendente para nova conferência; cada recebimento atualiza o estoque e gera a conta correspondente. Para devolver, selecione o recebimento, a quantidade e o motivo; confira o crédito financeiro.',
       ),
     ],
   },

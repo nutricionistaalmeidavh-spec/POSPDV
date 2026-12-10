@@ -1,3 +1,4 @@
+import { availableAt, stockAt, MAIN } from './stock-logistics.js';
 import { createHash } from 'node:crypto';
 import { RuleError } from './domain.js';
 const arrays = [
@@ -72,17 +73,51 @@ export function validateBackup(b) {
   assert(
     (s.purchases || []).every(
       (p) =>
-        ['draft', 'received', 'cancelled'].includes(p.status) &&
+        ['draft', 'partial', 'received', 'cancelled'].includes(p.status) &&
         (s.suppliers || []).some((v) => v.id === p.supplierId) &&
         num(p.total) &&
         Array.isArray(p.lines) &&
         p.lines.length > 0 &&
         p.lines.every((l) => num(l.qty) && l.qty > 0 && num(l.cost) && num(l.total)) &&
         p.lines.reduce((n, l) => n + l.total, 0) === p.total &&
-        (p.status !== 'received' || s.accounts.some((a) => a.id === p.accountId && a.purchaseId === p.id)),
+        (p.status !== 'received' || s.accounts.some((a) => a.id === p.accountId && a.purchaseId === p.id)) &&
+        (p.receipts === undefined ||
+          (Array.isArray(p.receipts) &&
+            unique(p.receipts, 'id') &&
+            p.receipts.every(
+              (r) =>
+                Array.isArray(r.lines) &&
+                r.lines.every((l) => num(l.qty) && l.qty > 0 && num(l.total)) &&
+                r.lines.reduce((n, l) => n + l.total, 0) === r.total &&
+                (r.total === 0 ||
+                  s.accounts.some((a) => a.id === r.accountId && a.purchaseId === p.id && a.amount + (a.purchaseReturnOffset || 0) === r.total)),
+            ) &&
+            p.lines.every((l) => {
+              const qty = p.receipts.reduce((n, r) => n + (r.lines.find((x) => x.code === l.code)?.qty || 0), 0);
+              return qty <= l.qty && (p.status !== 'received' || qty === l.qty);
+            }))),
     ),
     'Compras inválidas',
   );
+  for (const key of ['stockLocations', 'stockBins', 'stockTransfers', 'stockReservations']) {
+    if (s[key] !== undefined) assert(Array.isArray(s[key]) && unique(s[key], 'id'), 'Registro logístico inválido: ' + key);
+  }
+  if (s.stockLocations) {
+    assert(s.stockLocations.some((x) => x.id === MAIN && x.active), 'Estoque principal ausente');
+    assert((s.stockBins || []).every((b) => num(b.qty) && b.locationId !== MAIN &&
+      s.stockLocations.some((l) => l.id === b.locationId) && s.ingredients.some((i) => i.code === b.code) &&
+      (b.batchId === null || s.batches.some((l) => l.id === b.batchId && l.code === b.code))), 'Saldo por local inválido');
+    assert((s.stockReservations || []).every((r) => num(r.qty) && r.qty > 0 && ['active', 'released'].includes(r.status) &&
+      s.stockLocations.some((l) => l.id === r.locationId) && s.ingredients.some((i) => i.code === r.code) &&
+      (r.batchId === null || s.batches.some((b) => b.id === r.batchId && b.code === r.code))), 'Reserva inválida');
+    for (const i of s.ingredients) {
+      for (const batchId of [null, ...s.batches.filter((b) => b.code === i.code).map((b) => b.id)]) {
+        for (const l of s.stockLocations)
+          assert(stockAt(s, l.id, i.code, batchId) >= 0 && availableAt(s, l.id, i.code, batchId) >= 0,
+            'Reserva ou transferência acima do saldo');
+      }
+    }
+  }
   for (const key of ['bankAccounts', 'bankEntries', 'recurringRules', 'costCenters']) {
     if (s[key] !== undefined) assert(Array.isArray(s[key]) && unique(s[key], 'id'), 'Cadastro financeiro inválido: ' + key);
   }
