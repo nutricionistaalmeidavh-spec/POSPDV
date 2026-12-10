@@ -37,6 +37,7 @@ export async function load() {
           a.hidden = true;
     }
     $('connection').textContent = statusText();
+    if (s.actor?.role !== 'cashier') certificateBanner();
     return s;
   } catch (e) {
     $('connection').textContent = 'Sem conexão';
@@ -97,4 +98,26 @@ export function livePage(refresh, extra = () => true) {
         s === 'live' ? 'Conectado • tempo real' : 'Reconectando • contingência HTTP';
     },
   });
+}
+
+// Aviso global ao administrador quando o certificado da rede local está vencendo ou vencido.
+async function certificateBanner() {
+  try {
+    const r = await fetch('/api/lan');
+    if (!r.ok) return;
+    const c = await r.json(),
+      cert = c.certificate;
+    if (!c.enabled || !cert || !(cert.expired || cert.expiringSoon)) return;
+    if (document.getElementById('cert-banner')) return;
+    const b = document.createElement('a');
+    b.id = 'cert-banner';
+    b.href = 'configuracoes.html';
+    b.setAttribute('role', 'alert');
+    b.style.cssText =
+      'display:block;padding:10px 16px;background:#fdeee2;color:#8a3a06;font-weight:600;text-decoration:none;border-bottom:1px solid #f3c7a5';
+    b.textContent = cert.expired
+      ? 'Certificado da rede local VENCIDO: tablets e telas da cozinha não conectam. Clique para renovar.'
+      : 'Certificado da rede local vence em ' + cert.daysLeft + ' dias. Clique para renovar.';
+    document.body.prepend(b);
+  } catch {}
 }

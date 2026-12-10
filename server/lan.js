@@ -18,14 +18,39 @@ export function addresses() {
     .filter((x) => x && !x.internal && x.family === 'IPv4' && privateAddress(x.address))
     .map((x) => x.address);
 }
+// 825 dias: limite aceito por Apple/iOS para certificados TLS, inclusive de CA privada.
+export const VALID_DAYS = 825;
+export const WARN_DAYS = 30;
 const file = (d) => join(d, 'lan.json');
+export function certificateStatus(cert, now = Date.now()) {
+  if (!cert) return null;
+  try {
+    const x = new X509Certificate(cert),
+      validTo = Date.parse(x.validTo);
+    const daysLeft = Math.floor((validTo - now) / 86400000);
+    return {
+      validTo: new Date(validTo).toISOString(),
+      daysLeft,
+      expired: validTo <= now,
+      expiringSoon: validTo > now && daysLeft <= WARN_DAYS,
+    };
+  } catch {
+    return { validTo: null, daysLeft: null, expired: true, expiringSoon: false };
+  }
+}
 export function lanConfig(dir) {
   if (!existsSync(file(dir))) return { enabled: false, port: 3211 };
   return JSON.parse(readFileSync(file(dir), 'utf8'));
 }
 export function publicLan(dir) {
   const c = lanConfig(dir);
-  return { enabled: c.enabled, port: c.port, addresses: addresses(), hasCertificate: !!c.cert };
+  return {
+    enabled: c.enabled,
+    port: c.port,
+    addresses: addresses(),
+    hasCertificate: !!c.cert,
+    certificate: certificateStatus(c.cert),
+  };
 }
 export function saveLan(dir, p) {
   if (typeof p.enabled !== 'boolean' || !Number.isInteger(p.port) || p.port < 1024 || p.port > 65535)
@@ -38,7 +63,7 @@ export function saveLan(dir, p) {
     const serial = () => '01' + forge.util.bytesToHex(forge.random.getBytesSync(16));
     const dates = (c) => {
       c.validity.notBefore = new Date(Date.now() - 86400000);
-      c.validity.notAfter = new Date(Date.now() + 365 * 86400000);
+      c.validity.notAfter = new Date(Date.now() + VALID_DAYS * 86400000);
     };
     const rootKeys = forge.pki.rsa.generateKeyPair(2048),
       root = forge.pki.createCertificate();

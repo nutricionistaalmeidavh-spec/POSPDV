@@ -11,6 +11,7 @@ const child = spawn(process.execPath, ['server/index.js'], {
   env: {
     ...process.env,
     POSPDV_LOCAL_AUTH: '0',
+    NODE_ENV: 'test',
     PORT: '0',
     POSPDV_DATA_DIR: dir,
     POSPDV_LAN: '0',

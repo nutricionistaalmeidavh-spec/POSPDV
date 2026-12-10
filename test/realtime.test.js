@@ -42,6 +42,7 @@ test('WebSocket: commit triggers event, waiter authentication and no privileged 
     env: {
       ...process.env,
       POSPDV_LOCAL_AUTH: '0',
+      NODE_ENV: 'test',
       PORT: '0',
       POSPDV_DATA_DIR: dir,
       POSPDV_LAN: '0',

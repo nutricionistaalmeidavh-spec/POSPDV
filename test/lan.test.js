@@ -19,7 +19,14 @@ test('LAN HTTPS + WSS isolates kitchen and revokes live credentials', async (t) 
   saveLan(dir, { enabled: true, port, generate: true });
   const cfg = lanConfig(dir);
   const child = spawn(process.execPath, ['server/index.js'], {
-    env: { ...process.env, POSPDV_LOCAL_AUTH: '0', PORT: '0', POSPDV_DATA_DIR: dir, POSPDV_WAITERS: '' },
+    env: {
+      ...process.env,
+      POSPDV_LOCAL_AUTH: '0',
+      NODE_ENV: 'test',
+      PORT: '0',
+      POSPDV_DATA_DIR: dir,
+      POSPDV_WAITERS: '',
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   let ws;
