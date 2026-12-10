@@ -1,2 +1,21 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {initial,execute} from '../server/domain.js';import {report} from '../server/finance.js';import {pdf,spreadsheet} from '../server/reports.js';import ExcelJS from 'exceljs';
-test('exports genuine PDF and XLSX with numeric amounts',async()=>{const s=initial();execute(s,'cash.open',{opening:0});execute(s,'product.save',{code:'A',name:'Lanche',price:1234});const o=execute(s,'order.open',{});execute(s,'order.add',{id:o.id,code:'A',qty:1});execute(s,'order.pay',{id:o.id,payments:[{method:'pix',amount:1234}]});const r=report(s,0,Date.now()+1000,'1970-01-01','2099-12-31');const p=await pdf(r);assert.equal(p.subarray(0,5).toString(),'%PDF-');const buf=await spreadsheet(r);const w=new ExcelJS.Workbook();await w.xlsx.load(buf);assert.equal(w.getWorksheet('Vendas').getCell('E2').value,12.34);});
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { initial, execute } from '../server/domain.js';
+import { report } from '../server/finance.js';
+import { pdf, spreadsheet } from '../server/reports.js';
+import ExcelJS from 'exceljs';
+test('exports genuine PDF and XLSX with numeric amounts', async () => {
+  const s = initial();
+  execute(s, 'cash.open', { opening: 0 });
+  execute(s, 'product.save', { code: 'A', name: 'Lanche', price: 1234 });
+  const o = execute(s, 'order.open', {});
+  execute(s, 'order.add', { id: o.id, code: 'A', qty: 1 });
+  execute(s, 'order.pay', { id: o.id, payments: [{ method: 'pix', amount: 1234 }] });
+  const r = report(s, 0, Date.now() + 1000, '1970-01-01', '2099-12-31');
+  const p = await pdf(r);
+  assert.equal(p.subarray(0, 5).toString(), '%PDF-');
+  const buf = await spreadsheet(r);
+  const w = new ExcelJS.Workbook();
+  await w.xlsx.load(buf);
+  assert.equal(w.getWorksheet('Vendas').getCell('E2').value, 12.34);
+});

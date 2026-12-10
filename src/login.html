@@ -1,1 +1,57 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POSPDV — Acesso</title><link rel="stylesheet" href="operacao.css"><style>body{margin:0;background:#262626;min-height:100vh;display:grid;place-items:center;font-family:system-ui;color:#262626}.panel{width:min(420px,90vw);padding:28px}.field{margin-bottom:12px}.btn{width:100%}h1{color:#b7470a}#message{color:#9f2222}</style></head><body><main class="panel"><h1>POSPDV</h1><h2 id="title">Entrar</h2><p id="intro">Acesse o caixa com sua credencial.</p><form id="form"><label id="name-field" class="field" hidden>Nome<input name="name" maxlength="120"></label><label class="field">Usuário<input name="username" required autocomplete="username"></label><label class="field">Senha<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label><button class="btn primary">Entrar</button></form><p id="message" role="alert"></p></main><script type="module" src="login.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>POSPDV — Acesso</title>
+    <link rel="stylesheet" href="operacao.css" />
+    <style>
+      body {
+        margin: 0;
+        background: #262626;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        font-family: system-ui;
+        color: #262626;
+      }
+      .panel {
+        width: min(420px, 90vw);
+        padding: 28px;
+      }
+      .field {
+        margin-bottom: 12px;
+      }
+      .btn {
+        width: 100%;
+      }
+      h1 {
+        color: #b7470a;
+      }
+      #message {
+        color: #9f2222;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1>POSPDV</h1>
+      <h2 id="title">Entrar</h2>
+      <p id="intro">Acesse o caixa com sua credencial.</p>
+      <form id="form">
+        <label id="name-field" class="field" hidden>Nome<input name="name" maxlength="120" /></label
+        ><label class="field">Usuário<input name="username" required autocomplete="username" /></label
+        ><label class="field"
+          >Senha<input
+            name="password"
+            type="password"
+            required
+            autocomplete="current-password"
+            maxlength="128" /></label
+        ><button class="btn primary">Entrar</button>
+      </form>
+      <p id="message" role="alert"></p>
+    </main>
+    <script type="module" src="login.js"></script>
+  </body>
+</html>

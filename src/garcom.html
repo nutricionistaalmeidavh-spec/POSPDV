@@ -1,1 +1,105 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POSPDV — Garçom</title><link rel="stylesheet" href="nexus.css"><link rel="stylesheet" href="operacao.css"><style>body{background:#f7f5f2}main{max-width:850px;margin:auto;padding:12px}.touch{min-height:52px}.panel{margin:12px 0}.tablegrid{grid-template-columns:repeat(auto-fill,minmax(105px,1fr))}.product-button{text-align:left}.product-button b{display:block}.product-button small{display:block;margin-top:4px}.menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}</style></head><body><header class="topbar"><b>POSPDV | Garçom</b><div class="grow"></div><span id="actor"></span><span id="live-status" role="status"></span><button id="logout" class="btn" hidden>Sair</button></header><main><p id="feedback" role="status" hidden></p><section id="login" class="panel"><h1>Acesso do garçom</h1><p>Conecte-se ao Wi-Fi interno e utilize a credencial individual fornecida pelo administrador.</p><form id="login-form"><label class="field">Credencial de acesso<input name="token" type="password" autocomplete="off" required></label><button class="btn primary touch" style="margin-top:12px">Entrar</button></form></section><div id="work" hidden><section class="panel"><h2>Mesas</h2><div class="tablegrid" id="tables"></div></section><section class="panel" id="order-panel" hidden><h2 id="order-title"></h2><div id="items"></div><div class="summary-total">Total <strong id="total"></strong></div><div class="actions"><button id="send" class="btn primary touch">Enviar à cozinha</button><button id="close" class="btn touch">Solicitar fechamento</button></div></section><section class="panel" id="catalog" hidden><h2>Cardápio</h2><input id="search" aria-label="Buscar produto" placeholder="Buscar produto"><div class="menu-grid" id="products" style="margin-top:10px"></div></section></div><dialog id="item-dialog"><form id="item-form"><h2 id="item-name"></h2><label class="field">Quantidade<input name="qty" type="number" min="1" max="1000" value="1" required></label><div id="options"></div><label class="field">Observações<textarea name="notes" maxlength="500" placeholder="Sem cebola, por exemplo"></textarea></label><div class="actions" style="margin-top:12px"><button class="btn primary touch">Adicionar</button><button class="btn" type="button" id="cancel-item">Cancelar</button></div></form></dialog></main><script type="module" src="garcom.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>POSPDV — Garçom</title>
+    <link rel="stylesheet" href="nexus.css" />
+    <link rel="stylesheet" href="operacao.css" />
+    <style>
+      body {
+        background: #f7f5f2;
+      }
+      main {
+        max-width: 850px;
+        margin: auto;
+        padding: 12px;
+      }
+      .touch {
+        min-height: 52px;
+      }
+      .panel {
+        margin: 12px 0;
+      }
+      .tablegrid {
+        grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+      }
+      .product-button {
+        text-align: left;
+      }
+      .product-button b {
+        display: block;
+      }
+      .product-button small {
+        display: block;
+        margin-top: 4px;
+      }
+      .menu-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <b>POSPDV | Garçom</b>
+      <div class="grow"></div>
+      <span id="actor"></span><span id="live-status" role="status"></span
+      ><button id="logout" class="btn" hidden>Sair</button>
+    </header>
+    <main>
+      <p id="feedback" role="status" hidden></p>
+      <section id="login" class="panel">
+        <h1>Acesso do garçom</h1>
+        <p>Conecte-se ao Wi-Fi interno e utilize a credencial individual fornecida pelo administrador.</p>
+        <form id="login-form">
+          <label class="field"
+            >Credencial de acesso<input name="token" type="password" autocomplete="off" required /></label
+          ><button class="btn primary touch" style="margin-top: 12px">Entrar</button>
+        </form>
+      </section>
+      <div id="work" hidden>
+        <section class="panel">
+          <h2>Mesas</h2>
+          <div class="tablegrid" id="tables"></div>
+        </section>
+        <section class="panel" id="order-panel" hidden>
+          <h2 id="order-title"></h2>
+          <div id="items"></div>
+          <div class="summary-total">Total <strong id="total"></strong></div>
+          <div class="actions">
+            <button id="send" class="btn primary touch">Enviar à cozinha</button
+            ><button id="close" class="btn touch">Solicitar fechamento</button>
+          </div>
+        </section>
+        <section class="panel" id="catalog" hidden>
+          <h2>Cardápio</h2>
+          <input id="search" aria-label="Buscar produto" placeholder="Buscar produto" />
+          <div class="menu-grid" id="products" style="margin-top: 10px"></div>
+        </section>
+      </div>
+      <dialog id="item-dialog">
+        <form id="item-form">
+          <h2 id="item-name"></h2>
+          <label class="field"
+            >Quantidade<input name="qty" type="number" min="1" max="1000" value="1" required
+          /></label>
+          <div id="options"></div>
+          <label class="field"
+            >Observações<textarea
+              name="notes"
+              maxlength="500"
+              placeholder="Sem cebola, por exemplo"
+            ></textarea>
+          </label>
+          <div class="actions" style="margin-top: 12px">
+            <button class="btn primary touch">Adicionar</button
+            ><button class="btn" type="button" id="cancel-item">Cancelar</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+    <script type="module" src="garcom.js"></script>
+  </body>
+</html>

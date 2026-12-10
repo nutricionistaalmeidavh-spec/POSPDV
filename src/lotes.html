@@ -1,1 +1,143 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POSPDV — Lotes e validade</title><link rel="stylesheet" href="nexus.css"><link rel="stylesheet" href="operacao.css"></head><body class="light"><div class="shell"><div class="brand">POSPDV<small>RESTAURANTE</small></div><header class="topbar"><b>POSPDV | Lotes e validade</b><div class="grow"></div><span id="connection" class="pill" role="status">Conectando…</span></header><nav class="side"><a href="index.html" >Caixa</a><a href="catalogo.html" >Produtos e combos</a><a href="mesas.html" >Mesas</a><a href="comandas.html" >Comandas</a><a href="kds.html" >Cozinha (KDS)</a><a href="estoque.html" class="on" aria-current="page">Estoque</a><a href="fichas.html" >Fichas técnicas</a><a href="delivery.html" >Delivery</a><a href="garcom.html" >Garçons</a><a href="financeiro.html" >Financeiro</a><a href="relatorios.html" >Relatórios e BI</a><a href="equipamentos.html" >Equipamentos</a><a href="configuracoes.html" >Configurações</a></nav><main class="main"><header class="page-head"><div><h1>Lotes e validade</h1><p>Rastreabilidade de alimentos e consumo FEFO: o primeiro a vencer é o primeiro a sair.</p></div><a class="btn" href="estoque.html">Voltar ao estoque</a></header><p id="feedback" role="status" hidden></p><section class="metrics" id="metrics"></section><div class="layout"><section class="panel"><div class="toolbar"><input id="search" aria-label="Buscar lote" placeholder="Buscar ou bipar lote"><select id="status-filter" aria-label="Validade"><option value="">Todos</option><option value="expired">Vencidos</option><option value="soon">Vencem em até 7 dias</option><option value="valid">Válidos</option><option value="empty">Esgotados</option></select><button id="new" class="btn primary">+ Entrada de lote</button></div><div class="listbox"><table><thead><tr><th>Ingrediente / lote</th><th>Fabricação</th><th>Validade</th><th>Saldo</th><th>Status</th><th>Ação</th></tr></thead><tbody id="lots"></tbody></table><p id="empty" class="empty" hidden>Nenhum lote encontrado.</p></div></section><aside class="panel" id="detail"><p class="empty">Selecione um lote.</p></aside></div><dialog id="receive-dialog"><form id="receive-form"><h2>Entrada de lote</h2><label class="field">Ingrediente<select name="code" required></select></label><label class="field">Número do lote<input name="lot" required maxlength="80"></label><div class="formrow"><label class="field">Quantidade (unidade do ingrediente)<input name="qty" type="number" step=".001" min=".001" required></label><label class="field">Custo por unidade (R$)<input name="cost" type="number" step=".01" min="0" required></label></div><div class="formrow"><label class="field">Fabricação<input name="manufactured" type="date" required></label><label class="field">Validade<input name="expires" type="date" required></label></div><div class="actions"><button class="btn primary">Registrar entrada</button><button type="button" id="close-receive" class="btn">Cancelar</button></div></form></dialog><dialog id="discard-dialog"><form id="discard-form"><h2>Descarte de lote</h2><label class="field">Quantidade<input name="qty" type="number" min=".001" step=".001" required></label><label class="field">Motivo<textarea name="reason" maxlength="400" required></textarea></label><div class="actions"><button class="btn danger">Registrar descarte</button><button type="button" id="close-discard" class="btn">Cancelar</button></div></form></dialog><dialog id="label-dialog"><form id="label-form"><h2>Etiqueta de alimento</h2><div class="formrow"><label class="field">Largura (mm)<input name="width" type="number" min="40" max="100" value="60" required></label><label class="field">Altura (mm)<input name="height" type="number" min="30" max="100" value="40" required></label><label class="field">Cópias<input name="copies" type="number" min="1" max="100" value="1" required></label></div><div class="actions"><button class="btn primary">Imprimir etiqueta</button><button type="button" id="close-label" class="btn">Cancelar</button></div></form></dialog></main></div><script type="module" src="lotes.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>POSPDV — Lotes e validade</title>
+    <link rel="stylesheet" href="nexus.css" />
+    <link rel="stylesheet" href="operacao.css" />
+  </head>
+  <body class="light">
+    <div class="shell">
+      <div class="brand">POSPDV<small>RESTAURANTE</small></div>
+      <header class="topbar">
+        <b>POSPDV | Lotes e validade</b>
+        <div class="grow"></div>
+        <span id="connection" class="pill" role="status">Conectando…</span>
+      </header>
+      <nav class="side">
+        <a href="index.html">Caixa</a><a href="catalogo.html">Produtos e combos</a
+        ><a href="mesas.html">Mesas</a><a href="comandas.html">Comandas</a><a href="kds.html">Cozinha (KDS)</a
+        ><a href="estoque.html" class="on" aria-current="page">Estoque</a
+        ><a href="fichas.html">Fichas técnicas</a><a href="delivery.html">Delivery</a
+        ><a href="garcom.html">Garçons</a><a href="financeiro.html">Financeiro</a
+        ><a href="relatorios.html">Relatórios e BI</a><a href="equipamentos.html">Equipamentos</a
+        ><a href="configuracoes.html">Configurações</a>
+      </nav>
+      <main class="main">
+        <header class="page-head">
+          <div>
+            <h1>Lotes e validade</h1>
+            <p>Rastreabilidade de alimentos e consumo FEFO: o primeiro a vencer é o primeiro a sair.</p>
+          </div>
+          <a class="btn" href="estoque.html">Voltar ao estoque</a>
+        </header>
+        <p id="feedback" role="status" hidden></p>
+        <section class="metrics" id="metrics"></section>
+        <div class="layout">
+          <section class="panel">
+            <div class="toolbar">
+              <input id="search" aria-label="Buscar lote" placeholder="Buscar ou bipar lote" /><select
+                id="status-filter"
+                aria-label="Validade"
+              >
+                <option value="">Todos</option>
+                <option value="expired">Vencidos</option>
+                <option value="soon">Vencem em até 7 dias</option>
+                <option value="valid">Válidos</option>
+                <option value="empty">Esgotados</option></select
+              ><button id="new" class="btn primary">+ Entrada de lote</button>
+            </div>
+            <div class="listbox">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Ingrediente / lote</th>
+                    <th>Fabricação</th>
+                    <th>Validade</th>
+                    <th>Saldo</th>
+                    <th>Status</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="lots"></tbody>
+              </table>
+              <p id="empty" class="empty" hidden>Nenhum lote encontrado.</p>
+            </div>
+          </section>
+          <aside class="panel" id="detail"><p class="empty">Selecione um lote.</p></aside>
+        </div>
+        <dialog id="receive-dialog">
+          <form id="receive-form">
+            <h2>Entrada de lote</h2>
+            <label class="field">Ingrediente<select name="code" required></select></label
+            ><label class="field">Número do lote<input name="lot" required maxlength="80" /></label>
+            <div class="formrow">
+              <label class="field"
+                >Quantidade (unidade do ingrediente)<input
+                  name="qty"
+                  type="number"
+                  step=".001"
+                  min=".001"
+                  required /></label
+              ><label class="field"
+                >Custo por unidade (R$)<input name="cost" type="number" step=".01" min="0" required
+              /></label>
+            </div>
+            <div class="formrow">
+              <label class="field">Fabricação<input name="manufactured" type="date" required /></label
+              ><label class="field">Validade<input name="expires" type="date" required /></label>
+            </div>
+            <div class="actions">
+              <button class="btn primary">Registrar entrada</button
+              ><button type="button" id="close-receive" class="btn">Cancelar</button>
+            </div>
+          </form>
+        </dialog>
+        <dialog id="discard-dialog">
+          <form id="discard-form">
+            <h2>Descarte de lote</h2>
+            <label class="field"
+              >Quantidade<input name="qty" type="number" min=".001" step=".001" required /></label
+            ><label class="field">Motivo<textarea name="reason" maxlength="400" required></textarea></label>
+            <div class="actions">
+              <button class="btn danger">Registrar descarte</button
+              ><button type="button" id="close-discard" class="btn">Cancelar</button>
+            </div>
+          </form>
+        </dialog>
+        <dialog id="label-dialog">
+          <form id="label-form">
+            <h2>Etiqueta de alimento</h2>
+            <div class="formrow">
+              <label class="field"
+                >Largura (mm)<input
+                  name="width"
+                  type="number"
+                  min="40"
+                  max="100"
+                  value="60"
+                  required /></label
+              ><label class="field"
+                >Altura (mm)<input
+                  name="height"
+                  type="number"
+                  min="30"
+                  max="100"
+                  value="40"
+                  required /></label
+              ><label class="field"
+                >Cópias<input name="copies" type="number" min="1" max="100" value="1" required
+              /></label>
+            </div>
+            <div class="actions">
+              <button class="btn primary">Imprimir etiqueta</button
+              ><button type="button" id="close-label" class="btn">Cancelar</button>
+            </div>
+          </form>
+        </dialog>
+      </main>
+    </div>
+    <script type="module" src="lotes.js"></script>
+  </body>
+</html>

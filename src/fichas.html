@@ -1,1 +1,90 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POSPDV — Fichas técnicas e CMV</title><link rel="stylesheet" href="nexus.css"><link rel="stylesheet" href="operacao.css"></head><body class="light"><div class="shell"><div class="brand">POSPDV<small>RESTAURANTE</small></div><header class="topbar"><b>POSPDV | Fichas técnicas e CMV</b><div class="grow"></div><span id="connection" class="pill" role="status">Conectando…</span></header><nav class="side"><a href="index.html" >Caixa</a><a href="catalogo.html" >Produtos e combos</a><a href="mesas.html" >Mesas</a><a href="comandas.html" >Comandas</a><a href="kds.html" >Cozinha (KDS)</a><a href="estoque.html" >Estoque</a><a href="fichas.html" class="on" aria-current="page">Fichas técnicas</a><a href="delivery.html" >Delivery</a><a href="garcom.html" >Garçons</a><a href="financeiro.html" >Financeiro</a><a href="relatorios.html" >Relatórios e BI</a><a href="equipamentos.html" >Equipamentos</a><a href="configuracoes.html" >Configurações</a></nav><main class="main"><header class="page-head"><div><h1>Fichas técnicas e CMV</h1><p>Defina rendimento, consumo de ingredientes e custo por porção.</p></div></header><p id="feedback" role="status" hidden></p><section id="metrics" class="metrics"></section><div class="layout"><section class="panel"><h2>Produtos e custos estimados</h2><div class="listbox"><table><thead><tr><th>Produto</th><th>Preço</th><th>Custo base</th><th>CMV estimado</th><th>Ação</th></tr></thead><tbody id="products"></tbody></table></div><p class="muted">CMV estimado usa custo médio atual dos ingredientes; não inclui despesas fixas. Combos somam as fichas dos componentes.</p></section><section class="panel"><h2>Editar ficha</h2><form id="recipe-form"><label class="field">Produto / adicional<select name="code" id="recipe-code" required></select></label><label class="field" style="margin-top:10px">Rendimento (unidades ou kg do produto)<input name="yield" type="number" min=".001" max="10000" step=".001" value="1" required></label><div id="ingredients" style="margin:12px 0"></div><div class="actions"><button id="add" class="btn" type="button">+ Ingrediente</button><button class="btn primary">Salvar ficha</button></div></form><p class="muted">Quantidade de cada ingrediente referente ao lote inteiro, na unidade de estoque cadastrada. A baixa ocorre no envio à cozinha.</p><div class="detail-line">Custo estimado por rendimento <b id="estimate">—</b></div></section></div></main></div><script type="module" src="fichas.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>POSPDV — Fichas técnicas e CMV</title>
+    <link rel="stylesheet" href="nexus.css" />
+    <link rel="stylesheet" href="operacao.css" />
+  </head>
+  <body class="light">
+    <div class="shell">
+      <div class="brand">POSPDV<small>RESTAURANTE</small></div>
+      <header class="topbar">
+        <b>POSPDV | Fichas técnicas e CMV</b>
+        <div class="grow"></div>
+        <span id="connection" class="pill" role="status">Conectando…</span>
+      </header>
+      <nav class="side">
+        <a href="index.html">Caixa</a><a href="catalogo.html">Produtos e combos</a
+        ><a href="mesas.html">Mesas</a><a href="comandas.html">Comandas</a><a href="kds.html">Cozinha (KDS)</a
+        ><a href="estoque.html">Estoque</a
+        ><a href="fichas.html" class="on" aria-current="page">Fichas técnicas</a
+        ><a href="delivery.html">Delivery</a><a href="garcom.html">Garçons</a
+        ><a href="financeiro.html">Financeiro</a><a href="relatorios.html">Relatórios e BI</a
+        ><a href="equipamentos.html">Equipamentos</a><a href="configuracoes.html">Configurações</a>
+      </nav>
+      <main class="main">
+        <header class="page-head">
+          <div>
+            <h1>Fichas técnicas e CMV</h1>
+            <p>Defina rendimento, consumo de ingredientes e custo por porção.</p>
+          </div>
+        </header>
+        <p id="feedback" role="status" hidden></p>
+        <section id="metrics" class="metrics"></section>
+        <div class="layout">
+          <section class="panel">
+            <h2>Produtos e custos estimados</h2>
+            <div class="listbox">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Produto</th>
+                    <th>Preço</th>
+                    <th>Custo base</th>
+                    <th>CMV estimado</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="products"></tbody>
+              </table>
+            </div>
+            <p class="muted">
+              CMV estimado usa custo médio atual dos ingredientes; não inclui despesas fixas. Combos somam as
+              fichas dos componentes.
+            </p>
+          </section>
+          <section class="panel">
+            <h2>Editar ficha</h2>
+            <form id="recipe-form">
+              <label class="field"
+                >Produto / adicional<select name="code" id="recipe-code" required></select></label
+              ><label class="field" style="margin-top: 10px"
+                >Rendimento (unidades ou kg do produto)<input
+                  name="yield"
+                  type="number"
+                  min=".001"
+                  max="10000"
+                  step=".001"
+                  value="1"
+                  required
+              /></label>
+              <div id="ingredients" style="margin: 12px 0"></div>
+              <div class="actions">
+                <button id="add" class="btn" type="button">+ Ingrediente</button
+                ><button class="btn primary">Salvar ficha</button>
+              </div>
+            </form>
+            <p class="muted">
+              Quantidade de cada ingrediente referente ao lote inteiro, na unidade de estoque cadastrada. A
+              baixa ocorre no envio à cozinha.
+            </p>
+            <div class="detail-line">Custo estimado por rendimento <b id="estimate">—</b></div>
+          </section>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="fichas.js"></script>
+  </body>
+</html>
