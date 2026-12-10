@@ -49,7 +49,10 @@ export async function installOnboarding() {
   welcome.setAttribute('aria-label', 'Boas-vindas ao POSPDV');
   const dialog = element('dialog', 'ob-center');
   dialog.setAttribute('aria-labelledby', 'ob-center-title');
-  document.body.append(launcher, panel, welcome, dialog);
+  const header = document.querySelector('header.topbar, header.top');
+  if (header) header.append(launcher);
+  else document.body.append(launcher);
+  document.body.append(panel, welcome, dialog);
 
   function save() {
     try {
@@ -71,7 +74,7 @@ export async function installOnboarding() {
       for (let parent = node.parentElement; parent; parent = parent.parentElement) {
         if (parent.tagName === 'DETAILS') parent.open = true;
         if (parent.classList.contains('collapse-body') && parent.hidden) {
-          parent.parentElement.querySelector('.collapse-head button')?.click();
+          parent.parentElement.querySelector('.collapse-toggle')?.click();
         }
       }
     }
@@ -79,6 +82,8 @@ export async function installOnboarding() {
     marked = node;
     node.classList.add('ob-target');
     if (scroll) node.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const rect = node.getBoundingClientRect();
+    panel.classList.toggle('ob-left', rect.left > innerWidth / 2);
     return true;
   }
 
@@ -91,7 +96,11 @@ export async function installOnboarding() {
   function showWelcome() {
     welcome.replaceChildren(
       element('strong', '', 'Bem-vindo ao POSPDV'),
-      element('p', '', 'Conheça o sistema no seu ritmo. Você pode pular, continuar depois ou abrir um guia sempre que precisar.'),
+      element(
+        'p',
+        '',
+        'Conheça o sistema no seu ritmo. Você pode pular, continuar depois ou abrir um guia sempre que precisar.',
+      ),
     );
     const actions = element('div', 'ob-actions');
     actions.append(
@@ -119,11 +128,18 @@ export async function installOnboarding() {
     top.append(title, button('Fechar', () => dialog.close()));
     dialog.append(
       top,
-      element('p', '', 'Escolha uma ação. Os guias orientam os controles reais; nunca criam registros nem confirmam operações por você.'),
+      element(
+        'p',
+        '',
+        'Escolha uma ação. Os guias orientam os controles reais; nunca criam registros nem confirmam operações por você.',
+      ),
       element('p', 'ob-muted', progress.completed.length + ' de ' + allowed.length + ' guias concluídos'),
     );
     const list = element('div', 'ob-grid');
-    const ordered = [...allowed].sort((a, b) => Number(b.steps.some((s) => s.page === page())) - Number(a.steps.some((s) => s.page === page())));
+    const ordered = [...allowed].sort(
+      (a, b) =>
+        Number(b.steps.some((s) => s.page === page())) - Number(a.steps.some((s) => s.page === page())),
+    );
     for (const guide of ordered) {
       const card = element('section', 'ob-card');
       const done = progress.completed.includes(guide.id);
@@ -165,7 +181,7 @@ export async function installOnboarding() {
   }
 
   dialog.addEventListener('close', () => {
-    if (focusBefore?.isConnected) focusBefore.focus();
+    if (panel.hidden && focusBefore?.isConnected) focusBefore.focus();
   });
 
   function start(id, resume = false) {
@@ -202,7 +218,9 @@ export async function installOnboarding() {
     bar.max = guide.steps.length;
     bar.value = progress.step + 1;
     bar.setAttribute('aria-label', 'Etapa atual');
-    panel.append(heading, bar, element('h3', '', step.title), element('p', '', step.text));
+    const stepTitle = element('h3', '', step.title);
+    stepTitle.tabIndex = -1;
+    panel.append(heading, bar, stepTitle, element('p', '', step.text));
     const actions = element('div', 'ob-actions');
     const back = button('Voltar', () => {
       progress.step--;
@@ -219,7 +237,13 @@ export async function installOnboarding() {
     } else {
       const found = highlight(step.target, scroll);
       if (!found) {
-        panel.append(element('small', 'ob-muted', 'Se o controle não estiver disponível, confira as permissões e o estado da tela. Você pode continuar ou pausar.'));
+        panel.append(
+          element(
+            'small',
+            'ob-muted',
+            'Se o controle não estiver disponível, confira as permissões e o estado da tela. Você pode continuar ou pausar.',
+          ),
+        );
       }
       actions.append(button('Localizar', () => highlight(step.target, true)));
       const last = progress.step === guide.steps.length - 1;
@@ -239,12 +263,22 @@ export async function installOnboarding() {
       }, true));
     }
     panel.append(actions);
+    if (scroll) stepTitle.focus({ preventScroll: true });
     save();
   }
 
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !dialog.open && !document.querySelector('dialog[open]') && !panel.hidden) pause();
-  });
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (dialog.open && (/^F(?:[2-9]|1[0-2])$/.test(event.key) || event.key === 'Delete')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+      if (event.key === 'Escape' && !dialog.open && !document.querySelector('dialog[open]') && !panel.hidden)
+        pause();
+    },
+    true,
+  );
   render();
   if (page() === 'index.html' && status.required && !progress.welcomed && progress.hints) showWelcome();
 }
