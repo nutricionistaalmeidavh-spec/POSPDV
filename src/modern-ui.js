@@ -321,6 +321,4 @@ if (document.querySelector('.shell, .app'))
 
 const onboardingPage = location.pathname.split('/').pop() || 'index.html';
 if (routes[onboardingPage] && onboardingPage !== 'garcom.html' && document.querySelector('.shell, .app'))
-  import('./onboarding.js')
-    .then(({ installOnboarding }) => installOnboarding())
-    .catch(() => {});
+  import('./onboarding.js').then(({ installOnboarding }) => installOnboarding()).catch(() => {});
