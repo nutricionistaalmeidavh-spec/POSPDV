@@ -10,12 +10,15 @@ export function migrateLegacyPurchases(s) {
     let reason = '';
     if (!a || a.cancelled || a.kind !== 'payable' || a.amount !== p.total || a.receiptId)
       reason = 'Conta original ausente ou divergente';
-    if (!Number.isSafeInteger(p.receivedAt) || !p.lines?.length ||
-        p.lines.reduce((n, l) => n + l.total, 0) !== p.total)
+    if (
+      !Number.isSafeInteger(p.receivedAt) ||
+      !p.lines?.length ||
+      p.lines.reduce((n, l) => n + l.total, 0) !== p.total
+    )
       reason = 'Dados originais do recebimento incompletos';
     for (const l of p.lines || []) {
-      const matches = s.movements.filter((m) =>
-        m.purchaseId === p.id && m.code === l.code && m.kind === 'purchase' && m.delta === l.qty,
+      const matches = s.movements.filter(
+        (m) => m.purchaseId === p.id && m.code === l.code && m.kind === 'purchase' && m.delta === l.qty,
       );
       const batches = l.lot
         ? s.batches.filter((b) => b.purchaseId === p.id && b.code === l.code && b.lot === l.lot)

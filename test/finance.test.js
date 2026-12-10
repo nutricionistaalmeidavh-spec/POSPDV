@@ -60,7 +60,10 @@ test('Fechamento cego exige contagem independente e grava diferenças por métod
   const shift = cmd(s, 'cash.open', { opening: 100 });
   assert.equal(shift.blind, true);
   assert.throws(() => cmd(s, 'cash.close', { counted: 100 }), /contagem/);
-  const closed = cmd(s, 'cash.close', { counted: 90, counts: { cash: 90, pix: 0, credit: 0, debit: 0, other: 0 } });
+  const closed = cmd(s, 'cash.close', {
+    counted: 90,
+    counts: { cash: 90, pix: 0, credit: 0, debit: 0, other: 0 },
+  });
   assert.equal(closed.reconciliation.find((r) => r.method === 'cash').difference, -10);
   assert.equal(closed.reconciliation.length, 5);
 });

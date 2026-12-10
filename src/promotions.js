@@ -102,7 +102,7 @@ export function promotionDiscounts(items, rules = []) {
   while (pending.length) {
     const component = [pending.shift()];
     const indices = new Set(component[0].req.map((r) => r.index));
-    for (let changed = true; changed;) {
+    for (let changed = true; changed; ) {
       changed = false;
       for (let i = pending.length - 1; i >= 0; i--) {
         if (!pending[i].req.some((r) => indices.has(r.index))) continue;
@@ -121,8 +121,7 @@ export function promotionDiscounts(items, rules = []) {
     const memo = new Map();
     let work = 0;
     function solve(k, left) {
-      if (k === local.length)
-        return { cost: sum(left.map((q, i) => groups[ids[i]].costs[q])), copies: [] };
+      if (k === local.length) return { cost: sum(left.map((q, i) => groups[ids[i]].costs[q])), copies: [] };
       const key = k + ':' + left.join(',');
       const prior = memo.get(key);
       if (prior) return prior;
@@ -130,7 +129,8 @@ export function promotionDiscounts(items, rules = []) {
       const max = Math.min(...kit.req.map((r) => Math.floor(left[r.local] / r.qty)));
       let answer;
       for (let count = 0; count <= max; count++) {
-        if (++work > 200000) throw Error('Combinação promocional excede o limite de cálculo; revise as regras.');
+        if (++work > 200000)
+          throw Error('Combinação promocional excede o limite de cálculo; revise as regras.');
         const remaining = left.slice();
         kit.req.forEach((r) => (remaining[r.local] -= r.qty * count));
         const next = solve(k + 1, remaining);

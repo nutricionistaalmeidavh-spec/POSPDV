@@ -19,7 +19,10 @@ test('Cópia SQLite preserva o estado confirmado e não sobrescreve um arquivo e
     store.command('product.save', { code: 'B', name: 'B', price: 200 });
     const restored = createStore(path);
     try {
-      assert.deepEqual(restored.read().products.map((p) => p.code), ['A']);
+      assert.deepEqual(
+        restored.read().products.map((p) => p.code),
+        ['A'],
+      );
       restored.checkIntegrity();
     } finally {
       restored.close();

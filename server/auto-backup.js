@@ -29,7 +29,9 @@ export function automaticBackup(store, dir, now = new Date(), manual = false) {
     .reverse();
   for (const name of files.slice(retention(settings))) rmSync(join(folder, name));
   const native = readdirSync(folder)
-    .filter((name) => /^POSPDV-\d{4}-\d{2}-\d{2}\.sqlite$/.test(name) && lstatSync(join(folder, name)).isFile())
+    .filter(
+      (name) => /^POSPDV-\d{4}-\d{2}-\d{2}\.sqlite$/.test(name) && lstatSync(join(folder, name)).isFile(),
+    )
     .sort()
     .reverse();
   for (const name of native.slice(retention(settings))) rmSync(join(folder, name));
@@ -52,7 +54,10 @@ export function backupStatus(dir, settings = {}) {
   return {
     nativeFiles: existsSync(folder)
       ? readdirSync(folder)
-          .filter((name) => /^POSPDV-\d{4}-\d{2}-\d{2}\.sqlite$/.test(name) && lstatSync(join(folder, name)).isFile())
+          .filter(
+            (name) =>
+              /^POSPDV-\d{4}-\d{2}-\d{2}\.sqlite$/.test(name) && lstatSync(join(folder, name)).isFile(),
+          )
           .sort()
           .reverse()
       : [],

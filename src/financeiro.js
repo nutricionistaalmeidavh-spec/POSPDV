@@ -50,24 +50,24 @@ function render() {
   $('shift').innerHTML = blind
     ? '<p>Fechamento cego ativo. Informe os valores conferidos sem consultar o saldo esperado.</p>'
     : open
-    ? '<p>Aberto em ' +
-      dt(open.openedAt) +
-      '</p><div class="summary-total">Dinheiro esperado <strong>' +
-      money(summary.expected) +
-      '</strong></div><div class="detail-line">Saldo inicial <b>' +
-      money(open.opening) +
-      '</b></div>' +
-      Object.entries(summary.payments)
-        .map(([k, v]) => '<div class="detail-line">' + methods[k] + '<b>' + money(v) + '</b></div>')
-        .join('') +
-      '<div class="detail-line">Suprimentos <b>' +
-      money(summary.supplies) +
-      '</b></div><div class="detail-line">Sangrias <b>' +
-      money(summary.withdrawals) +
-      '</b></div><div class="detail-line">Liquidações em dinheiro (líquido) <b>' +
-      money(summary.cashSettled) +
-      '</b></div>'
-    : '<p class="empty">Abra o turno antes de receber pagamentos.</p>';
+      ? '<p>Aberto em ' +
+        dt(open.openedAt) +
+        '</p><div class="summary-total">Dinheiro esperado <strong>' +
+        money(summary.expected) +
+        '</strong></div><div class="detail-line">Saldo inicial <b>' +
+        money(open.opening) +
+        '</b></div>' +
+        Object.entries(summary.payments)
+          .map(([k, v]) => '<div class="detail-line">' + methods[k] + '<b>' + money(v) + '</b></div>')
+          .join('') +
+        '<div class="detail-line">Suprimentos <b>' +
+        money(summary.supplies) +
+        '</b></div><div class="detail-line">Sangrias <b>' +
+        money(summary.withdrawals) +
+        '</b></div><div class="detail-line">Liquidações em dinheiro (líquido) <b>' +
+        money(summary.cashSettled) +
+        '</b></div>'
+      : '<p class="empty">Abra o turno antes de receber pagamentos.</p>';
   const actions = $('shift-actions');
   actions.replaceChildren();
   if (open)
@@ -87,7 +87,9 @@ function render() {
         '</td><td>' +
         dt(sh.closedAt) +
         '</td><td>' +
-        (sh.blind && sh.closedAt == null && cashier ? 'Oculto' : money(sh.expected ?? snapshot.shiftSummaries.find((x) => x.id === sh.id)?.expected ?? 0)) +
+        (sh.blind && sh.closedAt == null && cashier
+          ? 'Oculto'
+          : money(sh.expected ?? snapshot.shiftSummaries.find((x) => x.id === sh.id)?.expected ?? 0)) +
         '</td><td>' +
         (sh.counted == null ? '—' : money(sh.counted)) +
         '</td><td>' +
@@ -386,10 +388,14 @@ function cash(kind) {
 $('cash-form').onsubmit = locked(async (e) => {
   const v = new FormData(e.target),
     n = cents(v.get('amount'));
-  const counts = $('cash-counts').hidden ? undefined : {
-    cash: n,
-    ...Object.fromEntries(['pix', 'credit', 'debit', 'other'].map((m) => [m, Math.round(Number(v.get('count-' + m)) * 100)])),
-  };
+  const counts = $('cash-counts').hidden
+    ? undefined
+    : {
+        cash: n,
+        ...Object.fromEntries(
+          ['pix', 'credit', 'debit', 'other'].map((m) => [m, Math.round(Number(v.get('count-' + m)) * 100)]),
+        ),
+      };
   const result = await act(
     mode === 'open' ? 'cash.open' : mode === 'close' ? 'cash.close' : 'cash.move',
     mode === 'open'
@@ -400,7 +406,14 @@ $('cash-form').onsubmit = locked(async (e) => {
   );
   $('cash-dialog').close();
   await refresh();
-  feedback(result?.reconciliation ? 'Fechamento confirmado. ' + result.reconciliation.map((r) => methods[r.method] + ': diferença ' + money(r.difference)).join(' · ') : 'Caixa atualizado.');
+  feedback(
+    result?.reconciliation
+      ? 'Fechamento confirmado. ' +
+          result.reconciliation
+            .map((r) => methods[r.method] + ': diferença ' + money(r.difference))
+            .join(' · ')
+      : 'Caixa atualizado.',
+  );
 });
 const categories = {
   payable: {

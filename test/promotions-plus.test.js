@@ -53,13 +53,40 @@ test('Promoção automática preserva preço base e é refeita ao remover item',
 });
 
 test('Combina dois kits diferentes com SKU compartilhado sem consumir a mesma unidade duas vezes', () => {
-  const items = ['A', 'B', 'C'].map((code) => ({ code, qty: code === 'B' ? 2 : 1, price: 100, total: code === 'B' ? 200 : 100 }));
+  const items = ['A', 'B', 'C'].map((code) => ({
+    code,
+    qty: code === 'B' ? 2 : 1,
+    price: 100,
+    total: code === 'B' ? 200 : 100,
+  }));
   const rules = [
-    { kind: 'bundle', active: true, price: 120, items: [{ code: 'A', qty: 1 }, { code: 'B', qty: 1 }] },
-    { kind: 'bundle', active: true, price: 130, items: [{ code: 'B', qty: 1 }, { code: 'C', qty: 1 }] },
+    {
+      kind: 'bundle',
+      active: true,
+      price: 120,
+      items: [
+        { code: 'A', qty: 1 },
+        { code: 'B', qty: 1 },
+      ],
+    },
+    {
+      kind: 'bundle',
+      active: true,
+      price: 130,
+      items: [
+        { code: 'B', qty: 1 },
+        { code: 'C', qty: 1 },
+      ],
+    },
   ];
-  assert.equal(promotionDiscounts(items, rules).reduce((n, v) => n + v, 0), 150);
+  assert.equal(
+    promotionDiscounts(items, rules).reduce((n, v) => n + v, 0),
+    150,
+  );
   items[1].qty = 1;
   items[1].total = 100;
-  assert.equal(promotionDiscounts(items, rules).reduce((n, v) => n + v, 0), 80);
+  assert.equal(
+    promotionDiscounts(items, rules).reduce((n, v) => n + v, 0),
+    80,
+  );
 });

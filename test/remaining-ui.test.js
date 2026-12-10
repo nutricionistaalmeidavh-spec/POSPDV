@@ -32,7 +32,10 @@ test('backup automático mantém uma cópia atualizada por dia', () => {
     const files = readdirSync(join(dir, 'backups')).sort();
     assert.deepEqual(files, ['POSPDV-2026-12-10.json', 'POSPDV-2026-12-10.sqlite']);
     assert.equal(backupStatus(dir, store.read().settings).retention, 7);
-    assert.equal(validateBackup(JSON.parse(readFileSync(join(dir, 'backups', files[0]), 'utf8'))).products[0].code, 'A');
+    assert.equal(
+      validateBackup(JSON.parse(readFileSync(join(dir, 'backups', files[0]), 'utf8'))).products[0].code,
+      'A',
+    );
   } finally {
     store.close();
     rmSync(dir, { recursive: true, force: true });

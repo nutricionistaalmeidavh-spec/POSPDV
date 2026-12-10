@@ -400,7 +400,8 @@ function handler(secure = false) {
               ? Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)]))
               : {},
           shiftSummaries: shiftSummaries(s, view.shifts, store.shiftTotals()).map((summary) =>
-            user.role === 'cashier' && view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
+            user.role === 'cashier' &&
+            view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
               ? { id: summary.id, blind: true }
               : summary,
           ),
@@ -522,8 +523,7 @@ function handler(secure = false) {
         const status = backupStatus(dir);
         if (status.nativeFiles.includes(name))
           return download(res, readFileSync(join(dir, 'backups', name)), 'application/octet-stream', name);
-        if (!status.files.includes(name))
-          return json(res, 404, { error: 'Backup não encontrado' });
+        if (!status.files.includes(name)) return json(res, 404, { error: 'Backup não encontrado' });
         return download(res, readFileSync(join(dir, 'backups', name), 'utf8'), 'application/json', name);
       }
       if (path === '/api/backup' && req.method === 'GET') {
