@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { execute, RuleError } from './domain.js';
+import { execute, RuleError, total } from './domain.js';
 export function parseTokens(raw = '') {
   if (!raw) return [];
   let v;
@@ -56,13 +56,13 @@ export function waiterCommand(s, action, p, actor, now = Date.now(), waiterId = 
   } else if (!s.orders.some((o) => o.id === p.id && o.status === 'open' && (o.table || o.card)))
     throw new RuleError('Comanda indisponível');
   const out = execute(s, action, p, now);
-  if (action === 'order.open') {
+  if (action === 'order.open' || (action === 'order.add' && !out.waiter)) {
     out.waiter = actor;
     out.waiterId = waiterId;
     out.serviceBps = s.settings.serviceBps ?? 0;
     out.serviceEnabled = out.serviceBps > 0;
     out.serviceMode = s.settings.serviceMode || 'individual';
-    out.serviceFee = 0;
+    total(out);
   }
   s.events.at(-1).actor = actor;
   if (action === 'order.add') {
