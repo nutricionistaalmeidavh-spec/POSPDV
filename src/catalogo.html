@@ -44,6 +44,7 @@
             <h1>Produtos e combos</h1>
             <p>Cadastre o cardápio, preços, adicionais e estações de preparo.</p>
           </div>
+          <button type="button" class="btn" id="spreadsheet-open" hidden>Planilhas</button>
         </header>
         <p id="feedback" role="status" aria-live="polite" hidden></p>
         <section class="metrics" id="metrics"></section>
@@ -81,19 +82,20 @@
             <h2 id="editor-title">Novo produto</h2>
             <form id="form">
               <div class="formrow">
-                <label class="field">Nome do produto<input name="name" required maxlength="120" /></label
+                <label class="field">Nome do produto (obrigatório)<input name="name" required maxlength="120" /></label
                 ><label class="field"
-                  >Preço (R$)<input name="price" type="number" min="0" max="100000" step="0.01" required
+                  >Preço (R$) (obrigatório)<input name="price" type="number" min="0" max="100000" step="0.01" required
                 /></label>
               </div>
               <label class="field"
-                >Quantidade disponível (opcional)<input
+                >Quantidade disponível (obrigatória)<input
                   name="stockQty"
                   type="number"
                   min="0"
                   max="100000"
                   step="1"
-                  placeholder="Sem controle de quantidade"
+                  required
+                  placeholder="0"
               /></label>
               <details id="advanced" class="group">
                 <summary>Configurações avançadas (opcionais)</summary>
