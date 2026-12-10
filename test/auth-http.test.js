@@ -51,6 +51,15 @@ test('first access, local login, cashier permissions and session revocation', as
   });
   assert.equal(setup.status, 200);
   const admin = setup.headers.get('set-cookie').split(';')[0];
+  const image = 'data:image/png;base64,' + 'A'.repeat(80000);
+  const product = await post(
+    '/api/command',
+    { action: 'product.save', data: { code: 'PHOTO', name: 'Foto', price: 1000, station: 'Nenhum', image } },
+    admin,
+  );
+  assert.equal(product.status, 200);
+  const photoState = await (await get('/api/state', admin)).json();
+  assert.equal(photoState.products.find((p) => p.code === 'PHOTO').image, image);
   assert.equal(
     (await post('/api/auth/setup', { name: 'Admin 2', username: 'admin2', password: 'password-admin' }))
       .status,

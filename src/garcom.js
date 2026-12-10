@@ -1,3 +1,4 @@
+import { offerPairing } from './pairing.js';
 import { startLive } from './realtime.js';
 import { money, escape } from './api.js';
 const $ = (id) => document.getElementById(id);
@@ -228,3 +229,5 @@ function connectLive() {
   });
 }
 if (token) connectLive();
+
+offerPairing('waiter');

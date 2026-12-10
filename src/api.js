@@ -4,8 +4,13 @@ export async function state() {
     location.replace('/login.html');
     throw Error('Sessão encerrada');
   }
-  if (!r.ok) throw Error('Servidor local indisponível');
-  return r.json();
+  const value = await r.json();
+  if (r.status === 403 && value.code === 'LICENSE_REQUIRED') {
+    location.replace('/login.html');
+    throw Error('Ative sua licença');
+  }
+  if (!r.ok) throw Error(value.error || 'Servidor local indisponível');
+  return value;
 }
 // Pede login e senha de um administrador num diálogo próprio (senha mascarada).
 function askApproval(reason) {
@@ -42,6 +47,10 @@ export async function command(action, data = {}) {
       throw Error('Sessão encerrada');
     }
     const v = await r.json();
+    if (r.status === 403 && v.code === 'LICENSE_REQUIRED') {
+      location.replace('/login.html');
+      throw Error('Ative sua licença');
+    }
     if (r.status === 403 && v.approval) {
       if (data.approval) alert(v.error);
       const approval = await askApproval(v.error);

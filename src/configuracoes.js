@@ -56,6 +56,8 @@ async function devices() {
 function show(t) {
   $('token-box').hidden = false;
   $('token').value = t;
+  $('pair-result').hidden = true;
+  $('pair-result').textContent = '';
 }
 $('device-form').onsubmit = locked(async (e) => {
   const v = Object.fromEntries(new FormData(e.target));
@@ -76,6 +78,8 @@ $('copy').onclick = async () => {
 $('hide-token').onclick = () => {
   $('token').value = '';
   $('token-box').hidden = true;
+  $('pair-result').hidden = true;
+  $('pair-result').textContent = '';
 };
 async function lan() {
   const c = await json('/api/lan'),
@@ -112,6 +116,8 @@ async function lan() {
     await lan();
     feedback('Certificado renovado. Reinicie o POSPDV e reinstale nos aparelhos.');
   });
+  $('pair-address').replaceChildren(...c.addresses.map((ip) => new Option(ip, ip)));
+  $('pair-link').disabled = !c.running || !c.addresses.length;
   $('addresses').innerHTML = c.addresses
     .map(
       (ip) =>
@@ -153,7 +159,7 @@ $('restore-form').onsubmit = locked(async (e) => {
   const f = e.target,
     file = f.elements.file.files[0];
   if (f.elements.confirm.value !== 'RESTAURAR') throw Error('Digite RESTAURAR');
-  if (file.size > 45 * 1024 * 1024) throw Error('Arquivo acima de 45 MB');
+  if (file.size > 256 * 1024 * 1024) throw Error('Arquivo acima de 256 MB');
   if (!confirm('Substituir toda a base por este backup?')) return;
   const b = JSON.parse(await file.text());
   await json('/api/restore', { backup: b, confirm: 'RESTAURAR' });
@@ -229,4 +235,39 @@ $('password-form').onsubmit = locked(async (e) => {
   $('password-dialog').close();
   await devices();
   feedback('Senha alterada.');
+});
+
+json('/api/backup/status')
+  .then((status) => {
+    $('auto-backup-status').textContent = status.latest
+      ? 'Último backup automático: ' + status.latest + ' · ' + status.count + ' cópias locais'
+      : 'Backup diário automático habilitado; nenhuma cópia registrada ainda.';
+  })
+  .catch((e) => {
+    $('auto-backup-status').textContent = e.message;
+  });
+
+$('pair-link').onclick = locked(async () => {
+  const result = await json('/api/pairing/create', {
+    token: $('token').value,
+    address: $('pair-address').value,
+  });
+  const output = $('pair-result');
+  output.hidden = false;
+  const field = document.createElement('input');
+  field.readOnly = true;
+  field.value = result.url;
+  field.style.width = '100%';
+  output.replaceChildren(
+    document.createTextNode(
+      'Link de uso único, válido por cinco minutos. Abra no dispositivo com o certificado instalado.',
+    ),
+    field,
+  );
+  try {
+    await navigator.clipboard.writeText(result.url);
+    feedback('Link de pareamento copiado.');
+  } catch {
+    field.select();
+  }
 });
