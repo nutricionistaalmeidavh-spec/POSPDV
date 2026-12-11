@@ -1,6 +1,7 @@
 import { offerPairing } from './pairing.js';
 import { startLive } from './realtime.js';
-import { money, escape } from './api.js';
+import { money, escape, responseRevision } from './api.js';
+import { patchHTML, setText, setFlag } from './dom-patch.js';
 const $ = (id) => document.getElementById(id);
 let token = sessionStorage.getItem('pospdv-waiter') || '',
   snapshot,
@@ -9,6 +10,7 @@ let token = sessionStorage.getItem('pospdv-waiter') || '',
   product = null,
   busy = false,
   live = null;
+let snapshotRevision = null;
 function msg(s, error = false) {
   const d = $('feedback');
   d.hidden = false;
@@ -26,6 +28,7 @@ async function request(path, data) {
     if (r.status === 401) logout();
     throw Error(j.error);
   }
+  if (path === 'state') snapshotRevision = responseRevision(r);
   return j;
 }
 const act = (action, data) => request('command', { action, data });
@@ -34,22 +37,23 @@ function logout() {
   live = null;
   token = '';
   snapshot = null;
+  snapshotRevision = null;
   sessionStorage.removeItem('pospdv-waiter');
-  $('login').hidden = false;
-  $('work').hidden = true;
-  $('logout').hidden = true;
-  $('actor').textContent = '';
-  $('live-status').textContent = '';
+  setFlag($('login'), 'hidden', false);
+  setFlag($('work'), 'hidden', true);
+  setFlag($('logout'), 'hidden', true);
+  setText($('actor'), '');
+  setText($('live-status'), '');
 }
 async function refresh() {
   const current = token;
   const next = await request('state');
   if (current !== token) return;
   snapshot = next;
-  $('login').hidden = true;
-  $('work').hidden = false;
-  $('logout').hidden = false;
-  $('actor').textContent = snapshot.actor;
+  setFlag($('login'), 'hidden', true);
+  setFlag($('work'), 'hidden', false);
+  setFlag($('logout'), 'hidden', false);
+  setText($('actor'), snapshot.actor);
   render();
 }
 function run(fn) {
@@ -76,9 +80,10 @@ const order = () =>
       : null;
 function render() {
   if (!snapshot) return;
-  $('tables').innerHTML = snapshot.tables
+  const byTable = new Map(snapshot.orders.filter((o) => o.table).map((o) => [o.table, o]));
+  patchHTML($('tables'), snapshot.tables
     .map((t) => {
-      const o = snapshot.orders.find((o) => o.table === t.id);
+      const o = byTable.get(t.id);
       return (
         '<button class="table-card ' +
         (o ? 'occupied' : t.reserved ? 'reserved' : 'free') +
@@ -93,8 +98,8 @@ function render() {
         '</span></button>'
       );
     })
-    .join('');
-  $('cards').innerHTML = snapshot.orders
+    .join(''));
+  patchHTML($('cards'), snapshot.orders
     .filter((o) => o.card && !o.table)
     .sort((a, b) => a.card.localeCompare(b.card, 'pt-BR', { numeric: true }))
     .map(
@@ -109,16 +114,16 @@ function render() {
         (o.customer ? escape(o.customer) : money(o.total)) +
         '</span></button>',
     )
-    .join('');
+    .join(''));
   const o = order();
-  $('order-panel').hidden = !o;
-  $('catalog').hidden = !o;
+  setFlag($('order-panel'), 'hidden', !o);
+  setFlag($('catalog'), 'hidden', !o);
   if (!o) return;
   $('order-title').textContent =
     (o.card ? 'Comanda ' + o.card + ' · #' : 'Comanda #') +
     o.number +
     (o.closeRequested ? ' · Fechamento solicitado' : '');
-  $('items').innerHTML = o.items
+  patchHTML($('items'), o.items
     .map(
       (i) =>
         '<div class="detail-line"><span>' +
@@ -133,17 +138,17 @@ function render() {
         (!i.sent ? '<button class="btn danger" data-remove="' + escape(i.id) + '">Remover</button>' : '') +
         '</div>',
     )
-    .join('');
-  $('service-line').hidden = !o.serviceFee;
-  $('service-amount').textContent = money(o.serviceFee || 0);
-  $('total').textContent = money(o.total);
-  $('send').disabled = !o.items.some((i) => !i.sent);
-  $('close').disabled = o.closeRequested || !o.items.length;
+    .join(''));
+  setFlag($('service-line'), 'hidden', !o.serviceFee);
+  setText($('service-amount'), money(o.serviceFee || 0));
+  setText($('total'), money(o.total));
+  setFlag($('send'), 'disabled', !o.items.some((i) => !i.sent));
+  setFlag($('close'), 'disabled', o.closeRequested || !o.items.length);
   products();
 }
 function products() {
   const q = $('search').value.toLowerCase();
-  $('products').innerHTML = snapshot.products
+  patchHTML($('products'), snapshot.products
     .filter((p) => (p.code + ' ' + p.name).toLowerCase().includes(q))
     .map(
       (p) =>
@@ -156,7 +161,7 @@ function products() {
         (p.saleUnit === 'kg' ? '/kg' : '') +
         '</small></button>',
     )
-    .join('');
+    .join(''));
 }
 $('login-form').onsubmit = run(async (e) => {
   token = new FormData(e.target).get('token').trim();
@@ -207,7 +212,7 @@ $('products').onclick = (e) => {
   form.reset();
   form.elements.qty.min = product.saleUnit === 'kg' ? '.001' : '1';
   form.elements.qty.step = product.saleUnit === 'kg' ? '.001' : '1';
-  $('item-name').textContent = product.name;
+  setText($('item-name'), product.name);
   $('options').innerHTML = product.groups
     .map(
       (g) =>
@@ -266,6 +271,8 @@ function connectLive() {
   live = startLive({
     token,
     refresh,
+    interests: ['orders', 'products', 'tables'],
+    snapshotRevision: () => snapshotRevision,
     canRefresh: () => !!token && !busy && !$('item-dialog').open,
     status: (s) => {
       if (s === 'unauthorized') {
@@ -273,7 +280,7 @@ function connectLive() {
         msg('Credencial inválida.', true);
         return;
       }
-      $('live-status').textContent = s === 'live' ? 'Tempo real' : 'Reconectando • HTTP';
+      setText($('live-status'), s === 'live' ? 'Tempo real' : 'Reconectando • HTTP');
     },
   });
 }
