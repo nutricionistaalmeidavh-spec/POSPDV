@@ -31,7 +31,7 @@ export function readFavorites(storage, key) {
     return [];
   }
 }
-export async function chooseFavorites(products, existing) {
+export async function chooseFavorites(existing) {
   const selected = new Set((await queryProducts({ codes: existing, active: true })).products.map((p) => p.code));
   const value = await dialog(
     'Produtos favoritos (até 8)',
@@ -109,7 +109,7 @@ export async function chooseFavorites(products, existing) {
   );
   return value ? [...selected].slice(0, 8) : null;
 }
-export async function chooseProduct(products) {
+export async function chooseProduct() {
   const value = await dialog(
     'Consultar produtos',
     '<label class="field">Buscar por código ou nome<input class="product-search" autofocus autocomplete="off" /></label><input type="hidden" name="code" required /><div class="favorite-options" data-results></div><div class="formrow"><button type="button" data-prev>Anterior</button><span data-range aria-live="polite"></span><button type="button" data-next>Próxima</button></div>',
