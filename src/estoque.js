@@ -14,8 +14,8 @@ const milli = (v) => {
   return Math.round(n);
 };
 const kinds = { purchase: 'Compra', out: 'Saída', waste: 'Perda', adjust: 'Ajuste', sale: 'Produção' };
-async function refresh() {
-  snapshot = await load();
+async function refresh(force = false) {
+  snapshot = await load('stock', force);
   const value = $('category').value;
   const categories = [...new Set(snapshot.ingredients.map((i) => i.category))];
   $('category').replaceChildren(
@@ -219,4 +219,4 @@ $('tab-moves').onclick = () => {
   render();
 };
 installSpreadsheets('ingredients', refresh);
-livePage(refresh);
+livePage(refresh, () => true, ['ingredients', 'movements', 'stockLocations', 'stockBins', 'stockReservations', 'stockTransfers', 'suppliers', 'purchases']);
