@@ -6,12 +6,16 @@ export function startLive({
   canRefresh = () => true,
   status = () => {},
   fallbackMs = 5000,
+  interests = null,
+  snapshotRevision = () => null,
   env = globalThis,
 }) {
   let socket = null,
     stopped = false,
     ready = false,
     pending = false,
+    pendingRevision = null,
+    connectedOnce = false,
     working = false,
     revision = null,
     lastMessage = 0,
@@ -22,8 +26,13 @@ export function startLive({
   const clear = (id) => {
     if (id !== null) env.clearTimeout(id);
   };
-  function request() {
+  function request(target = null) {
     if (stopped) return;
+    pendingRevision = pending
+      ? pendingRevision === null || target === null
+        ? null
+        : Math.max(pendingRevision, target)
+      : target;
     pending = true;
     drain();
   }
@@ -39,13 +48,17 @@ export function startLive({
     }
     clear(drainTimer);
     drainTimer = null;
+    const target = pendingRevision;
     pending = false;
+    pendingRevision = null;
+    if (target !== null && Number.isSafeInteger(snapshotRevision()) && snapshotRevision() >= target) return;
     working = true;
     Promise.resolve()
       .then(refresh)
       .catch(() => {
         if (!stopped) {
           pending = true;
+          pendingRevision = null;
           if (drainTimer === null)
             drainTimer = env.setTimeout(() => {
               drainTimer = null;
@@ -114,10 +127,17 @@ export function startLive({
         retry = 500;
         revision = m.revision;
         status('live');
-        request();
+        request(connectedOnce ? null : m.revision);
+        connectedOnce = true;
       } else if (ready && m.revision !== revision) {
+        const contiguous = m.revision === revision + 1;
         revision = m.revision;
-        request();
+        // Unknown scopes, revision gaps and heartbeats always recover a full snapshot.
+        if (
+          contiguous && m.type === 'changed' && Array.isArray(m.scopes) && interests &&
+          !m.scopes.some((key) => interests.includes(key) || ['settings', 'users', 'devices', 'version'].includes(key))
+        ) return;
+        request(contiguous && m.type === 'changed' ? m.revision : null);
       }
     };
     ws.onerror = () => {
