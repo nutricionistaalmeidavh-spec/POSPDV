@@ -614,7 +614,7 @@ function handler(secure = false) {
           if (a === 'cash.open') out.openedBy = user.name;
           if (a === 'cash.close') out.closedBy = user.name;
           if (a === 'cash.move') out.actor = user.name;
-          if (a === 'order.pay') out.paidBy = user.name;
+          if (a === 'order.pay' && s.events.at(-1).action === 'order.pay') out.paidBy = user.name;
           return out;
         });
         if (p.action === 'settings.multiCash') lanSessions.clear();

@@ -603,8 +603,8 @@ export function execute(s, action, p = {}, now = Date.now()) {
         const prior = existing.paymentRequests?.find((x) => x.id === request);
         if (prior) {
           ok(prior.signature === signature, 'Reenvio divergente');
-          out = existing;
-          break;
+          s.events.push({ action: 'order.pay.replay', at: now, entity: existing.id });
+          return existing;
         }
       }
       const o = open(s, p.id);

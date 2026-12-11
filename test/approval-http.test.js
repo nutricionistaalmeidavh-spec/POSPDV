@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
 
 test('caixa: desconto acima do limite e cancelamento após envio exigem aprovação do admin', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'pospdv-approval-')),
@@ -108,4 +109,18 @@ test('caixa: desconto acima do limite e cancelamento após envio exigem aprovaç
   const o2 = (await cmd(cashier, 'order.open', {})).body.result;
   await cmd(cashier, 'order.add', { id: o2.id, code: 'X', qty: 1 });
   assert.equal((await cmd(cashier, 'order.cancel', { id: o2.id, reason: 'Desistiu' })).status, 200);
+  // P7/P8: a mesma venda reenviada por outro operador não muda o autor original.
+  const o3 = (await cmd(cashier, 'order.open', {})).body.result;
+  await cmd(cashier, 'order.add', { id: o3.id, code: 'X', qty: 1 });
+  const payment = { id: o3.id, requestId: randomUUID(), payments: [{ method: 'cash', amount: 10000 }] };
+  const first = await cmd(cashier, 'order.pay', payment);
+  assert.equal(first.status, 200);
+  assert.equal(first.body.result.paidBy, 'Caixa');
+  const retries = await Promise.all(Array.from({ length: 8 }, () => cmd(admin, 'order.pay', payment)));
+  assert.ok(retries.every((r) => r.status === 200 && r.body.result.paidBy === 'Caixa'));
+  const audit = await fetch(base + '/api/admin/audit?q=' + o3.id, { headers: { Cookie: admin } });
+  assert.equal(audit.status, 200);
+  const rows = (await audit.json()).rows;
+  assert.equal(rows.filter((row) => row.action === 'order.pay').length, 1);
+  assert.equal(rows.find((row) => row.action === 'order.pay').actor, 'Caixa');
 });
