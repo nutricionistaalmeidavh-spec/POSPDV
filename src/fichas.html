@@ -49,7 +49,7 @@
         <section id="metrics" class="metrics"></section>
         <div class="layout">
           <section class="panel">
-            <h2>Produtos e custos estimados</h2>
+            <h2>Produtos e custos estimados</h2><div class="toolbar"><input id="recipe-search" aria-label="Buscar produto" placeholder="Buscar produto" /><button class="btn" id="recipe-prev" type="button">Anterior</button><span id="recipe-range" aria-live="polite"></span><button class="btn" id="recipe-next" type="button">Próxima</button></div>
             <div class="listbox">
               <table>
                 <thead>
@@ -73,7 +73,7 @@
             <h2>Editar ficha</h2>
             <form id="recipe-form">
               <label class="field"
-                >Produto / adicional<select name="code" id="recipe-code" required></select></label
+                >Produto<select id="recipe-target"></select></label><label class="field">Ficha / adicional<select name="code" id="recipe-code" required></select></label
               ><label class="field" style="margin-top: 10px"
                 >Rendimento (unidades ou kg do produto)<input
                   name="yield"
