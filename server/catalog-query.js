@@ -31,7 +31,7 @@ export function catalogIndex(products) {
     );
     limit = Math.max(1, Math.min(100, Math.trunc(Number(limit) || 100)));
     page = Math.max(0, Math.min(Math.max(0, Math.ceil(matches.length / limit) - 1), Math.trunc(Number(page) || 0)));
-    return { products: matches.slice(page * limit, (page + 1) * limit).map(({ p }) => brief(p)), total: matches.length, page, metrics };
+    return { products: matches.slice(page * limit, (page + 1) * limit).map(({ p }) => brief(p)), total: matches.length, page, ...(active ? {} : { metrics }) };
   }
   return { query };
 }
