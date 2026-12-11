@@ -81,8 +81,12 @@ test('P0 Plus #22: falha na gravação real reverte venda, caixa e estoque', (t)
   const before = JSON.stringify(f.store.read());
   const db = new DatabaseSync(f.path);
   try {
-    db.exec("CREATE TRIGGER qa_failure BEFORE UPDATE ON orders BEGIN SELECT RAISE(ABORT,'QA write failure'); END");
-    db.exec("CREATE TRIGGER qa_failure_insert BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT,'QA write failure'); END");
+    db.exec(
+      "CREATE TRIGGER qa_failure BEFORE UPDATE ON orders BEGIN SELECT RAISE(ABORT,'QA write failure'); END",
+    );
+    db.exec(
+      "CREATE TRIGGER qa_failure_insert BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT,'QA write failure'); END",
+    );
     assert.throws(() => f.store.command('order.pay', { id, payments: [{ method: 'cash', amount: 500 }] }));
     assert.equal(JSON.stringify(f.store.read()), before);
   } finally {
@@ -288,8 +292,10 @@ test('P4 Plus #44: download interrompido remove arquivo parcial e não autoriza 
     }),
   );
   assert.deepEqual(readdirSync(f.dir).sort(), before);
-  const valid = await update.downloadVerified(release, f.dir, async (url) =>
-    new Response(url.endsWith('.txt') ? sha + '  ' + name + '\n' : data),
+  const valid = await update.downloadVerified(
+    release,
+    f.dir,
+    async (url) => new Response(url.endsWith('.txt') ? sha + '  ' + name + '\n' : data),
   );
   assert.equal(await update.verifyFile(valid.file, sha), true);
 });

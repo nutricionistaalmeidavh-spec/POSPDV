@@ -48,9 +48,7 @@ try {
   const pending = page.waitForResponse(
     (r) => r.url().endsWith('/api/command') && r.request().postDataJSON().action === 'order.pay',
   );
-  page.on('dialog', (dialog) =>
-    dialog.type() === 'prompt' ? dialog.accept('cash') : dialog.accept(),
-  );
+  page.on('dialog', (dialog) => (dialog.type() === 'prompt' ? dialog.accept('cash') : dialog.accept()));
   await page.keyboard.press('F9');
   assert.equal((await pending).status(), 200);
   const state = await read();

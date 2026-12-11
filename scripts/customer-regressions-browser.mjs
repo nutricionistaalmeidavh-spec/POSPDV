@@ -85,27 +85,30 @@ try {
     [45, 28],
   ]) {
     const name = 'Coca Cola 2 litros';
-    const html = await page.evaluate(async ({ name, width, height }) => {
-      const { printLabels } = await import('/labels.js');
-      let captured;
-      const append = document.body.append;
-      document.body.append = function (...nodes) {
-        append.apply(this, nodes);
-        for (const node of nodes) {
-          if (node.tagName === 'IFRAME') {
-            node.contentWindow.print = () => {
-              captured = node.contentDocument.documentElement.outerHTML;
-            };
+    const html = await page.evaluate(
+      async ({ name, width, height }) => {
+        const { printLabels } = await import('/labels.js');
+        let captured;
+        const append = document.body.append;
+        document.body.append = function (...nodes) {
+          append.apply(this, nodes);
+          for (const node of nodes) {
+            if (node.tagName === 'IFRAME') {
+              node.contentWindow.print = () => {
+                captured = node.contentDocument.documentElement.outerHTML;
+              };
+            }
           }
+        };
+        try {
+          printLabels({ name, code: '00123', lines: ['R$ 17,49'], width, height, copies: 2 });
+          return captured;
+        } finally {
+          document.body.append = append;
         }
-      };
-      try {
-        printLabels({ name, code: '00123', lines: ['R$ 17,49'], width, height, copies: 2 });
-        return captured;
-      } finally {
-        document.body.append = append;
-      }
-    }, { name, width, height });
+      },
+      { name, width, height },
+    );
     assert.ok(html, 'HTML da etiqueta não capturado');
     const printed = await browser.newPage();
     await printed.setContent('<!doctype html>' + html);
@@ -127,7 +130,10 @@ try {
     for (const label of geometry) {
       assert.ok(Math.abs(label.width - (width * 96) / 25.4) < 1);
       assert.ok(Math.abs(label.height - (height * 96) / 25.4) < 1);
-      assert.ok(label.children.every((c) => c.contained), 'conteúdo extrapola a etiqueta');
+      assert.ok(
+        label.children.every((c) => c.contained),
+        'conteúdo extrapola a etiqueta',
+      );
       assert.equal(label.children[0].text, name);
       assert.equal(label.children[1].text, 'R$ 17,49');
     }

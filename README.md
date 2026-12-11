@@ -22,10 +22,13 @@ Requer Node.js 22.13 ou posterior (SQLite nativo). `npm ci --omit=dev` (bibliote
 - Comunicação em tempo real via WebSocket, com fallback HTTP e reconexão automática.
 
 ## Roadmap final sem fiscal
+
 [Roadmap P0–P12](docs/ROADMAP.md) · [Financeiro, LAN segura, backup e Windows](docs/P9-P12.md)
+
 - Abra o caixa no Financeiro antes de receber pagamentos.
 - Configurações: credenciais dos garçons/cozinha, rede HTTPS/WSS, backup e equipamentos.
 - Desktop Windows: instalador NSIS pelo workflow Windows; releases por tag deliberada. O aplicativo verifica atualizações e pede confirmação antes de abrir o download.
 
 ## Periféricos e FEFO
+
 [HP0–HP7 — drivers, fila de impressão, balanças e rastreabilidade](docs/PERIFERICOS.md).
