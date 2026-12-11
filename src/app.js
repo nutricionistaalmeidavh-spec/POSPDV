@@ -2,7 +2,8 @@ import { readFavorites, chooseFavorites, quickProduct, quickCustomer } from './c
 import { confirmPix } from './pix-dialog.js';
 import { advancedPayment } from './checkout-ui.js';
 import { startLive } from './realtime.js';
-import { state, command, money, escape, searchOrders } from './api.js';
+import { state, stateRevision, command, money, escape, searchOrders } from './api.js';
+import { patchHTML, reconcileRows, setText, setFlag } from './dom-patch.js';
 const $ = (id) => document.getElementById(id);
 let caixaAberto = false,
   data,
@@ -18,31 +19,36 @@ const favoriteKey = () => 'pospdv-favorites:' + (data?.actor?.id || data?.actor?
 function renderQuickActions() {
   if (!data) return;
   const root = $('favorite-products');
-  root.replaceChildren();
-  for (const code of readFavorites(localStorage, favoriteKey())) {
-    const p = data.products.find((v) => v.code === code && v.active);
-    if (!p) continue;
+  const favorites = readFavorites(localStorage, favoriteKey())
+    .map((code) => data.products.find((v) => v.code === code && v.active))
+    .filter(Boolean);
+  reconcileRows(root, favorites, (p) => p.code, (p) => JSON.stringify([p.name, caixaAberto]), (p) => {
     const b = document.createElement('button');
     b.className = 'btn';
     b.type = 'button';
     b.textContent = p.name;
     b.disabled = !caixaAberto;
     b.onclick = () => run(() => add(p.code));
-    root.append(b);
-  }
-  $('undo-remove').disabled = !order?.lastRemovedId;
-  $('quick-product').hidden = data.actor?.role !== 'admin' && !data.actor.catalogAllowed;
-  $('quick-customer').disabled = !caixaAberto || !!order?.delivery;
+    return b;
+  });
+  setFlag($('undo-remove'), 'disabled', !order?.lastRemovedId);
+  setFlag($('quick-product'), 'hidden', data.actor?.role !== 'admin' && !data.actor.catalogAllowed);
+  setFlag($('quick-customer'), 'disabled', !caixaAberto || !!order?.delivery);
+}
+function renderQuantity() {
+  setText($('qtd'), qfmt(qty));
+  setText($('unit'), fmt(last?.price || 0));
+  setText($('tot'), fmt((last?.price || 0) * qty));
 }
 function render() {
-  $('atendente').textContent = data?.actor?.name || 'ADMIN';
+  setText($('atendente'), data?.actor?.name || 'ADMIN');
   if (data?.actor && data.actor.role !== 'admin') {
     for (const b of document.querySelectorAll('.nav button'))
       if (
         ['Produtos', 'Estoque', 'BI'].includes(b.textContent.trim()) &&
         !(b.textContent.trim() === 'Produtos' && data.actor.catalogAllowed)
       )
-        b.hidden = true;
+        setFlag(b, 'hidden', true);
     document.querySelector('[aria-label="Configurações"]').hidden = true;
     for (const a of document.querySelectorAll('#menu a'))
       if (
@@ -58,29 +64,27 @@ function render() {
         !(a.getAttribute('href') === 'catalogo.html' && data.actor.catalogAllowed) &&
         !(data.actor.role === 'manager' && a.getAttribute('href') === 'relatorios.html')
       )
-        a.hidden = true;
+        setFlag(a, 'hidden', true);
   }
   const shift = data?.shifts?.find((x) =>
     data.multiCash ? x.id === data.currentShiftId : x.closedAt == null,
   );
   caixaAberto = !!shift;
-  $('cash-text').textContent = shift ? 'CAIXA ABERTO' : 'CAIXA FECHADO';
+  setText($('cash-text'), shift ? 'CAIXA ABERTO' : 'CAIXA FECHADO');
   $('cash-state').classList.toggle('closed', !shift);
   $('banner').classList.toggle('fechado', !shift);
-  $('abrir-caixa').hidden = !!shift;
+  setFlag($('abrir-caixa'), 'hidden', !!shift);
   $('banner-text').textContent = !shift
     ? 'Caixa fechado — abra o turno para vender'
     : last?.name || 'Caixa livre';
-  $('barcode').disabled = !shift;
+  setFlag($('barcode'), 'disabled', !shift);
   $('barcode').placeholder = shift ? '' : 'Abra o caixa para registrar vendas';
   $('foto').style.backgroundImage = last?.image ? 'url(' + last.image + ')' : '';
   $('foto').classList.toggle('tem', !!last?.image);
-  $('foto').textContent = last?.image ? '' : last?.name || 'Leia um código para começar';
-  $('qtd').textContent = qfmt(qty);
-  $('unit').textContent = fmt(last?.price || 0);
-  $('tot').textContent = fmt((last?.price || 0) * qty);
+  setText($('foto'), last?.image ? '' : last?.name || 'Leia um código para começar');
+  renderQuantity();
   const items = order?.items || [];
-  $('itens').innerHTML = items
+  patchHTML($('itens'), items
     .map(
       (i, n) =>
         '<tr class="' +
@@ -100,16 +104,16 @@ function render() {
         fmt(i.total) +
         '</td></tr>',
     )
-    .join('');
+    .join(''));
   renderQuickActions();
-  $('count').textContent = '(' + items.length + ' itens)';
-  $('subtotal').textContent = money(order?.subtotal || 0);
-  $('promotion-total').hidden = !order?.promotionDiscount;
-  $('promotion-amount').textContent = '-' + money(order?.promotionDiscount || 0);
-  $('service-total').hidden = !order?.serviceFee;
-  $('service-amount').textContent = money(order?.serviceFee || 0);
-  $('total').textContent = money(order?.total || 0);
-  $('cliente-atual').textContent = 'Cliente: ' + (order?.customer || 'Consumidor Final') + ' (F6)';
+  setText($('count'), '(' + items.length + ' itens)');
+  setText($('subtotal'), money(order?.subtotal || 0));
+  setFlag($('promotion-total'), 'hidden', !order?.promotionDiscount);
+  setText($('promotion-amount'), '-' + money(order?.promotionDiscount || 0));
+  setFlag($('service-total'), 'hidden', !order?.serviceFee);
+  setText($('service-amount'), money(order?.serviceFee || 0));
+  setText($('total'), money(order?.total || 0));
+  setText($('cliente-atual'), 'Cliente: ' + (order?.customer || 'Consumidor Final') + ' (F6)');
   $('comanda-atual').textContent = order
     ? 'Comanda #' +
       order.number +
@@ -345,17 +349,17 @@ $('barcode').addEventListener('keydown', (e) => {
 });
 $('mais').onclick = () => {
   qty = Math.min(1000, qty + 1);
-  render();
+  renderQuantity();
 };
 $('menos').onclick = () => {
   qty = Math.max(1, qty - 1);
-  render();
+  renderQuantity();
 };
 $('itens').onclick = (e) => {
   const t = e.target.closest('tr');
   if (t) {
     selected = t.dataset.id;
-    render();
+    for (const row of $('itens').rows) row.classList.toggle('sel', row.dataset.id === selected);
   }
 };
 document.addEventListener('keydown', (e) => {
@@ -469,18 +473,17 @@ actions.F3 = async () => {
 $('retomar').onclick = () => run(actions.F3);
 function clock() {
   const d = new Date();
-  $('clock').textContent =
-    d.toLocaleDateString('pt-BR') +
-    '  ' +
-    d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  setText($('clock'), d.toLocaleDateString('pt-BR') + '  ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
 }
 clock();
 setInterval(clock, 1000);
 startLive({
   refresh,
+  interests: ['orders', 'products', 'tables', 'shifts', 'customers', 'drivers', 'zones', 'accounts'],
+  snapshotRevision: stateRevision,
   canRefresh: () => !busy,
   status: (s) => {
-    $('realtime-status').textContent = s === 'live' ? 'Tempo real' : 'Reconectando…';
+    setText($('realtime-status'), s === 'live' ? 'Tempo real' : 'Reconectando…');
   },
 });
 $('barcode').focus();
