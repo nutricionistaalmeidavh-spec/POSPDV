@@ -14,7 +14,7 @@ async function json(path, data) {
   return j;
 }
 async function devices() {
-  const s = await load();
+  const s = await load('configuration');
   renderUsers(s.users || []);
   $('devices').replaceChildren();
   for (const d of s.devices) {
@@ -188,7 +188,7 @@ $('hardware-form').onsubmit = locked(async (e) => {
   feedback('Equipamentos configurados.');
 });
 async function cashierLimit() {
-  const s = await load();
+  const s = await load('configuration');
   $('cashier-form').elements.cashierDiscountPct.value = s?.settings?.cashierDiscountPct ?? 10;
   $('service-form').elements.servicePercent.value = (s?.settings?.serviceBps ?? 0) / 100;
   $('service-form').elements.serviceMode.value = s?.settings?.serviceMode || 'individual';
@@ -540,11 +540,11 @@ async function backupHistory() {
   }
 }
 const renderPromotions = installPromotions(async (render = true) => {
-  if (!render) return load();
+  if (!render) return load('configuration');
   await extraSettings();
 });
 async function extraSettings() {
-  const s = await load(),
+  const s = await load('configuration'),
     settings = s.settings || {},
     business = settings.business || {};
   const f = $('business-form').elements;
@@ -558,7 +558,7 @@ async function extraSettings() {
   $('auto-backup-form').elements.retention.value = settings.backupRetention || 14;
   $('analytics-form').elements.enabled.checked = settings.variableBps != null;
   $('analytics-form').elements.percent.value = (settings.variableBps || 0) / 100;
-  renderPromotions(s);
+  await renderPromotions(s);
   $('admin-controls').elements.commission.value = (settings.commissionBps || 0) / 100;
   $('admin-controls').elements.closeApproval.checked = settings.cashCloseApproval === true;
   $('public-menu-enabled').checked = settings.publicMenu === true;
@@ -645,7 +645,7 @@ $('public-menu-save').onclick = locked(async () => {
   feedback('Cardápio configurado.');
 });
 $('public-menu-qr').onclick = locked(async () => {
-  const s = await load();
+  const s = await load('configuration');
   if (!s.settings.publicMenu) throw Error('Ative a consulta primeiro');
   const lan = await json('/api/lan');
   if (!lan.enabled) throw Error('Ative a rede HTTPS local primeiro');
