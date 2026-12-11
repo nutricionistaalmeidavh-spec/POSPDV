@@ -12,8 +12,8 @@ const labels = {
   cancelled: 'Cancelado',
 };
 const list = () => snapshot.orders.filter((o) => ['Delivery', 'Retirada'].includes(o.channel));
-async function refresh() {
-  snapshot = await load();
+async function refresh(force = false) {
+  snapshot = await load('delivery', force);
   render();
 }
 function render() {
@@ -384,4 +384,4 @@ $('new').onclick = () => {
 };
 $('editor-close').onclick = () => $('editor').close();
 $('search').oninput = render;
-livePage(refresh);
+livePage(refresh, () => true, ['orders', 'drivers', 'zones', 'customers']);
