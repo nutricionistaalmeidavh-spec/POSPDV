@@ -575,7 +575,7 @@ function handler(secure = false) {
         const totals = financial ? (shiftCache ??= store.shiftTotals()) : null;
         const shiftsById = financial ? new Map(s.shifts.map((sh) => [sh.id, sh])) : null;
         const projection = fields ? Object.fromEntries(fields.map((field) => [field, view[field]])) : view;
-        if (scope === 'kitchen') projection.products = view.products.map((p) => ({ station: p.station }));
+        if (scope === 'kitchen') projection.products = [...new Set(view.products.map((p) => p.station))].map((station) => ({ station }));
         return json(res, 200, {
           ...projection,
           currentShiftId: openCashFor(s, terminalFor(s, user))?.id || null,
