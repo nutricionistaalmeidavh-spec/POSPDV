@@ -42,7 +42,10 @@ export function catalogIndex(products) {
           (type === 'combo' && p.components.length) ||
           (type === 'inactive' && !p.active) ||
           (type === 'base' && !p.variantOf) ||
-          (type === 'component' && p.active && !p.components.length)),
+          (type === 'component' && p.active && !p.components.length) ||
+          (type === 'promo-weight' && p.active && !p.components.length && p.saleUnit === 'kg') ||
+          (type === 'promo-custom' && p.active && !p.components.length && (p.saleUnit || 'un') === 'un' && p.groups.length > 0) ||
+          (type === 'promo-unit' && p.active && !p.components.length && (p.saleUnit || 'un') === 'un' && !p.groups.length)),
     );
     limit = Math.max(1, Math.min(100, Math.trunc(Number(limit) || 100)));
     page = Math.max(
@@ -64,7 +67,7 @@ export function catalogParams(params, active = false) {
     page: params.get('page'),
     limit: params.get('limit'),
     active: active || params.get('active') === '1',
-    type: ['all', 'simple', 'combo', 'inactive', 'base', 'component'].includes(params.get('type'))
+    type: ['all', 'simple', 'combo', 'inactive', 'base', 'component', 'promo-weight', 'promo-custom', 'promo-unit'].includes(params.get('type'))
       ? params.get('type')
       : 'all',
     exclude: params.get('exclude') || '',
