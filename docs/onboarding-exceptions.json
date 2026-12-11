@@ -58,5 +58,37 @@
       "server/index.js"
     ],
     "reason": "Correções internas de rollback e preservação da autoria original em reenvio idempotente; não alteram telas nem os passos dos guias existentes."
+  },
+  {
+    "files": [
+      "server/index.js",
+      "server/operations.js",
+      "server/peripherals/queue.js",
+      "server/realtime.js",
+      "server/store.js",
+      "src/api.js",
+      "src/dom-patch.js",
+      "src/realtime.js",
+      "src/ui.js"
+    ],
+    "reason": "Otimização interna de projeções HTTP, notificações por coleção e gravações efetivas; compatibilidade de API, autorizações, operações e etapas existentes são preservadas."
+  },
+  {
+    "files": [
+      "src/app.js",
+      "src/cashier-quick.js",
+      "src/catalogo.js",
+      "src/catalogo.html",
+      "src/comandas.js",
+      "src/cozinha-remota.js",
+      "src/financeiro.js",
+      "src/garcom.html",
+      "src/garcom.js",
+      "src/kds.js",
+      "src/mesas.js",
+      "src/modern-ui.js",
+      "src/relatorios.js"
+    ],
+    "reason": "Reconciliação incremental e paginação para evitar reconstruções desnecessárias. Busca F2 e catálogo paginado têm etapas correspondentes atualizadas no guia; garçom remoto não possui tour (guia excluído por desenho existente), controles de paginação e contador acessível explicam a navegação."
   }
 ]
