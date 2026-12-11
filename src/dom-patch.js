@@ -87,3 +87,12 @@ export function syncOptions(select, options, selected) {
 export function projectionChanged(previous, next) {
   return JSON.stringify(previous) !== JSON.stringify(next);
 }
+
+const projections = new WeakMap();
+export function renderIfChanged(root, projection, render) {
+  const signature = JSON.stringify(projection);
+  if (projections.has(root) && projections.get(root) === signature) return false;
+  render();
+  projections.set(root, signature);
+  return true;
+}
