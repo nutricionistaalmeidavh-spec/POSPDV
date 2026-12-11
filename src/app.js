@@ -1,4 +1,4 @@
-import { readFavorites, chooseFavorites, quickProduct, quickCustomer } from './cashier-quick.js';
+import { readFavorites, chooseFavorites, chooseProduct, quickProduct, quickCustomer } from './cashier-quick.js';
 import { confirmPix } from './pix-dialog.js';
 import { advancedPayment } from './checkout-ui.js';
 import { startLive } from './realtime.js';
@@ -12,6 +12,7 @@ let caixaAberto = false,
   last = null,
   qty = 1,
   busy = false;
+let productsByCode = new Map();
 const fmt = (n) => (n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qfmt = (n) =>
   n.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 3, maximumFractionDigits: 3 });
@@ -20,8 +21,8 @@ function renderQuickActions() {
   if (!data) return;
   const root = $('favorite-products');
   const favorites = readFavorites(localStorage, favoriteKey())
-    .map((code) => data.products.find((v) => v.code === code && v.active))
-    .filter(Boolean);
+    .map((code) => productsByCode.get(code))
+    .filter((p) => p?.active);
   reconcileRows(root, favorites, (p) => p.code, (p) => JSON.stringify([p.name, caixaAberto]), (p) => {
     const b = document.createElement('button');
     b.className = 'btn';
@@ -123,6 +124,7 @@ function render() {
 }
 async function refresh() {
   data = await state('cashier');
+  productsByCode = new Map(data.products.map((p) => [p.code, p]));
   const saved = sessionStorage.getItem('pospdv-order');
   order = data.orders.find((o) => o.id === saved && o.status === 'open') || null;
   render();
@@ -148,9 +150,10 @@ async function run(fn) {
 }
 async function add(code) {
   if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de vender.');
-  let p = data.products.find((x) => x.code === code.trim() && x.active),
+  let p = productsByCode.get(code.trim()),
     label = null,
     weightedQty = null;
+  if (p && !p.active) p = null;
   if (!p && /^2\d{12}$/.test(code.trim())) {
     const res = await fetch('/api/hardware/label', {
       method: 'POST',
@@ -159,7 +162,8 @@ async function add(code) {
     });
     const v = await res.json();
     if (!res.ok) throw Error(v.error);
-    p = data.products.find((x) => x.code === v.code && x.active);
+    p = productsByCode.get(v.code);
+    if (p && !p.active) p = null;
     label = code.trim();
     weightedQty = v.qty;
   }
@@ -245,9 +249,7 @@ const actions = {
       alert('Catálogo vazio. Cadastre produtos no módulo de cadastro (contrato em docs/P0-P4.md).');
       return;
     }
-    const c = prompt(
-      products.map((p) => p.code + ' — ' + p.name + ' — ' + money(p.price)).join('\n') + '\nCódigo:',
-    );
+    const c = await chooseProduct(products);
     if (c) await add(c);
   },
   F6: async () => {
