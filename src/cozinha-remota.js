@@ -1,6 +1,7 @@
 import { offerPairing } from './pairing.js';
 import { startLive } from './realtime.js';
 import { escape, responseRevision } from './api.js';
+import { snapshotClient } from './entity-sync.js';
 import { patchHTML, setText } from './dom-patch.js';
 const $ = (id) => document.getElementById(id);
 let token = sessionStorage.getItem('pospdv-kitchen') || '',
@@ -9,6 +10,7 @@ let token = sessionStorage.getItem('pospdv-kitchen') || '',
   receivedAt = 0,
   busy = false;
 let snapshotRevision = null;
+const client = snapshotClient();
 let ticketsById = new Map();
 const labels = { received: 'Recebido', preparing: 'Em preparo', ready: 'Pronto', overdue: 'Atrasado' },
   next = {
@@ -26,6 +28,8 @@ function logout() {
   live?.stop();
   live = null;
   token = '';
+  client.reset();
+  snapshotRevision = null;
   sessionStorage.removeItem('pospdv-kitchen');
   $('login').hidden = false;
   $('board').hidden = true;
@@ -43,9 +47,12 @@ async function api(path, data) {
   if (path === 'state') snapshotRevision = responseRevision(res);
   return j;
 }
-async function refresh() {
-  const current = token,
-    s = await api('state');
+async function refresh(force = false) {
+  const current = token;
+  const { response, value: s } = await client.read('/api/kitchen/state', { Authorization: 'Bearer ' + current }, force);
+  if (current !== token) return;
+  if (!response.ok) { if (response.status === 401) logout(); throw Error(s.error); }
+  snapshotRevision = responseRevision(response);
   if (current !== token) return;
   snapshot = s;
   ticketsById = new Map(s.board.map((t) => [t.id, t]));
