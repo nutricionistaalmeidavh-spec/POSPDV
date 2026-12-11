@@ -4,8 +4,9 @@ export function responseRevision(response) {
   const value = response.headers.get('X-POSPDV-Revision');
   return value !== null && Number.isSafeInteger(Number(value)) ? Number(value) : null;
 }
-export async function state() {
-  const r = await fetch('/api/state', { cache: 'no-store' });
+export async function state(scope = '') {
+  const path = '/api/state' + (scope ? '?' + new URLSearchParams({ scope }) : '');
+  const r = await fetch(path, { cache: 'no-store' });
   if (r.status === 401) {
     location.replace('/login.html');
     throw Error('Sessão encerrada');
