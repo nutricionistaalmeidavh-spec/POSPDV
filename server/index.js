@@ -14,7 +14,7 @@ import { createCommercial } from './commercial.js';
 import { createPairings } from './pairing.js';
 import { automaticBackup, backupStatus, BACKUP_LIMIT } from './auto-backup.js';
 import { board, RuleError, execute as executeCommand } from './domain.js';
-import { estimateCost } from './operations.js';
+import { estimateCosts } from './operations.js';
 import { parseTokens, authenticate, waiterState, waiterCommand } from './waiter.js';
 import { createScaleManager } from './peripherals/scale-manager.js';
 import { listPorts, resolveWeightedLabel } from './peripherals/scale.js';
@@ -90,6 +90,7 @@ const tokens = commercialRequired ? [] : parseTokens(process.env.POSPDV_WAITERS)
 const json = (res, status, value) => {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
+    'X-POSPDV-Revision': String(liveRevision),
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
   });
@@ -226,9 +227,20 @@ const cashierPages = new Set([
 const hubs = [];
 let worker;
 const scaleManager = createScaleManager();
-const notify = () => hubs.forEach((h) => h.changed());
-const changed = () => {
-  notify();
+let liveRevision = store.revision();
+let costCache = null, shiftCache = null;
+const reportCache = new Map();
+const intersects = (changes, keys) => !changes || changes.some((key) => keys.includes(key));
+const reportKeys = ['orders', 'saleReturns', 'accounts', 'products', 'drivers', 'tickets', 'movements', 'settings', 'ingredients', 'batches'];
+const notify = (scopes = null) => {
+  liveRevision++;
+  if (intersects(scopes, ['products', 'recipes', 'ingredients'])) costCache = null;
+  if (intersects(scopes, ['orders'])) shiftCache = null;
+  if (intersects(scopes, reportKeys)) reportCache.clear();
+  hubs.forEach((h) => h.changed(scopes));
+};
+const changed = (scopes = null) => {
+  notify(scopes);
   worker?.kick().catch((e) => console.error('Fila de impressão:', e.message));
 };
 const verifyDevice = (token, role) => {
@@ -254,7 +266,13 @@ function reportFor(s, url) {
   const start = Date.parse(from + 'T00:00:00-03:00'),
     end = Date.parse(to + 'T00:00:00-03:00') + 86400000;
   // Pedidos do período vêm do banco (índice por data de fechamento), não da memória.
-  return report({ ...s, orders: start < end ? store.ordersBetween(start, end) : [] }, start, end, from, to);
+  const key = from + ':' + to;
+  if (reportCache.has(key)) return reportCache.get(key);
+  const value = report({ ...s, orders: start < end ? store.ordersBetween(start, end) : [] }, start, end, from, to);
+  // Avoid retaining multiple very large historical reports in a long-lived local server.
+  if (reportCache.size >= 3) reportCache.delete(reportCache.keys().next().value);
+  reportCache.set(key, value);
+  return value;
 }
 const isJson = (req) => /^application\/json\s*(;|$)/i.test(req.headers['content-type'] || '');
 function handler(secure = false) {
@@ -346,7 +364,7 @@ function handler(secure = false) {
           const result = store.command(p.action, p.data, (s, a, d) =>
             device ? deviceCommand(s, a, d, authenticateDevice(s, token)) : waiterCommand(s, a, d, legacy),
           );
-          changed();
+          changed(store.lastChanges());
           return json(res, 200, { id: result.id, number: result.number });
         }
         return json(res, 404, { error: 'Não encontrado' });
@@ -541,17 +559,19 @@ function handler(secure = false) {
             user?.role !== 'admin'
               ? cashierState(s, user)
               : { ...adminView(s), devices: publicDevices(s), users: publicUsers(s) };
+        const totals = (shiftCache ??= store.shiftTotals());
+        const shiftsById = new Map(s.shifts.map((sh) => [sh.id, sh]));
         return json(res, 200, {
           ...view,
           currentShiftId: openCashFor(s, terminalFor(s, user))?.id || null,
           multiCash: s.settings?.multiCash === true,
           ...(user.role !== 'cashier'
             ? {
-                allShiftSummaries: shiftSummaries(s, s.shifts, store.shiftTotals()).map((summary) => ({
+                allShiftSummaries: shiftSummaries(s, s.shifts, totals).map((summary) => ({
                   ...summary,
-                  terminalId: s.shifts.find((sh) => sh.id === summary.id)?.terminalId || 'legacy',
-                  operator: s.shifts.find((sh) => sh.id === summary.id)?.openedBy || '',
-                  closed: s.shifts.find((sh) => sh.id === summary.id)?.closedAt != null,
+                  terminalId: shiftsById.get(summary.id)?.terminalId || 'legacy',
+                  operator: shiftsById.get(summary.id)?.openedBy || '',
+                  closed: shiftsById.get(summary.id)?.closedAt != null,
                 })),
               }
             : {}),
@@ -565,9 +585,9 @@ function handler(secure = false) {
           board: board(s),
           costs:
             user.role === 'admin'
-              ? Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)]))
+              ? (costCache ??= estimateCosts(s))
               : {},
-          shiftSummaries: shiftSummaries(s, view.shifts, store.shiftTotals()).map((summary) =>
+          shiftSummaries: shiftSummaries(s, view.shifts, totals).map((summary) =>
             user.role === 'cashier' &&
             view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
               ? { id: summary.id, blind: true }
@@ -618,7 +638,7 @@ function handler(secure = false) {
           return out;
         });
         if (p.action === 'settings.multiCash') lanSessions.clear();
-        changed();
+        changed(store.lastChanges());
         return json(res, 200, { result });
       }
       // Busca global e paginada de comandas direto no banco (índices), sem baixar o histórico.
@@ -1015,7 +1035,7 @@ hubs.push(
     tokens: commercialRequired ? [] : tokens,
     verifyDevice,
     authorizeAdmin: (req) => commercial.status().active && (!localAuth || !!sessions.get(req)),
-    initialRevision: store.revision(),
+    initialRevision: liveRevision,
   }),
 );
 if (cfg.enabled && cfg.cert && cfg.key) {
@@ -1027,7 +1047,7 @@ if (cfg.enabled && cfg.cert && cfg.key) {
       secure: true,
       authorizeCashier: (req) => !!lanCashier(req),
       allowAddress: privateAddress,
-      initialRevision: store.revision(),
+      initialRevision: liveRevision,
     }),
   );
   remote.on('error', (e) => console.error('LAN TLS:', e.message));
