@@ -1,6 +1,7 @@
 import { offerPairing } from './pairing.js';
 import { startLive } from './realtime.js';
-import { money, escape, responseRevision } from './api.js';
+import { money, escape, responseRevision, queryProducts } from './api.js';
+import { snapshotClient } from './entity-sync.js';
 import { patchHTML, setText, setFlag } from './dom-patch.js';
 const $ = (id) => document.getElementById(id);
 let token = sessionStorage.getItem('pospdv-waiter') || '',
@@ -11,9 +12,9 @@ let token = sessionStorage.getItem('pospdv-waiter') || '',
   busy = false,
   live = null;
 let snapshotRevision = null;
+const client = snapshotClient();
+let productSequence = 0;
 let productPage = 0,
-  productIndex = [],
-  productsByCode = new Map(),
   searchTimer;
 const PAGE_SIZE = 100;
 function msg(s, error = false) {
@@ -42,8 +43,8 @@ function logout() {
   live = null;
   token = '';
   snapshot = null;
-  productIndex = [];
-  productsByCode.clear();
+  client.reset();
+  productSequence++;
   productPage = 0;
   snapshotRevision = null;
   sessionStorage.removeItem('pospdv-waiter');
@@ -53,13 +54,15 @@ function logout() {
   setText($('actor'), '');
   setText($('live-status'), '');
 }
-async function refresh() {
+async function refresh(force = false) {
   const current = token;
-  const next = await request('state');
+  const { response, value: next } = await client.read('/api/waiter/state', { Authorization: 'Bearer ' + current }, force);
+  if (current !== token) return;
+  if (!response.ok) { if (response.status === 401) logout(); throw Error(next.error); }
+  snapshotRevision = responseRevision(response);
   if (current !== token) return;
   snapshot = next;
-  productIndex = next.products.map((p) => ({ p, text: (p.code + ' ' + p.name).toLowerCase() }));
-  productsByCode = new Map(next.products.map((p) => [p.code, p]));
+
   setFlag($('login'), 'hidden', true);
   setFlag($('work'), 'hidden', false);
   setFlag($('logout'), 'hidden', false);
@@ -163,31 +166,32 @@ function render() {
   setText($('total'), money(o.total));
   setFlag($('send'), 'disabled', !o.items.some((i) => !i.sent));
   setFlag($('close'), 'disabled', o.closeRequested || !o.items.length);
-  products();
+  void products().catch((e) => msg(e.message, true));
 }
-function products() {
+async function products() {
   if (!snapshot) return;
   const q = $('search').value.toLowerCase();
-  const filtered = productIndex.filter(({ text }) => text.includes(q));
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  productPage = Math.min(Math.max(0, productPage), pages - 1);
+  const seq = ++productSequence, current = token;
+  const result = await queryProducts({ q, page: productPage }, current);
+  if (seq !== productSequence || current !== token) return;
+  const filtered = result.products;
+  const pages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
+  productPage = result.page;
   const start = productPage * PAGE_SIZE;
   setFlag($('waiter-pages'), 'hidden', pages <= 1);
   setFlag($('waiter-prev'), 'disabled', productPage === 0);
   setFlag($('waiter-next'), 'disabled', productPage === pages - 1);
   setText(
     $('waiter-range'),
-    (filtered.length ? start + 1 : 0) +
+    (result.total ? start + 1 : 0) +
       '–' +
-      Math.min(start + PAGE_SIZE, filtered.length) +
+      Math.min(start + PAGE_SIZE, result.total) +
       ' de ' +
-      filtered.length,
+      result.total,
   );
   patchHTML(
     $('products'),
     filtered
-      .slice(start, start + PAGE_SIZE)
-      .map(({ p }) => p)
       .map(
         (p) =>
           '<button class="btn product-button touch" data-product="' +
@@ -243,10 +247,11 @@ $('card-form').onsubmit = run(async (e) => {
   }
   e.target.reset();
 });
-$('products').onclick = (e) => {
+$('products').onclick = async (e) => {
   const b = e.target.closest('[data-product]');
   if (!b) return;
-  product = productsByCode.get(b.dataset.product);
+  try { product = (await queryProducts({ codes: [b.dataset.product], active: true }, token)).products[0]; } catch (err) { msg(err.message, true); return; }
+  if (!product) { msg('Produto indisponível', true); return; }
   const form = $('item-form');
   form.reset();
   form.elements.qty.min = product.saleUnit === 'kg' ? '.001' : '1';
@@ -307,15 +312,15 @@ $('close').onclick = run(async () => {
 $('search').oninput = () => {
   clearTimeout(searchTimer);
   productPage = 0;
-  searchTimer = setTimeout(products, 80);
+  searchTimer = setTimeout(() => products().catch((e) => msg(e.message, true)), 80);
 };
 $('waiter-prev').onclick = () => {
   productPage--;
-  products();
+  void products().catch((e) => msg(e.message, true));
 };
 $('waiter-next').onclick = () => {
   productPage++;
-  products();
+  void products().catch((e) => msg(e.message, true));
 };
 function connectLive() {
   live?.stop();
