@@ -1,10 +1,7 @@
-import { money } from './api.js';
+import { money, queryProducts } from './api.js';
 import { patchHTML, setText, setFlag } from './dom-patch.js';
 import { escape } from './api.js';
 const PAGE_SIZE = 100;
-function searchable(products) {
-  return products.filter((p) => p.active).map((p) => ({ p, text: (p.code + ' ' + p.name).toLowerCase() }));
-}
 
 function dialog(title, html, fill) {
   const d = document.createElement('dialog');
@@ -35,24 +32,24 @@ export function readFavorites(storage, key) {
   }
 }
 export async function chooseFavorites(products, existing) {
-  const index = searchable(products);
-  const active = new Set(index.map(({ p }) => p.code));
-  const selected = new Set(existing.filter((code) => active.has(code)));
+  const selected = new Set((await queryProducts({ codes: existing, active: true })).products.map((p) => p.code));
   const value = await dialog(
     'Produtos favoritos (até 8)',
     '<p>Escolha os atalhos deste operador neste dispositivo.</p><label class="field">Buscar produto<input class="favorite-search" autocomplete="off" /></label><div class="favorite-options"></div><div class="formrow"><button type="button" data-prev>Anterior</button><span data-range aria-live="polite"></span><button type="button" data-next>Próxima</button></div>',
     (f) => {
       const root = f.querySelector('.favorite-options'),
         search = f.querySelector('.favorite-search');
-      let page = 0;
-      const render = () => {
-        const q = search.value.toLowerCase(),
-          matches = index.filter(({ text }) => text.includes(q));
-        const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
-        page = Math.min(Math.max(0, page), pages - 1);
+      let page = 0, seq = 0;
+      const render = async () => {
+        const id = ++seq;
+        const result = await queryProducts({ q: search.value, page, active: true });
+        if (id !== seq || !f.isConnected) return;
+        const matches = result.products.map((p) => ({p}));
+        const pages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
+        page = result.page;
         const start = page * PAGE_SIZE;
         root.replaceChildren();
-        for (const { p } of matches.slice(start, start + PAGE_SIZE)) {
+        for (const { p } of matches) {
           const label = document.createElement('label');
           label.style.display = 'block';
           const input = document.createElement('input');
@@ -68,11 +65,11 @@ export async function chooseFavorites(products, existing) {
             else selected.delete(p.code);
             setText(
               f.querySelector('[data-range]'),
-              (matches.length ? start + 1 : 0) +
+              (result.total ? start + 1 : 0) +
                 '–' +
-                Math.min(start + PAGE_SIZE, matches.length) +
+                Math.min(start + PAGE_SIZE, result.total) +
                 ' de ' +
-                matches.length +
+                result.total +
                 ' · ' +
                 selected.size +
                 '/8',
@@ -83,11 +80,11 @@ export async function chooseFavorites(products, existing) {
         }
         setText(
           f.querySelector('[data-range]'),
-          (matches.length ? start + 1 : 0) +
+          (result.total ? start + 1 : 0) +
             '–' +
-            Math.min(start + PAGE_SIZE, matches.length) +
+            Math.min(start + PAGE_SIZE, result.total) +
             ' de ' +
-            matches.length +
+            result.total +
             ' · ' +
             selected.size +
             '/8',
@@ -97,23 +94,22 @@ export async function chooseFavorites(products, existing) {
       };
       search.oninput = () => {
         page = 0;
-        render();
+        render().catch((e) => alert(e.message));
       };
       f.querySelector('[data-prev]').onclick = () => {
         page--;
-        render();
+        render().catch((e) => alert(e.message));
       };
       f.querySelector('[data-next]').onclick = () => {
         page++;
-        render();
+        render().catch((e) => alert(e.message));
       };
-      render();
+      render().catch((e) => alert(e.message));
     },
   );
   return value ? [...selected].slice(0, 8) : null;
 }
 export async function chooseProduct(products) {
-  const index = searchable(products);
   const value = await dialog(
     'Consultar produtos',
     '<label class="field">Buscar por código ou nome<input class="product-search" autofocus autocomplete="off" /></label><input type="hidden" name="code" required /><div class="favorite-options" data-results></div><div class="formrow"><button type="button" data-prev>Anterior</button><span data-range aria-live="polite"></span><button type="button" data-next>Próxima</button></div>',
@@ -121,20 +117,22 @@ export async function chooseProduct(products) {
       const search = f.querySelector('.product-search'),
         root = f.querySelector('[data-results]');
       let page = 0,
-        matches = [];
+        matches = [], seq = 0;
       const pick = (code) => {
         f.elements.code.value = code;
         f.closest('dialog').close('ok');
       };
-      const render = () => {
-        matches = index.filter(({ text }) => text.includes(search.value.toLowerCase()));
-        const pages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
-        page = Math.min(Math.max(0, page), pages - 1);
+      const render = async () => {
+        const id = ++seq;
+        const result = await queryProducts({ q: search.value, page, active: true });
+        if (id !== seq || !f.isConnected) return;
+        matches = result.products.map((p) => ({p}));
+        const pages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
+        page = result.page;
         const start = page * PAGE_SIZE;
         patchHTML(
           root,
           matches
-            .slice(start, start + PAGE_SIZE)
             .map(
               ({ p }) =>
                 '<button type="button" class="btn" data-product="' +
@@ -147,11 +145,11 @@ export async function chooseProduct(products) {
         );
         setText(
           f.querySelector('[data-range]'),
-          (matches.length ? start + 1 : 0) +
+          (result.total ? start + 1 : 0) +
             '–' +
-            Math.min(start + PAGE_SIZE, matches.length) +
+            Math.min(start + PAGE_SIZE, result.total) +
             ' de ' +
-            matches.length,
+            result.total,
         );
         setFlag(f.querySelector('[data-prev]'), 'disabled', page === 0);
         setFlag(f.querySelector('[data-next]'), 'disabled', page === pages - 1);
@@ -162,15 +160,15 @@ export async function chooseProduct(products) {
       };
       search.oninput = () => {
         page = 0;
-        render();
+        render().catch((e) => alert(e.message));
       };
       f.querySelector('[data-prev]').onclick = () => {
         page--;
-        render();
+        render().catch((e) => alert(e.message));
       };
       f.querySelector('[data-next]').onclick = () => {
         page++;
-        render();
+        render().catch((e) => alert(e.message));
       };
       f.addEventListener('submit', (e) => {
         if (e.submitter?.value === 'cancel') return;
@@ -184,7 +182,7 @@ export async function chooseProduct(products) {
         const exact = matches.find(({ p }) => p.code === search.value.trim());
         if (exact || matches.length === 1) pick((exact || matches[0]).p.code);
       };
-      render();
+      render().catch((e) => alert(e.message));
     },
   );
   return value?.code || null;
