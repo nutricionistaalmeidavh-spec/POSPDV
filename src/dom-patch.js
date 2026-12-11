@@ -80,12 +80,11 @@ export function syncOptions(select, options, selected) {
     existing.length !== options.length ||
     existing.some((o, i) => o.value !== options[i][0] || o.text !== options[i][1])
   ) {
-    select.replaceChildren(...options.map(([value, text]) => new Option(text, value)));
+    const fragment = document.createDocumentFragment();
+    for (const [value, text] of options) fragment.append(new Option(text, value));
+    select.replaceChildren(fragment);
   }
   if (select.value !== selected) select.value = selected;
-}
-export function projectionChanged(previous, next) {
-  return JSON.stringify(previous) !== JSON.stringify(next);
 }
 
 const projections = new WeakMap();
