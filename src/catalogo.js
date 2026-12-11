@@ -66,11 +66,11 @@ function addComponent(c = { code: '', qty: 1 }) {
   select.add(new Option('Selecione um produto', ''));
   if (c.code) select.add(new Option(c.code, c.code));
   select.value = c.code;
-  const picker = button('Buscar produto', async () => {
+  const picker = button('Buscar produto', locked(async () => {
     const picked = await chooseCatalogReference('component', editing);
     if (picked) { select.replaceChildren(new Option(picked.name + ' (' + picked.code + ')', picked.code)); select.value = picked.code; }
-  });
-  if (c.code) queryProducts({ codes: [c.code] }).then(({ products }) => { if (products[0] && select.value === c.code) select.options[1].text = products[0].name + ' (' + c.code + ')'; }).catch(() => {});
+  }));
+  if (c.code) queryProducts({ codes: [c.code] }).then(({ products }) => { if (products[0] && select.value === c.code) select.selectedOptions[0].text = products[0].name + ' (' + c.code + ')'; }).catch(() => {});
   const qty = document.createElement('input');
   qty.className = 'comp-qty';
   qty.type = 'number';
