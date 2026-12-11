@@ -28,5 +28,9 @@
   {
     "files": ["server/domain.js"],
     "reason": "Correção interna de idempotência de pagamento integral após reenvio ou reinício; preserva a operação, validação e etapas do checkout existentes."
+  },
+  {
+    "files": ["server/auth.js", "server/index.js"],
+    "reason": "Proteção interna da recuperação de senha: validação da credencial e cópia SQLite antes de alterar o hash. As ações e telas existentes continuam iguais."
   }
 ]
