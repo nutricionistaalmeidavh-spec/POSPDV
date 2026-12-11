@@ -96,6 +96,11 @@
           <h2>Cardápio</h2>
           <input id="search" aria-label="Buscar produto" placeholder="Buscar produto" />
           <div class="menu-grid" id="products" style="margin-top: 10px"></div>
+          <div class="toolbar" id="waiter-pages" aria-label="Paginação do cardápio" hidden>
+            <button type="button" class="btn" id="waiter-prev">Anterior</button>
+            <span id="waiter-range" aria-live="polite"></span>
+            <button type="button" class="btn" id="waiter-next">Próxima</button>
+          </div>
         </section>
       </div>
       <dialog id="item-dialog">
