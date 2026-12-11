@@ -1,4 +1,4 @@
-name: Performance final verification
+name: Performance final verification and cache regression
 on:
   push:
     branches: [perf/render-mutations-p0-p7]
