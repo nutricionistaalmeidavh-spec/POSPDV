@@ -122,7 +122,7 @@ function render() {
     : 'Mesa/Comanda: —');
 }
 async function refresh() {
-  data = await state();
+  data = await state('cashier');
   const saved = sessionStorage.getItem('pospdv-order');
   order = data.orders.find((o) => o.id === saved && o.status === 'open') || null;
   render();
