@@ -45,11 +45,15 @@ try {
   await barcode.fill(product.code);
   await barcode.press('Enter');
   await page.locator('#itens').getByText('Café QA', { exact: false }).first().waitFor();
+  await page.locator('button[data-k="F10"]').click();
+  const checkout = page.locator('dialog.advanced-checkout');
+  await checkout.waitFor();
+  await checkout.getByLabel('Forma de pagamento').selectOption('cash');
   const pending = page.waitForResponse(
     (r) => r.url().endsWith('/api/command') && r.request().postDataJSON().action === 'order.pay',
   );
-  page.on('dialog', (dialog) => (dialog.type() === 'prompt' ? dialog.accept('cash') : dialog.accept()));
-  await page.keyboard.press('F9');
+  page.once('dialog', (dialog) => dialog.accept());
+  await checkout.getByRole('button', { name: 'Conferir e receber' }).click();
   assert.equal((await pending).status(), 200);
   const state = await read();
   assert.equal(state.orders.find((o) => o.status === 'paid').total, 500);
