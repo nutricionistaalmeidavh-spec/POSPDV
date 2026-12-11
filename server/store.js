@@ -49,6 +49,7 @@ CREATE INDEX IF NOT EXISTS orders_status_created ON orders(status, created_at DE
 CREATE INDEX IF NOT EXISTS orders_closed ON orders(closed_at);
 CREATE INDEX IF NOT EXISTS orders_shift ON orders(shift_id);
 CREATE INDEX IF NOT EXISTS orders_customer ON orders(customer COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS orders_search_cover ON orders(number DESC, status, shift_id, card, customer, channel, table_id, id);
 CREATE UNIQUE INDEX IF NOT EXISTS orders_open_table ON orders(table_id) WHERE status = 'open' AND table_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS orders_open_card ON orders(card) WHERE status = 'open' AND card IS NOT NULL;
 `;
@@ -496,10 +497,12 @@ export function createStore(path) {
     }
     const lim = Math.min(Math.max(Number.isSafeInteger(limit) ? limit : 30, 1), 200);
     const sql =
-      'SELECT o.payload FROM orders o' +
+      'WITH matches AS MATERIALIZED (SELECT o.id, o.number FROM orders o' +
+      (t ? ' INDEXED BY orders_search_cover' : '') +
       (where.length ? ' WHERE ' + where.join(' AND ') : '') +
       ' ORDER BY o.number DESC LIMIT ' +
-      (lim + 1);
+      (lim + 1) +
+      ') SELECT o.payload FROM matches m JOIN orders o ON o.id = m.id ORDER BY m.number DESC';
     let st = searchStmt.get(sql);
     if (!st) searchStmt.set(sql, (st = db.prepare(sql)));
     const rows = st.all(...args).map((r) => JSON.parse(r.payload));
