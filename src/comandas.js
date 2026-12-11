@@ -4,7 +4,7 @@ import { itemBalances } from './checkout-model.js';
 import { advancedPayment } from './checkout-ui.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
 import { searchOrders } from './api.js';
-import { patchHTML, reconcileRows, setFlag } from './dom-patch.js';
+import { patchHTML, reconcileRows, renderIfChanged, setFlag } from './dom-patch.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
 const outstanding = (o) => o.total - o.payments.reduce((n, p) => n + p.amount, 0);
 let paymentRequest,
@@ -537,7 +537,8 @@ function render() {
     },
   );
   setFlag($('empty'), 'hidden', !!filtered.length);
-  detail(order());
+  const chosen = order();
+  renderIfChanged($('details'), [chosen, snapshot.actor, snapshot.devices, snapshot.tables, snapshot.customers?.find((c) => c.id === chosen?.customerId)], () => detail(chosen));
 }
 function newOrder() {
   const f = $('new-form');
