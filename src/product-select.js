@@ -15,9 +15,9 @@ export function productSelect(select, { type = 'all', active = false, cost = fal
     const data = await queryProducts({ q: search.value, page, type, active, cost });
     if (id !== seq || !select.isConnected) return;
     const rows = [...data.products];
-    for (const row of rows) details.set(row.code, row);
+    details = new Map(rows.map((row) => [row.code, row]));
     if (chosen && !rows.some((row) => row.code === chosen)) {
-      const prior = details.get(chosen) || (await queryProducts({ codes: [chosen], cost })).products[0];
+      const prior = (await queryProducts({ codes: [chosen], cost })).products[0];
       if (id !== seq || !select.isConnected) return;
       if (prior) { rows.unshift(prior); details.set(chosen, prior); }
       else rows.unshift({ code: chosen, name: chosen + ' (indisponível)' });
