@@ -90,5 +90,11 @@
       "src/relatorios.js"
     ],
     "reason": "Reconciliação incremental e paginação para evitar reconstruções desnecessárias. Busca F2 e catálogo paginado têm etapas correspondentes atualizadas no guia; garçom remoto não possui tour (guia excluído por desenho existente), controles de paginação e contador acessível explicam a navegação."
+  },
+  {
+    "files": [
+      "src/index.html"
+    ],
+    "reason": "Campo de código aguarda snapshot inicial antes de aceitar leitura, evitando descartes durante carregamento; nenhuma mudança no fluxo de venda ou guia F5."
   }
 ]
