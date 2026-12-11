@@ -54,7 +54,7 @@ export function startLive({
     if (target !== null && Number.isSafeInteger(snapshotRevision()) && snapshotRevision() >= target) return;
     working = true;
     Promise.resolve()
-      .then(refresh)
+      .then(() => refresh(target === null))
       .catch(() => {
         if (!stopped) {
           pending = true;
