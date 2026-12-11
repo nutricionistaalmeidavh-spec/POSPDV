@@ -116,6 +116,19 @@ test('WebSocket: commit triggers event, waiter authentication and no privileged 
   assert.deepEqual(kitchen.board, []);
   assert.equal(kitchen.orders, undefined);
   assert.equal(kitchen.costs, undefined);
+  const initial = await (await fetch(base + '/api/state?scope=tables&compact=1&sync=1')).json();
+  assert.equal(initial.full, true);
+  assert.equal((await post('table.save', { id: 'M', name: 'Mesa atualizada', x: 0, y: 0 })).status, 200);
+  const delta = await (await fetch(base + '/api/state?scope=tables&compact=1&sync=1&cursor=' + initial.cursor)).json();
+  assert.equal(delta.full, false);
+  assert.deepEqual(delta.arrays.tables.upsert.map((row) => row.id), ['M']);
+  assert.equal(delta.arrays.orders, undefined);
+  const catalog = await (await fetch(base + '/api/products?limit=100')).json();
+  assert.equal(catalog.total, 1);
+  assert.equal(catalog.products[0].code, 'A');
+  assert.equal(catalog.products[0].groups, undefined);
+  const detail = await (await fetch(base + '/api/products?code=A')).json();
+  assert.deepEqual(detail.products[0].groups, []);
   const bad = connect(wsbase + '/ws/waiter', base, 'invalid');
   sockets.push(bad.ws);
   await once(bad.ws, 'open');
@@ -131,7 +144,7 @@ test('WebSocket: commit triggers event, waiter authentication and no privileged 
   waiter.ws.close();
   const re = connect(wsbase + '/ws/waiter', base, token);
   sockets.push(re.ws);
-  assert.equal((await re.ready()).revision, a.revision + 1);
+  assert.equal((await re.ready()).revision, a.revision + 2);
   const s = await (
     await fetch(base + '/api/waiter/state', { headers: { Authorization: 'Bearer ' + token } })
   ).json();
