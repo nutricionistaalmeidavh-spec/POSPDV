@@ -3,7 +3,7 @@ import { returnPreview } from './returns-model.js';
 import { itemBalances } from './checkout-model.js';
 import { advancedPayment } from './checkout-ui.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
-import { searchOrders } from './api.js';
+import { searchOrders, queryProducts } from './api.js';
 import { patchHTML, reconcileRows, renderIfChanged, setFlag } from './dom-patch.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
 const outstanding = (o) => o.total - o.payments.reduce((n, p) => n + p.amount, 0);
@@ -50,8 +50,8 @@ async function search(more = false, redraw = true) {
   remote = more && remote ? { orders: [...remote.orders, ...r.orders], next: r.next } : r;
   if (redraw) render();
 }
-async function refresh() {
-  snapshot = await load('orders');
+async function refresh(force = false) {
+  snapshot = await load('orders', force);
   if (remote) await search(false, false).catch(() => {});
   render();
 }
@@ -186,7 +186,7 @@ function detail(o) {
       p.textContent = 'Devolução · ' + money(r.amount) + ' · ' + r.reason;
       d.append(p);
     }
-    d.append(button('Devolver / estornar venda', () => returnDialog(o), 'danger'));
+    d.append(button('Devolver / estornar venda', locked(() => returnDialog(o)), 'danger'));
   }
   if (o.status === 'open') {
     const a = document.createElement('div');
@@ -346,7 +346,10 @@ function detail(o) {
     d.append(a);
   }
 }
-function returnDialog(o) {
+async function returnDialog(o) {
+  const products = [];
+  const codes = [...new Set(o.items.map((i) => i.code))];
+  for (let i = 0; i < codes.length; i += 100) products.push(...(await queryProducts({ codes: codes.slice(i, i + 100) })).products);
   const dialog = document.createElement('dialog');
   const form = document.createElement('form');
   const title = document.createElement('h2');
@@ -379,7 +382,7 @@ function returnDialog(o) {
     const restockLabel = document.createElement('label');
     restockLabel.append(restock, document.createTextNode(' Devolver ao estoque'));
     restock.disabled =
-      !snapshot.products.some((p) => p.code === item.code && p.stockQty != null) ||
+      !products.some((p) => p.code === item.code && p.stockQty != null) ||
       item.recipeKnown ||
       item.consumption?.length ||
       item.components?.length;
