@@ -179,9 +179,7 @@ async function refresh(force = false) {
   if (admin) {
     profiles();
     $('stations').replaceChildren(
-      ...[...new Set(snapshot.stations.filter((x) => x !== 'Nenhum'))].map(
-        (x) => new Option(x),
-      ),
+      ...[...new Set(snapshot.stations.filter((x) => x !== 'Nenhum'))].map((x) => new Option(x)),
     );
     if (!initialized) {
       fillScale();
@@ -378,4 +376,9 @@ $('label-form').onsubmit = async (e) => {
     feedback(err.message, true);
   }
 };
-livePage(refresh, () => !document.querySelector('input:focus,select:focus,textarea:focus'), ['orders', 'products', 'printers', 'printJobs']);
+livePage(refresh, () => !document.querySelector('input:focus,select:focus,textarea:focus'), [
+  'orders',
+  'products',
+  'printers',
+  'printJobs',
+]);

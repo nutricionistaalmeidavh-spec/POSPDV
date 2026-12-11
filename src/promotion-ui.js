@@ -35,8 +35,24 @@ export function installPromotions(refresh) {
     input.value = value.qty || Number(input.min);
     quantity.append(input);
     r.append(label, quantity);
-    const type = fields.kind.value === 'weight' ? 'promo-weight' : fields.kind.value === 'custom' ? 'promo-custom' : 'promo-unit';
-    const picker = productSelect(select, { type, active: true, cost: true, selected: value.code || '', label: (p) => p.name + ' — ' + money(p.price || 0), onChange: (p, code) => { if (p) costs.set(code, p.cost || 0); margin(); }, error: (e) => feedback(e.message, true) });
+    const type =
+      fields.kind.value === 'weight'
+        ? 'promo-weight'
+        : fields.kind.value === 'custom'
+          ? 'promo-custom'
+          : 'promo-unit';
+    const picker = productSelect(select, {
+      type,
+      active: true,
+      cost: true,
+      selected: value.code || '',
+      label: (p) => p.name + ' — ' + money(p.price || 0),
+      onChange: (p, code) => {
+        if (p) costs.set(code, p.cost || 0);
+        margin();
+      },
+      error: (e) => feedback(e.message, true),
+    });
     if (fields.kind.value === 'bundle')
       r.append(
         button('Remover', () => {
@@ -137,9 +153,13 @@ export function installPromotions(refresh) {
   });
   return async (snapshot) => {
     state = snapshot;
-    const codes = [...new Set((state.settings?.promotions || []).flatMap((rule) => rule.items.map((i) => i.code)))];
+    const codes = [
+      ...new Set((state.settings?.promotions || []).flatMap((rule) => rule.items.map((i) => i.code))),
+    ];
     const names = new Map();
-    for (let i = 0; i < codes.length; i += 100) for (const p of (await queryProducts({ codes: codes.slice(i, i + 100) })).products) names.set(p.code, p.name);
+    for (let i = 0; i < codes.length; i += 100)
+      for (const p of (await queryProducts({ codes: codes.slice(i, i + 100) })).products)
+        names.set(p.code, p.name);
     const list = $('promotion-list');
     list.replaceChildren();
     for (const rule of state.settings?.promotions || []) {

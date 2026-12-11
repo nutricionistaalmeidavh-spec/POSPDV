@@ -243,14 +243,27 @@ function queryAdminCatalog(params, user) {
   const result = queryCatalog(params);
   if (params.get('cost') !== '1' || user.role !== 'admin') return result;
   const state = store.read();
-  const costs = costCache ??= estimateCosts(state);
+  const costs = (costCache ??= estimateCosts(state));
   const recipes = new Set(state.recipes.map((r) => r.code));
   const byCode = (catalog ??= catalogIndex(state.products));
-  return { ...result, products: result.products.map((p) => {
-    const detail = byCode.query({ codes: [p.code] }).products[0];
-    const known = detail.components.length ? detail.components.every((c) => recipes.has(c.code)) : recipes.has(p.code);
-    return { ...p, cost: costs[p.code] || 0, costKnown: known };
-  }), ...(result.metrics ? { metrics: { ...result.metrics, withoutRecipe: state.products.filter((p) => !p.components.length && !recipes.has(p.code)).length } } : {}) };
+  return {
+    ...result,
+    products: result.products.map((p) => {
+      const detail = byCode.query({ codes: [p.code] }).products[0];
+      const known = detail.components.length
+        ? detail.components.every((c) => recipes.has(c.code))
+        : recipes.has(p.code);
+      return { ...p, cost: costs[p.code] || 0, costKnown: known };
+    }),
+    ...(result.metrics
+      ? {
+          metrics: {
+            ...result.metrics,
+            withoutRecipe: state.products.filter((p) => !p.components.length && !recipes.has(p.code)).length,
+          },
+        }
+      : {}),
+  };
 }
 function catalogKey(url) {
   const params = new URLSearchParams(url.searchParams);
@@ -655,7 +668,16 @@ function handler(secure = false) {
           kitchen: ['tickets', 'products'],
           tables: ['tables', 'orders'],
           orders: ['orders', 'tables', 'customers', 'products', 'devices', 'settings'],
-          stock: ['ingredients', 'movements', 'stockLocations', 'stockBins', 'stockReservations', 'stockTransfers', 'suppliers', 'purchases'],
+          stock: [
+            'ingredients',
+            'movements',
+            'stockLocations',
+            'stockBins',
+            'stockReservations',
+            'stockTransfers',
+            'suppliers',
+            'purchases',
+          ],
           lots: ['batches', 'ingredients', 'movements'],
           delivery: ['orders', 'drivers', 'zones', 'customers'],
           recipes: ['recipes', 'recipeVersions', 'ingredients'],

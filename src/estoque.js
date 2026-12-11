@@ -219,4 +219,13 @@ $('tab-moves').onclick = () => {
   render();
 };
 installSpreadsheets('ingredients', refresh);
-livePage(refresh, () => true, ['ingredients', 'movements', 'stockLocations', 'stockBins', 'stockReservations', 'stockTransfers', 'suppliers', 'purchases']);
+livePage(refresh, () => true, [
+  'ingredients',
+  'movements',
+  'stockLocations',
+  'stockBins',
+  'stockReservations',
+  'stockTransfers',
+  'suppliers',
+  'purchases',
+]);
