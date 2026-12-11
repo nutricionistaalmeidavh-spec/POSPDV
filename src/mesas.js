@@ -14,7 +14,7 @@ const views = () => {
   return snapshot.tables.map((t) => { const order = orders.get(t.id); return { ...t, order, status: order ? 'occupied' : t.reserved ? 'reserved' : 'free' }; });
 };
 async function refresh() {
-  snapshot = await load();
+  snapshot = await load('tables');
   const old = $('area').value;
   const areas = [...new Set(snapshot.tables.map((t) => t.area))];
   syncOptions($('area'), [['', 'Todos os salões'], ...areas.map((a) => [a, a])], areas.includes(old) ? old : '');
