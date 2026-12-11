@@ -593,6 +593,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         payments: p.payments,
         itemIds: p.itemIds || null,
         partial: p.partial === true,
+        ...(p.checkout ? { checkout: p.checkout } : {}),
       });
       if (request != null) {
         ok(
@@ -724,6 +725,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       o.deferredAmount = result.deferred;
       o.status = 'paid';
       o.paidAt = now;
+      if (request) o.paymentRequests = [...(o.paymentRequests || []), { id: request, signature, at: now }];
       if (result.deferred) {
         o.customer = customer.name;
         o.customerId = customer.id;
