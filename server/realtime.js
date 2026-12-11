@@ -125,9 +125,9 @@ export function createRealtime(
   }, 15000);
   heartbeat.unref();
   return {
-    changed() {
+    changed(scopes = null) {
       revision++;
-      const msg = { type: 'changed', revision };
+      const msg = { type: 'changed', revision, ...(Array.isArray(scopes) ? { scopes } : {}) };
       for (const ws of wss.clients)
         if (ws.authorized) {
           if (ws.verify && !ws.verify()) ws.close(1008, 'Credential revoked');
