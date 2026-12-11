@@ -193,6 +193,11 @@ try {
     'item anterior foi recriado',
   );
   metrics.cashExistingRowPreserved = true;
+  const beforeF5 = cashRequests;
+  await cash.keyboard.press('F5');
+  await cash.waitForTimeout(250);
+  assert.equal(cashRequests, beforeF5, 'F5 fez GET sem modificar dados');
+  metrics.f5HttpRequests = cashRequests - beforeF5;
   await cash.keyboard.press('F2');
   await cash.getByRole('heading', { name: 'Consultar produtos' }).waitFor();
   await cash.locator('.product-search').fill('SKU-50000');
@@ -241,8 +246,6 @@ try {
   metrics.kdsRequestsAfterAction = kdsRequests - beforeAdvance;
   assert.equal(metrics.kdsRequestsAfterAction, 1, 'KDS repetiu GET após comando próprio');
   assert.deepEqual(errors, []);
-  mkdirSync('qa-artifacts/performance', { recursive: true });
-  writeFileSync('qa-artifacts/performance/render-mutations.json', JSON.stringify(metrics, null, 2));
 } finally {
   mkdirSync('qa-artifacts/performance', { recursive: true });
   writeFileSync('qa-artifacts/performance/render-mutations.json', JSON.stringify(metrics, null, 2));
