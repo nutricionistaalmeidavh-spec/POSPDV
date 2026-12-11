@@ -30,7 +30,7 @@ export function verifyPassword(s, username, password) {
   return expected.length === 64 && timingSafeEqual(expected, actual) ? u : null;
 }
 const recoveryHashOf = (code) => createHash('sha256').update(code).digest('hex');
-export function recoverLocal(s, p, now) {
+export function verifyRecoveryCode(s, p) {
   check(
     typeof p.code === 'string' && /^[a-f0-9]{48}$/i.test(p.code.trim()) && validPassword(p.password),
     'Código ou senha inválidos',
@@ -42,6 +42,10 @@ export function recoverLocal(s, p, now) {
     u?.recoveryHash && expected.length === actual.length && timingSafeEqual(expected, actual),
     'Código ou usuário inválido',
   );
+  return u;
+}
+export function recoverLocal(s, p, now) {
+  const u = verifyRecoveryCode(s, p);
   Object.assign(u, passwordData(p.password));
   delete u.recoveryHash;
   u.credentialVersion++;
