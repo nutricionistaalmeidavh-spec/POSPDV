@@ -59,7 +59,7 @@ try {
   const promo = page.locator('#promotion-form');
   await promo.locator('[name="name"]').fill('Dois lanches');
   await promo.locator('#promotion-items select').selectOption('A');
-  await promo.locator('#promotion-items input').fill('2');
+  await promo.locator('#promotion-items input[type="number"]').fill('2');
   await promo.locator('[name="price"]').fill('15');
   await promo.getByRole('button', { name: 'Salvar promoção' }).click();
   await page.locator('#promotion-list', { hasText: 'Dois lanches' }).waitFor();
