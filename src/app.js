@@ -49,7 +49,7 @@ function render() {
         !(b.textContent.trim() === 'Produtos' && data.actor.catalogAllowed)
       )
         setFlag(b, 'hidden', true);
-    document.querySelector('[aria-label="Configurações"]').hidden = true;
+    setFlag(document.querySelector('[aria-label="Configurações"]'), 'hidden', true);
     for (const a of document.querySelectorAll('#menu a'))
       if (
         [
@@ -74,12 +74,11 @@ function render() {
   $('cash-state').classList.toggle('closed', !shift);
   $('banner').classList.toggle('fechado', !shift);
   setFlag($('abrir-caixa'), 'hidden', !!shift);
-  $('banner-text').textContent = !shift
-    ? 'Caixa fechado — abra o turno para vender'
-    : last?.name || 'Caixa livre';
+  setText($('banner-text'), !shift ? 'Caixa fechado — abra o turno para vender' : last?.name || 'Caixa livre');
   setFlag($('barcode'), 'disabled', !shift);
-  $('barcode').placeholder = shift ? '' : 'Abra o caixa para registrar vendas';
-  $('foto').style.backgroundImage = last?.image ? 'url(' + last.image + ')' : '';
+  setFlag($('barcode'), 'placeholder', shift ? '' : 'Abra o caixa para registrar vendas');
+  const photo = last?.image ? 'url("' + last.image + '")' : '';
+  if ($('foto').style.backgroundImage !== photo) $('foto').style.backgroundImage = photo;
   $('foto').classList.toggle('tem', !!last?.image);
   setText($('foto'), last?.image ? '' : last?.name || 'Leia um código para começar');
   renderQuantity();
@@ -114,13 +113,13 @@ function render() {
   setText($('service-amount'), money(order?.serviceFee || 0));
   setText($('total'), money(order?.total || 0));
   setText($('cliente-atual'), 'Cliente: ' + (order?.customer || 'Consumidor Final') + ' (F6)');
-  $('comanda-atual').textContent = order
+  setText($('comanda-atual'), order
     ? 'Comanda #' +
       order.number +
       (order.card ? ' • Comanda ' + order.card : '') +
       (order.waiter ? ' • Garçom: ' + order.waiter : '') +
       (order.table ? ' • ' + (data?.tables.find((t) => t.id === order.table)?.name || 'Mesa') : '')
-    : 'Mesa/Comanda: —';
+    : 'Mesa/Comanda: —');
 }
 async function refresh() {
   data = await state();
