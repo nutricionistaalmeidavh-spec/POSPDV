@@ -1,6 +1,7 @@
 import { startLive } from './realtime.js';
-import { state, command, escape } from './api.js';
+import { state, stateRevision, command, escape } from './api.js';
 import { paginate } from './kds-model.js';
+import { patchHTML, syncOptions, setText } from './dom-patch.js';
 const $ = (id) => document.getElementById(id);
 const cols = {
   received: ['rec', 'Recebido', 'Há', 'Iniciar preparo'],
@@ -15,6 +16,7 @@ let snapshot = null,
   listMode = false,
   receivedAt = 0,
   liveMode = 'fallback';
+let ticketsById = new Map();
 const pages = { received: 0, preparing: 0, ready: 0, overdue: 0 };
 function elapsed(t) {
   return t.elapsed + Math.max(0, Math.floor((performance.now() - receivedAt) / 1000));
@@ -26,13 +28,13 @@ function render() {
   if (!snapshot) return;
   const tickets = snapshot.board.filter((t) => !filter || t.station === filter);
   $('board').style.gridTemplateColumns = listMode ? '1fr' : '';
-  $('board').innerHTML = Object.entries(cols)
+  patchHTML($('board'), Object.entries(cols)
     .map(([key, [css, name, label, action]]) => {
       const all = tickets.filter((t) => column(t) === key);
       const view = paginate(all, pages[key]);
       pages[key] = view.page;
       const rows = view.rows;
-      $('n-' + css).textContent = all.length;
+      setText($('n-' + css), all.length);
       return (
         '<section class="col c-' +
         css +
@@ -118,7 +120,7 @@ function render() {
         '</section>'
       );
     })
-    .join('');
+    .join(''));
   const done = snapshot.tickets.filter((t) => Number.isFinite(t.prepMs));
   $('media').textContent = done.length
     ? mmss(Math.round(done.reduce((s, t) => s + t.prepMs, 0) / done.length / 1000))
@@ -130,6 +132,7 @@ async function refresh() {
   try {
     snapshot = await state();
     receivedAt = performance.now();
+    ticketsById = new Map(snapshot.board.map((t) => [t.id, t]));
     const select = document.querySelector('select[aria-label="Setor"]');
     const stations = [
       ...new Set(
@@ -138,9 +141,8 @@ async function refresh() {
         ),
       ),
     ];
-    select.replaceChildren(new Option('Todos os setores', ''), ...stations.map((s) => new Option(s, s)));
     if (!stations.includes(filter)) filter = '';
-    select.value = filter;
+    syncOptions(select, [['', 'Todos os setores'], ...stations.map((s) => [s, s])], filter);
     render();
     $('kds-status').textContent = liveMode === 'live' ? 'Tempo real' : 'Modo alternativo';
   } catch (e) {
@@ -187,6 +189,8 @@ document.querySelectorAll('.seg button').forEach(
 );
 startLive({
   refresh,
+  interests: ['orders', 'tickets', 'tables', 'products'],
+  snapshotRevision: stateRevision,
   canRefresh: () => !busy,
   status: (s) => {
     liveMode = s;
@@ -198,13 +202,13 @@ setInterval(() => {
   if (!snapshot) return;
   const nodes = $('board').querySelectorAll('[data-ticket]');
   for (const node of nodes) {
-    const t = snapshot.board.find((x) => x.id === node.dataset.ticket);
+    const t = ticketsById.get(node.dataset.ticket);
     if (!t) continue;
     if (column(t) !== node.dataset.column) {
       render();
       return;
     }
     const timer = node.querySelector('.tempo b');
-    if (timer) timer.textContent = mmss(elapsed(t));
+    if (timer) setText(timer, mmss(elapsed(t)));
   }
 }, 1000);
