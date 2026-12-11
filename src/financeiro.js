@@ -22,8 +22,8 @@ const localDate = () =>
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
-async function refresh() {
-  snapshot = await load('finance');
+async function refresh(force = false) {
+  snapshot = await load('finance', force);
   render();
 }
 function render() {
