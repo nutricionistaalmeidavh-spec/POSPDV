@@ -1,3 +1,4 @@
+import { setText, setFlag } from './dom-patch.js';
 import { startLive } from './realtime.js';
 import { state, stateRevision, command, money, escape } from './api.js';
 export const $ = (id) => document.getElementById(id);
@@ -37,13 +38,13 @@ export async function load() {
           !(a.getAttribute('href') === 'catalogo.html' && s.actor.catalogAllowed) &&
           !(s.actor.role === 'manager' && a.getAttribute('href') === 'relatorios.html')
         )
-          a.hidden = true;
+          setFlag(a, 'hidden', true);
     }
-    $('connection').textContent = statusText();
+    setText($('connection'), statusText());
     if (s.actor?.role === 'admin') certificateBanner();
     return s;
   } catch (e) {
-    $('connection').textContent = 'Sem conexão';
+    setText($('connection'), 'Sem conexão');
     throw e;
   }
 }
@@ -99,7 +100,7 @@ export function livePage(refresh, extra = () => true, interests = null, snapshot
     canRefresh: () => activeOperations === 0 && !document.querySelector('dialog[open]') && extra(),
     status: (s) => {
       liveMode = s;
-      $('connection').textContent = s === 'live' ? 'Conectado • tempo real' : 'Reconectando…';
+      setText($('connection'), s === 'live' ? 'Conectado • tempo real' : 'Reconectando…');
     },
   });
 }
