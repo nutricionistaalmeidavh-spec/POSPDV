@@ -11,6 +11,8 @@ let token = sessionStorage.getItem('pospdv-waiter') || '',
   busy = false,
   live = null;
 let snapshotRevision = null;
+let productPage = 0, productIndex = [], productsByCode = new Map(), searchTimer;
+const PAGE_SIZE = 100;
 function msg(s, error = false) {
   const d = $('feedback');
   d.hidden = false;
@@ -37,6 +39,9 @@ function logout() {
   live = null;
   token = '';
   snapshot = null;
+  productIndex = [];
+  productsByCode.clear();
+  productPage = 0;
   snapshotRevision = null;
   sessionStorage.removeItem('pospdv-waiter');
   setFlag($('login'), 'hidden', false);
@@ -50,6 +55,8 @@ async function refresh() {
   const next = await request('state');
   if (current !== token) return;
   snapshot = next;
+  productIndex = next.products.map((p) => ({ p, text: (p.code + ' ' + p.name).toLowerCase() }));
+  productsByCode = new Map(next.products.map((p) => [p.code, p]));
   setFlag($('login'), 'hidden', true);
   setFlag($('work'), 'hidden', false);
   setFlag($('logout'), 'hidden', false);
@@ -147,9 +154,17 @@ function render() {
   products();
 }
 function products() {
+  if (!snapshot) return;
   const q = $('search').value.toLowerCase();
-  patchHTML($('products'), snapshot.products
-    .filter((p) => (p.code + ' ' + p.name).toLowerCase().includes(q))
+  const filtered = productIndex.filter(({ text }) => text.includes(q));
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  productPage = Math.min(Math.max(0, productPage), pages - 1);
+  const start = productPage * PAGE_SIZE;
+  setFlag($('waiter-pages'), 'hidden', pages <= 1);
+  setFlag($('waiter-prev'), 'disabled', productPage === 0);
+  setFlag($('waiter-next'), 'disabled', productPage === pages - 1);
+  setText($('waiter-range'), (filtered.length ? start + 1 : 0) + '–' + Math.min(start + PAGE_SIZE, filtered.length) + ' de ' + filtered.length);
+  patchHTML($('products'), filtered.slice(start, start + PAGE_SIZE).map(({ p }) => p)
     .map(
       (p) =>
         '<button class="btn product-button touch" data-product="' +
@@ -207,7 +222,7 @@ $('card-form').onsubmit = run(async (e) => {
 $('products').onclick = (e) => {
   const b = e.target.closest('[data-product]');
   if (!b) return;
-  product = snapshot.products.find((p) => p.code === b.dataset.product);
+  product = productsByCode.get(b.dataset.product);
   const form = $('item-form');
   form.reset();
   form.elements.qty.min = product.saleUnit === 'kg' ? '.001' : '1';
@@ -265,7 +280,13 @@ $('close').onclick = run(async () => {
   await act('order.requestClose', { id: order().id });
   msg('Fechamento solicitado ao caixa.');
 });
-$('search').oninput = products;
+$('search').oninput = () => {
+  clearTimeout(searchTimer);
+  productPage = 0;
+  searchTimer = setTimeout(products, 80);
+};
+$('waiter-prev').onclick = () => { productPage--; products(); };
+$('waiter-next').onclick = () => { productPage++; products(); };
 function connectLive() {
   live?.stop();
   live = startLive({
