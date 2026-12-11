@@ -130,7 +130,7 @@ async function refresh() {
   if (busy) return;
   busy = true;
   try {
-    snapshot = await state();
+    snapshot = await state('kitchen');
     receivedAt = performance.now();
     ticketsById = new Map(snapshot.board.map((t) => [t.id, t]));
     const select = document.querySelector('select[aria-label="Setor"]');
