@@ -538,7 +538,17 @@ function render() {
   );
   setFlag($('empty'), 'hidden', !!filtered.length);
   const chosen = order();
-  renderIfChanged($('details'), [chosen, snapshot.actor, snapshot.devices, snapshot.tables, snapshot.customers?.find((c) => c.id === chosen?.customerId)], () => detail(chosen));
+  renderIfChanged(
+    $('details'),
+    [
+      chosen,
+      snapshot.actor,
+      snapshot.devices,
+      snapshot.tables,
+      snapshot.customers?.find((c) => c.id === chosen?.customerId),
+    ],
+    () => detail(chosen),
+  );
 }
 function newOrder() {
   const f = $('new-form');

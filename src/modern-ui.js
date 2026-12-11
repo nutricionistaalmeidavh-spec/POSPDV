@@ -44,7 +44,13 @@ function icon(path) {
 }
 let authStatusPromise;
 function authStatus() {
-  if (!authStatusPromise) authStatusPromise = fetch('/api/auth/status').then((r) => r.json()).catch((e) => { authStatusPromise = null; throw e; });
+  if (!authStatusPromise)
+    authStatusPromise = fetch('/api/auth/status')
+      .then((r) => r.json())
+      .catch((e) => {
+        authStatusPromise = null;
+        throw e;
+      });
   return authStatusPromise;
 }
 function sidebar() {

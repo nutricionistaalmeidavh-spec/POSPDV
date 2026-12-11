@@ -140,20 +140,39 @@ test('WebSocket: commit triggers event, waiter authentication and no privileged 
   assert.equal(s.events, undefined);
   // Cost cache invalidates after recipe and ingredient changes; financial cache after paid orders.
   assert.equal(full.costs.A, 0);
-  assert.equal((await post('ingredient.save', { code: 'I', name: 'Ingrediente', unit: 'kg', min: 0, cost: 1000 })).status, 200);
-  assert.equal((await post('recipe.save', { code: 'A', yield: 1, items: [{ code: 'I', qty: 100 }] })).status, 200);
+  assert.equal(
+    (await post('ingredient.save', { code: 'I', name: 'Ingrediente', unit: 'kg', min: 0, cost: 1000 }))
+      .status,
+    200,
+  );
+  assert.equal(
+    (await post('recipe.save', { code: 'A', yield: 1, items: [{ code: 'I', qty: 100 }] })).status,
+    200,
+  );
   const updatedCosts = await (await fetch(base + '/api/state')).json();
   assert.equal(updatedCosts.costs.A, 100);
-  assert.equal((await post('recipe.save', { code: 'A', yield: 1, items: [{ code: 'I', qty: 200 }] })).status, 200);
+  assert.equal(
+    (await post('recipe.save', { code: 'A', yield: 1, items: [{ code: 'I', qty: 200 }] })).status,
+    200,
+  );
   assert.equal((await (await fetch(base + '/api/state')).json()).costs.A, 200);
-  assert.equal((await post('product.save', { code: 'B', name: 'Outro', price: 500, station: 'Nenhum' })).status, 200);
+  assert.equal(
+    (await post('product.save', { code: 'B', name: 'Outro', price: 500, station: 'Nenhum' })).status,
+    200,
+  );
   assert.equal((await post('cash.open', { opening: 0 })).status, 200);
   const reportPath = base + '/api/report?from=2000-01-01&to=2099-12-31';
   assert.equal((await (await fetch(reportPath)).json()).revenue, 0);
   assert.equal((await (await fetch(base + '/api/state?scope=finance')).json()).shiftSummaries[0].expected, 0);
   const order = (await (await post('order.open', {})).json()).result;
   assert.equal((await post('order.add', { id: order.id, code: 'B', qty: 1 })).status, 200);
-  assert.equal((await post('order.pay', { id: order.id, payments: [{ method: 'cash', amount: 500 }] })).status, 200);
+  assert.equal(
+    (await post('order.pay', { id: order.id, payments: [{ method: 'cash', amount: 500 }] })).status,
+    200,
+  );
   assert.equal((await (await fetch(reportPath)).json()).revenue, 500);
-  assert.equal((await (await fetch(base + '/api/state?scope=finance')).json()).shiftSummaries[0].expected, 500);
+  assert.equal(
+    (await (await fetch(base + '/api/state?scope=finance')).json()).shiftSummaries[0].expected,
+    500,
+  );
 });

@@ -150,7 +150,13 @@ async function refresh() {
   const saved = sessionStorage.getItem('pospdv-order');
   order = data.orders.find((o) => o.id === saved && o.status === 'open') || null;
   render();
-  if (initial && caixaAberto && document.activeElement === document.body && !document.querySelector('dialog[open]')) $('barcode').focus();
+  if (
+    initial &&
+    caixaAberto &&
+    document.activeElement === document.body &&
+    !document.querySelector('dialog[open]')
+  )
+    $('barcode').focus();
 }
 async function ensure() {
   if (!order) {
@@ -166,7 +172,11 @@ async function run(fn) {
   try {
     await fn();
     const after = commandStatus();
-    if (after.sequence !== before && (after.revision === null || stateRevision() === null || stateRevision() < after.revision)) await refresh();
+    if (
+      after.sequence !== before &&
+      (after.revision === null || stateRevision() === null || stateRevision() < after.revision)
+    )
+      await refresh();
   } catch (e) {
     alert(e.message);
   } finally {
