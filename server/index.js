@@ -14,6 +14,8 @@ import { createCommercial } from './commercial.js';
 import { createPairings } from './pairing.js';
 import { automaticBackup, backupStatus, BACKUP_LIMIT } from './auto-backup.js';
 import { board, RuleError, execute as executeCommand } from './domain.js';
+import { catalogIndex, catalogParams } from './catalog-query.js';
+import { createEntitySync } from './entity-sync.js';
 import { estimateCosts } from './operations.js';
 import { parseTokens, authenticate, waiterState, waiterCommand } from './waiter.js';
 import { createScaleManager } from './peripherals/scale-manager.js';
@@ -119,6 +121,8 @@ const remoteFiles = new Set([
   '/cozinha-remota.js',
   '/kds.js',
   '/api.js',
+  '/entity-sync.js',
+  '/dom-patch.js',
   '/operacao.css',
   '/modern-ui.css',
   '/modern-ui.js',
@@ -137,6 +141,7 @@ const cashLanPages = new Set([
 ]);
 const cashLanApi = new Set([
   '/api/state',
+  '/api/products',
   '/api/orders',
   '/api/command',
   '/api/hardware',
@@ -228,6 +233,12 @@ const hubs = [];
 let worker;
 const scaleManager = createScaleManager();
 let liveRevision = store.revision();
+let catalog = null;
+const entitySync = createEntitySync();
+const queryCatalog = (params, active = false) => (catalog ??= catalogIndex(store.read().products)).query(catalogParams(params, active));
+function sendSnapshot(res, url, owner, value) {
+  return json(res, 200, url.searchParams.get('sync') === '1' ? entitySync.respond(owner, url.searchParams.get('cursor') || '', value) : value);
+}
 let costCache = null,
   shiftCache = null;
 const reportCache = new Map();
@@ -246,6 +257,8 @@ const reportKeys = [
 ];
 const notify = (scopes = null) => {
   liveRevision++;
+  if (intersects(scopes, ['products'])) catalog = null;
+  if (!scopes) entitySync.clear();
   if (intersects(scopes, ['products', 'recipes', 'ingredients'])) costCache = null;
   if (intersects(scopes, ['orders'])) shiftCache = null;
   if (intersects(scopes, reportKeys)) reportCache.clear();
@@ -376,8 +389,13 @@ function handler(secure = false) {
           device = verifyDevice(token, role),
           legacy = role === 'waiter' && !secure && local ? authenticate(tokens, raw) : null;
         if (!device && !legacy) return json(res, 401, { error: 'Credencial inválida' });
-        if (path === '/api/' + role + '/state' && req.method === 'GET')
-          return json(res, 200, { ...deviceState(store.read(), role), actor: device?.name || legacy });
+        if (role === 'waiter' && path === '/api/waiter/products' && req.method === 'GET')
+          return json(res, 200, queryCatalog(url.searchParams, true));
+        if (path === '/api/' + role + '/state' && req.method === 'GET') {
+          const view = { ...deviceState(store.read(), role), actor: device?.name || legacy };
+          if (role === 'waiter' && url.searchParams.get('compact') === '1') delete view.products;
+          return sendSnapshot(res, url, role + ':' + token, view);
+        }
         if (path === '/api/' + role + '/command' && req.method === 'POST') {
           const p = await body(req);
           if (!validCommand(p)) return json(res, 400, { error: 'Comando inválido' });
@@ -512,6 +530,7 @@ function handler(secure = false) {
           ) &&
           ![
             '/api/state',
+            '/api/products',
             '/api/orders',
             '/api/command',
             '/api/hardware',
@@ -573,6 +592,7 @@ function handler(secure = false) {
           expiresIn: 300,
         });
       }
+      if (path === '/api/products' && req.method === 'GET') return json(res, 200, queryCatalog(url.searchParams));
       if (path === '/api/state' && req.method === 'GET') {
         const s = store.read(),
           view =
@@ -615,7 +635,8 @@ function handler(secure = false) {
           projection.products = [...new Set(view.products.map((p) => p.station))].map((station) => ({
             station,
           }));
-        return json(res, 200, {
+        if (url.searchParams.get('compact') === '1' && ['cashier', 'catalog', 'orders'].includes(scope)) delete projection.products;
+        return sendSnapshot(res, url, JSON.stringify([user.id, user.role, user.permissions, scope, cashLan, url.searchParams.get('compact')]), {
           ...projection,
           currentShiftId: openCashFor(s, terminalFor(s, user))?.id || null,
           multiCash: s.settings?.multiCash === true,
