@@ -8,7 +8,7 @@ import {
 import { confirmPix } from './pix-dialog.js';
 import { advancedPayment } from './checkout-ui.js';
 import { startLive } from './realtime.js';
-import { state, stateRevision, command, money, escape, searchOrders } from './api.js';
+import { state, stateRevision, commandStatus, command, money, escape, searchOrders } from './api.js';
 import { patchHTML, reconcileRows, setText, setFlag } from './dom-patch.js';
 const $ = (id) => document.getElementById(id);
 let caixaAberto = false,
@@ -144,11 +144,13 @@ function render() {
   );
 }
 async function refresh() {
+  const initial = !data;
   data = await state('cashier');
   productsByCode = new Map(data.products.map((p) => [p.code, p]));
   const saved = sessionStorage.getItem('pospdv-order');
   order = data.orders.find((o) => o.id === saved && o.status === 'open') || null;
   render();
+  if (initial && caixaAberto && document.activeElement === document.body && !document.querySelector('dialog[open]')) $('barcode').focus();
 }
 async function ensure() {
   if (!order) {
@@ -160,9 +162,11 @@ async function ensure() {
 async function run(fn) {
   if (busy || !data) return;
   busy = true;
+  const before = commandStatus().sequence;
   try {
     await fn();
-    await refresh();
+    const after = commandStatus();
+    if (after.sequence !== before && (after.revision === null || stateRevision() === null || stateRevision() < after.revision)) await refresh();
   } catch (e) {
     alert(e.message);
   } finally {
@@ -239,7 +243,10 @@ async function add(code) {
 $('edit-favorites').onclick = () =>
   run(async () => {
     const value = await chooseFavorites(data.products, readFavorites(localStorage, favoriteKey()));
-    if (value) localStorage.setItem(favoriteKey(), JSON.stringify(value));
+    if (value) {
+      localStorage.setItem(favoriteKey(), JSON.stringify(value));
+      renderQuickActions();
+    }
   });
 $('quick-product').onclick = () =>
   run(async () => {
@@ -491,6 +498,7 @@ actions.F3 = async () => {
   sessionStorage.setItem('pospdv-order', o.id);
   selected = null;
   last = null;
+  await refresh();
 };
 $('retomar').onclick = () => run(actions.F3);
 function clock() {
