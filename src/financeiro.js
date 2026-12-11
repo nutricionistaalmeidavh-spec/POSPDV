@@ -23,7 +23,7 @@ const localDate = () =>
     day: '2-digit',
   }).format(new Date());
 async function refresh() {
-  snapshot = await load();
+  snapshot = await load('finance');
   render();
 }
 function render() {
