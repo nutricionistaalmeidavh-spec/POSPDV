@@ -203,7 +203,7 @@ form.onsubmit = locked(async (e) => {
     groups,
     components,
   });
-  snapshot = await load();
+  snapshot = await load('catalog');
   indexProducts();
   const savedIndex = productIndex.findIndex(({ p, text }) => p.code === saved.code && text.includes($('search').value.toLowerCase()));
   if (savedIndex >= 0 && $('filter').value === 'all') page = Math.floor(savedIndex / PAGE_SIZE);
@@ -223,7 +223,7 @@ $('search').oninput = () => {
 $('filter').onchange = () => { page = 0; render(); };
 $('catalog-prev').onclick = () => { page--; render(); };
 $('catalog-next').onclick = () => { page++; render(); };
-load()
+load('catalog')
   .then((s) => {
     snapshot = s;
     $('spreadsheet-open').hidden = s.actor?.role !== 'admin';
@@ -232,7 +232,7 @@ load()
   .catch((e) => feedback(e.message, true));
 
 installSpreadsheets('products', async () => {
-  snapshot = await load();
+  snapshot = await load('catalog');
   edit(null);
 });
 
