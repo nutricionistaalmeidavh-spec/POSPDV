@@ -21,7 +21,7 @@ export const guides = [
         'index.html',
         '#barcode',
         'Localize produtos',
-        'Use F5 para digitar ou bipar um código. F2 permite consultar produtos.',
+        'Use F5 para digitar ou bipar um código. F2 abre a busca paginada por código ou nome; selecione um resultado para adicionar.',
       ),
       step(
         'index.html',
@@ -223,7 +223,7 @@ export const guides = [
         'index.html',
         '#barcode',
         'Adicione itens',
-        'Bipe ou digite o código (F5), ou consulte pelo F2. Confira quantidade e itens adicionados.',
+        'Bipe ou digite o código (F5), ou use F2 para pesquisar e selecionar um produto. Confira quantidade e itens adicionados.',
       ),
       step(
         'index.html',
