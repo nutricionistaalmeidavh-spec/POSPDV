@@ -245,9 +245,9 @@ function queryAdminCatalog(params, user) {
   const state = store.read();
   const costs = costCache ??= estimateCosts(state);
   const recipes = new Set(state.recipes.map((r) => r.code));
-  const byCode = new Map(state.products.map((p) => [p.code, p]));
+  const byCode = (catalog ??= catalogIndex(state.products));
   return { ...result, products: result.products.map((p) => {
-    const detail = byCode.get(p.code);
+    const detail = byCode.query({ codes: [p.code] }).products[0];
     const known = detail.components.length ? detail.components.every((c) => recipes.has(c.code)) : recipes.has(p.code);
     return { ...p, cost: costs[p.code] || 0, costKnown: known };
   }), ...(result.metrics ? { metrics: { ...result.metrics, withoutRecipe: state.products.filter((p) => !p.components.length && !recipes.has(p.code)).length } } : {}) };
