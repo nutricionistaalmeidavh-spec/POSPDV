@@ -2,10 +2,10 @@ import { snapshotClient } from './entity-sync.js';
 const snapshots = new Map();
 const catalogSnapshots = new Map();
 export async function queryProducts(
-  { q = '', page = 0, type = 'all', active = false, codes, exclude = '' } = {},
+  { q = '', page = 0, type = 'all', active = false, codes, exclude = '', cost = false } = {},
   token = null,
 ) {
-  const params = new URLSearchParams({ q, page: String(page), type, active: active ? '1' : '0', exclude });
+  const params = new URLSearchParams({ q, page: String(page), type, active: active ? '1' : '0', exclude, cost: cost ? '1' : '0' });
   for (const code of codes || []) params.append('code', code);
   if (codes && !codes.length) return { products: [], total: 0, page: 0 };
   const path = (token ? '/api/waiter/products?' : '/api/products?') + params;
