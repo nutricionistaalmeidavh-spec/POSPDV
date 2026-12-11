@@ -73,7 +73,8 @@ try {
   for (const [label, path] of [
     ['full', '/api/state'],
     ['kitchen', '/api/state?scope=kitchen'],
-    ['catalog', '/api/state?scope=catalog'],
+    ['catalog', '/api/state?scope=catalog&compact=1'],
+    ['catalogPage', '/api/products?page=0'],
   ]) {
     const started = performance.now();
     const response = await fetch(base + path);
@@ -82,6 +83,8 @@ try {
     metrics[label] = { bytes: Buffer.byteLength(raw), elapsedMs: Math.round(performance.now() - started) };
   }
   assert.ok(metrics.kitchen.bytes < metrics.full.bytes / 10, 'KDS baixou o catálogo inteiro');
+  assert.ok(metrics.catalog.bytes < metrics.full.bytes / 100, 'snapshot de catálogo ainda contém todos os produtos');
+  assert.ok(metrics.catalogPage.bytes < metrics.full.bytes / 100, 'página do catálogo ainda contém todos os produtos');
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
