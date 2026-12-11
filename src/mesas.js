@@ -18,8 +18,8 @@ const views = () => {
     return { ...t, order, status: order ? 'occupied' : t.reserved ? 'reserved' : 'free' };
   });
 };
-async function refresh() {
-  snapshot = await load('tables');
+async function refresh(force = false) {
+  snapshot = await load('tables', force);
   const old = $('area').value;
   const areas = [...new Set(snapshot.tables.map((t) => t.area))];
   syncOptions(
