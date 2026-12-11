@@ -23,8 +23,8 @@ const status = (b) =>
         ? 'soon'
         : 'valid';
 const labels = { empty: 'Esgotado', expired: 'Vencido', soon: 'Vence em breve', valid: 'Válido' };
-async function refresh() {
-  snapshot = await load();
+async function refresh(force = false) {
+  snapshot = await load('lots', force);
   render();
 }
 function render() {
@@ -198,4 +198,4 @@ $('label-form').onsubmit = (e) => {
 };
 for (const k of ['receive', 'discard', 'label']) $('close-' + k).onclick = () => $(k + '-dialog').close();
 $('search').oninput = $('status-filter').onchange = render;
-livePage(refresh);
+livePage(refresh, () => true, ['ingredients', 'movements', 'batches']);
