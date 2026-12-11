@@ -1,4 +1,7 @@
 let latestStateRevision = null;
+let latestCommandRevision = null;
+let commandSequence = 0;
+export const commandStatus = () => ({ sequence: commandSequence, revision: latestCommandRevision });
 export const stateRevision = () => latestStateRevision;
 export function responseRevision(response) {
   const value = response.headers.get('X-POSPDV-Revision');
@@ -79,6 +82,8 @@ export async function command(action, data = {}) {
       continue;
     }
     if (!r.ok) throw Error(v.error || 'Falha na operação');
+    latestCommandRevision = responseRevision(r);
+    commandSequence++;
     return v.result;
   }
 }
