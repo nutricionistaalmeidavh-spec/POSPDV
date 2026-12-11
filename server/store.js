@@ -598,8 +598,14 @@ export function createStore(path) {
         return result === undefined ? result : JSON.parse(JSON.stringify(result));
       } catch (e) {
         if (begun) {
-          db.exec('ROLLBACK');
-          revert();
+          try {
+            db.exec('ROLLBACK');
+          } catch (rollbackError) {
+            // SQLite may have already rolled back the transaction (FULL, IOERR, RAISE).
+            if (!/no transaction is active/i.test(rollbackError.message)) throw rollbackError;
+          } finally {
+            revert();
+          }
         }
         throw e;
       } finally {
