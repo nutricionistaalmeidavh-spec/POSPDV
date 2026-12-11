@@ -51,7 +51,7 @@ async function search(more = false, redraw = true) {
   if (redraw) render();
 }
 async function refresh() {
-  snapshot = await load();
+  snapshot = await load('orders');
   if (remote) await search(false, false).catch(() => {});
   render();
 }
