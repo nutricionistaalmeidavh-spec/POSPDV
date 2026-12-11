@@ -1,6 +1,7 @@
 import { terminalFor, openCashFor, withCashTerminal } from './cash-context.js';
 import { readNativeSnapshot, sqliteErrorMessage } from './sqlite-integrity.js';
 import { createServer } from 'node:http';
+import { randomUUID as recoveryUUID } from 'node:crypto';
 import { createServer as createHttps } from 'node:https';
 import { mkdirSync, createReadStream, statSync, readFileSync, existsSync } from 'node:fs';
 import { resolve, extname, sep, join } from 'node:path';
@@ -31,6 +32,7 @@ import { lanConfig, publicLan, saveLan, privateAddress } from './lan.js';
 import {
   createSessions,
   recoverLocal,
+  verifyRecoveryCode,
   verifyPassword,
   publicUsers,
   cashierAllowed,
@@ -41,6 +43,11 @@ const root = fileURLToPath(new URL('../src/', import.meta.url)),
   dir = process.env.POSPDV_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url));
 mkdirSync(dir, { recursive: true });
 const store = createStore(resolve(dir, 'pos.sqlite'));
+function recoveryBackup() {
+  const folder = join(dir, 'recovery-backups');
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  store.nativeBackup(join(folder, 'pre-recovery-' + recoveryUUID() + '.sqlite'));
+}
 const testMode = process.env.NODE_ENV === 'test';
 const embeddedKey = new URL('./commercial-key.json', import.meta.url);
 const commercialRequired = existsSync(embeddedKey) || process.env.POSPDV_COMMERCIAL_REQUIRED === '1';
@@ -296,6 +303,7 @@ function handler(secure = false) {
         const u = store.read().users.find((x) => x.active && x.role === 'admin' && x.username === p.username);
         if (!u) throw new RuleError('Informe o usuário administrador existente');
         await commercial.verifyRecovery(p);
+        recoveryBackup();
         store.command('user.password', { id: u.id, password: p.password });
         sessions.clear();
         lanSessions.clear();
@@ -402,6 +410,8 @@ function handler(secure = false) {
           if (attempts.length >= 12) return json(res, 429, { error: 'Muitas tentativas; aguarde um minuto' });
           attempts.push(Date.now());
           const p = await body(req, 4096);
+          verifyRecoveryCode(store.read(), p);
+          recoveryBackup();
           const result = store.command('user.recoverLocal', p, (s, _a, d) => recoverLocal(s, d, Date.now()));
           sessions.clear();
           lanSessions.clear();
@@ -604,7 +614,7 @@ function handler(secure = false) {
           if (a === 'cash.open') out.openedBy = user.name;
           if (a === 'cash.close') out.closedBy = user.name;
           if (a === 'cash.move') out.actor = user.name;
-          if (a === 'order.pay') out.paidBy = user.name;
+          if (a === 'order.pay' && s.events.at(-1).action === 'order.pay') out.paidBy = user.name;
           return out;
         });
         if (p.action === 'settings.multiCash') lanSessions.clear();

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -110,6 +110,18 @@ test('commercial HTTP gate and email recovery preserve operational records', asy
     ).status,
     400,
   );
+  // A falha de armazenamento deve impedir a troca de senha, não apagar registros ou sessões.
+  const backupDir = join(dir, 'recovery-backups');
+  writeFileSync(backupDir, 'bloqueio de escrita QA');
+  const blocked = await post('/api/commercial/recovery/verify', {
+    email,
+    username: 'admin',
+    code: '654321',
+    password: 'new-password',
+  });
+  assert.notEqual(blocked.status, 200);
+  assert.equal((await post('/api/auth/login', { username: 'admin', password: 'old-password' })).status, 200);
+  rmSync(backupDir);
   assert.equal(
     (
       await post('/api/commercial/recovery/verify', {
@@ -121,6 +133,7 @@ test('commercial HTTP gate and email recovery preserve operational records', asy
     ).status,
     200,
   );
+  assert.equal(readdirSync(backupDir).filter((f) => f.endsWith('.sqlite')).length, 1);
   assert.equal((await get('/api/state', cookie)).status, 401);
   assert.equal((await post('/api/auth/login', { username: 'admin', password: 'old-password' })).status, 401);
   const login = await post('/api/auth/login', { username: 'admin', password: 'new-password' });

@@ -593,6 +593,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         payments: p.payments,
         itemIds: p.itemIds || null,
         partial: p.partial === true,
+        ...(p.checkout ? { checkout: p.checkout } : {}),
       });
       if (request != null) {
         ok(
@@ -602,8 +603,8 @@ export function execute(s, action, p = {}, now = Date.now()) {
         const prior = existing.paymentRequests?.find((x) => x.id === request);
         if (prior) {
           ok(prior.signature === signature, 'Reenvio divergente');
-          out = existing;
-          break;
+          s.events.push({ action: 'order.pay.replay', at: now, entity: existing.id });
+          return existing;
         }
       }
       const o = open(s, p.id);
@@ -724,6 +725,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       o.deferredAmount = result.deferred;
       o.status = 'paid';
       o.paidAt = now;
+      if (request) o.paymentRequests = [...(o.paymentRequests || []), { id: request, signature, at: now }];
       if (result.deferred) {
         o.customer = customer.name;
         o.customerId = customer.id;

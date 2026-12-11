@@ -15,6 +15,11 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - name: Verify printed label text independently
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          node scripts/customer-label-pdf.mjs
       - run: npm run test:perf
       - run: npm run test:visual
       - uses: actions/upload-artifact@v4

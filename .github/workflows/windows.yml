@@ -22,6 +22,16 @@ jobs:
       - run: npm run format:check
       - run: npm run check
       - run: npm test
+      - run: npm run test:customer:electron
+      - name: Install Chromium for tagged releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npx playwright install chromium
+      - name: Customer browser regressions before tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npm run test:browser
+      - name: Customer load regressions before tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npm run test:perf
       - run: npm run dist:win
       - name: Smoke test packaged app
         shell: pwsh
