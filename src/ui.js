@@ -20,9 +20,9 @@ export function feedback(message, error = false) {
 let activeOperations = 0,
   liveMode = 'fallback';
 const statusText = () => (liveMode === 'live' ? 'Conectado • tempo real' : 'Conectado • modo alternativo');
-export async function load(scope = '') {
+export async function load(scope = '', force = false) {
   try {
-    const s = await state(scope);
+    const s = await state(scope, force);
     if (s.actor?.role !== 'admin') {
       for (const a of document.querySelectorAll('.side a'))
         if (
