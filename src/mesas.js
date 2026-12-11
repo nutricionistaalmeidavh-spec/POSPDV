@@ -160,6 +160,9 @@ function render() {
         };
         b.onpointercancel = () => {
           dragging = false;
+          b.onpointermove = null;
+          b.style.left = p.left + 'px';
+          b.style.top = p.top + 'px';
           render();
         };
         b.onpointerup = async () => {
@@ -172,6 +175,8 @@ function render() {
             await refresh();
           } catch (e) {
             feedback(e.message, true);
+            b.style.left = p.left + 'px';
+            b.style.top = p.top + 'px';
             render();
           } finally {
             setTimeout(() => (dragging = false), 0);
@@ -182,7 +187,7 @@ function render() {
     return b;
   });
   const chosen = vs.find((t) => t.id === selected);
-  const signature = JSON.stringify([chosen, snapshot.actor, snapshot.tables, snapshot.orders.filter((o) => o.status === 'open')]);
+  const signature = JSON.stringify(chosen || null);
   if (signature !== detailSignature) { detailSignature = signature; detail(chosen); }
 }
 let detailSignature;
