@@ -118,5 +118,19 @@
       "src/catalogo.html"
     ],
     "reason": "Consultas paginadas e delta transparente por entidade preservam operações existentes. Guia de produtos atualizado para busca de referências; autenticação e recuperação integral após reconexão mantidas."
+  },
+  {
+    "files": [
+      "src/product-select.js",
+      "src/estoque.js",
+      "src/lotes.js",
+      "src/delivery.js",
+      "src/fichas.js",
+      "src/fichas.html",
+      "src/equipamentos.js",
+      "src/configuracoes.js",
+      "src/promotion-ui.js"
+    ],
+    "reason": "Projeções administrativas e seleção paginada reutilizável. Os fluxos e campos de negócio permanecem; guias de fichas, etiquetas e promoções esclarecem a busca."
   }
 ]
