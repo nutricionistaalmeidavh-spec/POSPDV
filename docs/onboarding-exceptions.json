@@ -101,21 +101,7 @@
     "files": [
       "server/catalog-query.js",
       "server/entity-sync.js",
-      "src/entity-sync.js",
-      "src/api.js",
-      "src/ui.js",
-      "src/realtime.js",
-      "server/index.js",
-      "src/garcom.js",
-      "src/cozinha-remota.js",
-      "src/mesas.js",
-      "src/comandas.js",
-      "src/financeiro.js",
-      "src/kds.js",
-      "src/app.js",
-      "src/cashier-quick.js",
-      "src/catalogo.js",
-      "src/catalogo.html"
+      "src/entity-sync.js"
     ],
     "reason": "Consultas paginadas e delta transparente por entidade preservam operações existentes. Guia de produtos atualizado para busca de referências; autenticação e recuperação integral após reconexão mantidas."
   },
