@@ -104,6 +104,7 @@ export function createStore(path) {
       'INSERT INTO records(collection,idx,rid,payload) VALUES(?,?,?,?) ON CONFLICT(collection,idx) DO UPDATE SET rid=excluded.rid, payload=excluded.payload WHERE records.rid IS NOT excluded.rid OR records.payload IS NOT excluded.payload',
     ),
     recDelColl: db.prepare('DELETE FROM records WHERE collection = ?'),
+    recDelTail: db.prepare('DELETE FROM records WHERE collection = ? AND idx >= ?'),
     ordAll: db.prepare('SELECT payload FROM orders ORDER BY number'),
     ordGet: db.prepare('SELECT payload FROM orders WHERE id = ?'),
     ordCustomer: db.prepare(
@@ -151,7 +152,7 @@ export function createStore(path) {
 
   // Gravação de um registro de pedido (com colunas indexadas).
   const putOrder = (o, payload = JSON.stringify(o)) => {
-    q.ordPut.run(
+    return q.ordPut.run(
       String(o.id),
       o.number,
       String(o.status),
@@ -168,21 +169,25 @@ export function createStore(path) {
   };
   let colls = new Set();
   const ensureColl = (name) => {
-    if (colls.has(name)) return;
+    if (colls.has(name)) return 0;
     colls.add(name);
-    q.metaPut.run('__collections', JSON.stringify([...colls]));
+    return Number(q.metaPut.run('__collections', JSON.stringify([...colls])).changes);
   };
   const writeCollection = (name, arr) => {
-    ensureColl(name);
+    let changed = ensureColl(name);
     if (name === 'orders') {
-      // Em memória só existem os pedidos quentes: a regravação faz upsert e nunca apaga o histórico.
-      arr.forEach((o) => putOrder(o));
-      return;
+      // Upsert hot records without deleting the historical orders.
+      for (const o of arr) changed += Number(putOrder(o).changes);
+      return changed;
     }
-    q.recDelColl.run(name);
-    arr.forEach((x, i) =>
-      q.recPut.run(name, i, str(name === 'products' ? x?.code : ridOf(x)), JSON.stringify(x)),
-    );
+    const previous = new Map(q.recColl.all(name).map((row) => [row.idx, row.payload]));
+    for (let i = 0; i < arr.length; i++) {
+      const x = arr[i], payload = JSON.stringify(x);
+      if (previous.get(i) === payload) continue;
+      changed += Number(q.recPut.run(name, i, str(name === 'products' ? x?.code : ridOf(x)), payload).changes);
+    }
+    changed += Number(q.recDelTail.run(name, arr.length).changes);
+    return changed;
   };
   const writeAll = (s) => {
     db.exec('DELETE FROM meta; DELETE FROM records; DELETE FROM orders;');
@@ -242,6 +247,7 @@ export function createStore(path) {
   // comando, quais registros foram tocados. Fora de um comando não há rastreamento.
   let dirty = null;
   let lastChanges = null;
+  let lastWrites = {};
   const newDirty = () => ({ meta: new Set(), rows: new Map(), full: new Set() });
   const markRow = (coll, i) => {
     if (!dirty || dirty.full.has(coll)) return;
@@ -370,32 +376,37 @@ export function createStore(path) {
   // Grava somente o que mudou e rematerializa esses registros a partir do JSON gravado, para que a
   // memória fique idêntica ao banco e nenhum objeto fique compartilhado entre registros.
   const persist = () => {
+    const writes = {};
+    const count = (key, value) => { if (value) writes[key] = (writes[key] || 0) + Number(value); };
     for (const k of dirty.meta) {
       if (Array.isArray(state[k])) dirty.full.add(k);
-      else if (state[k] === undefined) q.metaDel.run(k);
+      else if (state[k] === undefined) count(k, q.metaDel.run(k).changes);
       else {
         const json = JSON.stringify(state[k]);
-        q.metaPut.run(k, json);
+        count(k, q.metaPut.run(k, json).changes);
         state[k] = JSON.parse(json);
       }
     }
     for (const name of dirty.full) {
       const arr = JSON.parse(JSON.stringify(state[name] || []));
-      writeCollection(name, arr);
+      count(name, writeCollection(name, arr));
       state[name] = arr;
     }
-    for (const [name, rows] of dirty.rows) {
+    for (const [name, indices] of dirty.rows) {
       if (dirty.full.has(name)) continue;
-      ensureColl(name);
+      count(name, ensureColl(name));
       const arr = state[name];
-      const sorted = [...rows].sort((a, b) => a - b).filter((i) => i < arr.length && arr[i] !== undefined);
+      const sorted = [...indices].sort((a, b) => a - b).filter((i) => i < arr.length && arr[i] !== undefined);
       for (const i of sorted) {
         const payload = JSON.stringify(arr[i]);
         arr[i] = JSON.parse(payload);
-        if (name === 'orders') putOrder(arr[i], payload);
-        else q.recPut.run(name, i, str(name === 'products' ? arr[i]?.code : ridOf(arr[i])), payload);
+        const result = name === 'orders'
+          ? putOrder(arr[i], payload)
+          : q.recPut.run(name, i, str(name === 'products' ? arr[i]?.code : ridOf(arr[i])), payload);
+        count(name, result.changes);
       }
     }
+    return writes;
   };
 
   // Restaura em memória somente o que foi tocado por um comando que falhou.
@@ -555,6 +566,7 @@ export function createStore(path) {
     },
     revision: () => state.events.length,
     lastChanges: () => lastChanges && [...lastChanges],
+    lastWriteStats: () => ({ ...lastWrites }),
     checkIntegrity: () => checkIntegrity(db),
     nativeBackup: (target) => checkedSnapshot(db, target),
     exportBackup: () => backup({ ...clone(), orders: q.ordAll.all().map(parse) }),
@@ -570,6 +582,7 @@ export function createStore(path) {
       });
       state = load();
       lastChanges = null;
+      lastWrites = {};
       caches = new Map();
       proxy = rootProxy(state);
       return result;
@@ -592,9 +605,10 @@ export function createStore(path) {
         begun = true;
         upgrade(proxy);
         const result = handler(proxy, action, data);
-        persist();
+        const writes = persist();
         db.exec('COMMIT');
-        lastChanges = [...new Set([...dirty.meta, ...dirty.full, ...dirty.rows.keys()])];
+        lastWrites = writes;
+        lastChanges = Object.keys(writes);
         begun = false;
         if (++sinceEvict >= 500) evict();
         // O resultado devolvido é uma cópia desacoplada do estado vivo.
