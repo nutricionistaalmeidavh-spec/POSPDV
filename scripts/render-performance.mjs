@@ -160,6 +160,7 @@ try {
   });
   await cash.goto(base + '/index.html');
   await cash.getByText('Tempo real', { exact: true }).waitFor();
+  await cash.getByText('CAIXA ABERTO', { exact: true }).waitFor();
   await cash.waitForFunction(() => !document.getElementById('barcode').disabled);
   const barcode = cash.locator('#barcode');
   await barcode.fill('SKU-1');
@@ -242,8 +243,10 @@ try {
   assert.deepEqual(errors, []);
   mkdirSync('qa-artifacts/performance', { recursive: true });
   writeFileSync('qa-artifacts/performance/render-mutations.json', JSON.stringify(metrics, null, 2));
-  console.log(JSON.stringify(metrics));
 } finally {
+  mkdirSync('qa-artifacts/performance', { recursive: true });
+  writeFileSync('qa-artifacts/performance/render-mutations.json', JSON.stringify(metrics, null, 2));
+  console.log(JSON.stringify(metrics));
   await browser?.close();
   if (child && child.exitCode === null) {
     child.kill();
