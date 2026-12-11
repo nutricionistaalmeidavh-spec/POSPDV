@@ -25,7 +25,7 @@ const read = (key) => {
 };
 const save = (key, value) => {
   try {
-    localStorage.setItem(key, value);
+    if (localStorage.getItem(key) !== value) localStorage.setItem(key, value);
   } catch {}
 };
 function icon(path) {
@@ -101,7 +101,8 @@ function sidebar() {
     parent.append(permanent);
     const sync = () => {
       for (const a of permanent.querySelectorAll('a')) {
-        a.hidden = menu.querySelector('[href="' + a.getAttribute('href') + '"]').hidden;
+        const hidden = menu.querySelector('[href="' + a.getAttribute('href') + '"]').hidden;
+        if (a.hidden !== hidden) a.hidden = hidden;
       }
     };
     new MutationObserver(sync).observe(menu, {
@@ -127,7 +128,7 @@ function sidebar() {
         'financeiro.html',
       ]);
       for (const a of parent.querySelectorAll('.side a, #menu a, .pdv-sidebar a'))
-        if (!allowed.has(a.getAttribute('href'))) a.hidden = true;
+        if (!allowed.has(a.getAttribute('href')) && !a.hidden) a.hidden = true;
     })
     .catch(() => {});
   document.addEventListener('keydown', (e) => {
