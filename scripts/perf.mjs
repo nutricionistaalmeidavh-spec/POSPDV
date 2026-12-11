@@ -7,7 +7,11 @@ import { createStore } from '../server/store.js';
 import { report } from '../server/finance.js';
 
 const results = [];
-for (const count of [10000, 50000, 100000]) {
+for (const [count, catalogSize] of [
+  [10000, 1000],
+  [50000, 10000],
+  [100000, 50000],
+]) {
   const dir = mkdtempSync(join(tmpdir(), 'pospdv-perf-'));
   const path = join(dir, 'pos.sqlite');
   let store = createStore(path);
@@ -33,6 +37,10 @@ for (const count of [10000, 50000, 100000]) {
         state.orders.push(o);
         state.events.push({ action: 'order.pay', at: o.paidAt, entity: o.id });
       }
+      const product = JSON.parse(JSON.stringify(state.products[0]));
+      for (let i = 2; i <= catalogSize; i++) {
+        state.products.push({ ...product, code: 'SKU-' + i, name: 'Produto ' + i });
+      }
       state.nextOrder = count + 1;
       return true;
     });
@@ -50,9 +58,10 @@ for (const count of [10000, 50000, 100000]) {
     assert.equal(r.revenue, count * 1000);
     assert.equal(new Set(all.orders.map((o) => o.id)).size, count);
     assert.ok(data.orders.length < count / 100, 'histórico antigo deveria ficar fora da memória');
+    assert.equal(data.products.length, catalogSize);
     const operationStart = performance.now();
     const newOrder = store.command('order.open', {});
-    store.command('order.add', { id: newOrder.id, code: 'P', qty: 1 });
+    store.command('order.add', { id: newOrder.id, code: 'SKU-' + catalogSize, qty: 1 });
     store.command('order.pay', { id: newOrder.id, payments: [{ method: 'pix', amount: 1000 }] });
     const saleMs = performance.now() - operationStart;
     const final = report(
@@ -65,6 +74,7 @@ for (const count of [10000, 50000, 100000]) {
     assert.equal(final.revenue, (count + 1) * 1000);
     const row = {
       historicalSales: count,
+      catalogSize,
       seedMs: Math.round(seedMs),
       readMs: Math.round(readMs),
       reportMs: Math.round(reportMs),
