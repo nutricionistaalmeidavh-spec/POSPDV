@@ -186,7 +186,13 @@ function detail(o) {
       p.textContent = 'Devolução · ' + money(r.amount) + ' · ' + r.reason;
       d.append(p);
     }
-    d.append(button('Devolver / estornar venda', locked(() => returnDialog(o)), 'danger'));
+    d.append(
+      button(
+        'Devolver / estornar venda',
+        locked(() => returnDialog(o)),
+        'danger',
+      ),
+    );
   }
   if (o.status === 'open') {
     const a = document.createElement('div');
@@ -349,7 +355,8 @@ function detail(o) {
 async function returnDialog(o) {
   const products = [];
   const codes = [...new Set(o.items.map((i) => i.code))];
-  for (let i = 0; i < codes.length; i += 100) products.push(...(await queryProducts({ codes: codes.slice(i, i + 100) })).products);
+  for (let i = 0; i < codes.length; i += 100)
+    products.push(...(await queryProducts({ codes: codes.slice(i, i + 100) })).products);
   const dialog = document.createElement('dialog');
   const form = document.createElement('form');
   const title = document.createElement('h2');

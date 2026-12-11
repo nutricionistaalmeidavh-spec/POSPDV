@@ -49,9 +49,16 @@ async function api(path, data) {
 }
 async function refresh(force = false) {
   const current = token;
-  const { response, value: s } = await client.read('/api/kitchen/state', { Authorization: 'Bearer ' + current }, force);
+  const { response, value: s } = await client.read(
+    '/api/kitchen/state',
+    { Authorization: 'Bearer ' + current },
+    force,
+  );
   if (current !== token) return;
-  if (!response.ok) { if (response.status === 401) logout(); throw Error(s.error); }
+  if (!response.ok) {
+    if (response.status === 401) logout();
+    throw Error(s.error);
+  }
   snapshotRevision = responseRevision(response);
   if (current !== token) return;
   snapshot = s;

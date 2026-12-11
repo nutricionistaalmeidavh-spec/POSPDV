@@ -32,19 +32,22 @@ export function readFavorites(storage, key) {
   }
 }
 export async function chooseFavorites(existing) {
-  const selected = new Set((await queryProducts({ codes: existing, active: true })).products.map((p) => p.code));
+  const selected = new Set(
+    (await queryProducts({ codes: existing, active: true })).products.map((p) => p.code),
+  );
   const value = await dialog(
     'Produtos favoritos (até 8)',
     '<p>Escolha os atalhos deste operador neste dispositivo.</p><label class="field">Buscar produto<input class="favorite-search" autocomplete="off" /></label><div class="favorite-options"></div><div class="formrow"><button type="button" data-prev>Anterior</button><span data-range aria-live="polite"></span><button type="button" data-next>Próxima</button></div>',
     (f) => {
       const root = f.querySelector('.favorite-options'),
         search = f.querySelector('.favorite-search');
-      let page = 0, seq = 0;
+      let page = 0,
+        seq = 0;
       const render = async () => {
         const id = ++seq;
         const result = await queryProducts({ q: search.value, page, active: true });
         if (id !== seq || !f.isConnected) return;
-        const matches = result.products.map((p) => ({p}));
+        const matches = result.products.map((p) => ({ p }));
         const pages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
         page = result.page;
         const start = page * PAGE_SIZE;
@@ -117,7 +120,8 @@ export async function chooseProduct() {
       const search = f.querySelector('.product-search'),
         root = f.querySelector('[data-results]');
       let page = 0,
-        matches = [], seq = 0;
+        matches = [],
+        seq = 0;
       const pick = (code) => {
         f.elements.code.value = code;
         f.closest('dialog').close('ok');
@@ -126,7 +130,7 @@ export async function chooseProduct() {
         const id = ++seq;
         const result = await queryProducts({ q: search.value, page, active: true });
         if (id !== seq || !f.isConnected) return;
-        matches = result.products.map((p) => ({p}));
+        matches = result.products.map((p) => ({ p }));
         const pages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
         page = result.page;
         const start = page * PAGE_SIZE;

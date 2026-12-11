@@ -83,8 +83,14 @@ try {
     metrics[label] = { bytes: Buffer.byteLength(raw), elapsedMs: Math.round(performance.now() - started) };
   }
   assert.ok(metrics.kitchen.bytes < metrics.full.bytes / 10, 'KDS baixou o catálogo inteiro');
-  assert.ok(metrics.catalog.bytes < metrics.full.bytes / 100, 'snapshot de catálogo ainda contém todos os produtos');
-  assert.ok(metrics.catalogPage.bytes < metrics.full.bytes / 100, 'página do catálogo ainda contém todos os produtos');
+  assert.ok(
+    metrics.catalog.bytes < metrics.full.bytes / 100,
+    'snapshot de catálogo ainda contém todos os produtos',
+  );
+  assert.ok(
+    metrics.catalogPage.bytes < metrics.full.bytes / 100,
+    'página do catálogo ainda contém todos os produtos',
+  );
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });

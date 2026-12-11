@@ -119,9 +119,14 @@ test('WebSocket: commit triggers event, waiter authentication and no privileged 
   const initial = await (await fetch(base + '/api/state?scope=tables&compact=1&sync=1')).json();
   assert.equal(initial.full, true);
   assert.equal((await post('table.save', { id: 'M', name: 'Mesa atualizada', x: 0, y: 0 })).status, 200);
-  const delta = await (await fetch(base + '/api/state?scope=tables&compact=1&sync=1&cursor=' + initial.cursor)).json();
+  const delta = await (
+    await fetch(base + '/api/state?scope=tables&compact=1&sync=1&cursor=' + initial.cursor)
+  ).json();
   assert.equal(delta.full, false);
-  assert.deepEqual(delta.arrays.tables.upsert.map((row) => row.id), ['M']);
+  assert.deepEqual(
+    delta.arrays.tables.upsert.map((row) => row.id),
+    ['M'],
+  );
   assert.equal(delta.arrays.orders, undefined);
   const catalog = await (await fetch(base + '/api/products?limit=100')).json();
   assert.equal(catalog.total, 1);

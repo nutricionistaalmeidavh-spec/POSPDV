@@ -1,7 +1,10 @@
 import { snapshotClient } from './entity-sync.js';
 const snapshots = new Map();
 const catalogSnapshots = new Map();
-export async function queryProducts({ q = '', page = 0, type = 'all', active = false, codes, exclude = '' } = {}, token = null) {
+export async function queryProducts(
+  { q = '', page = 0, type = 'all', active = false, codes, exclude = '' } = {},
+  token = null,
+) {
   const params = new URLSearchParams({ q, page: String(page), type, active: active ? '1' : '0', exclude });
   for (const code of codes || []) params.append('code', code);
   if (codes && !codes.length) return { products: [], total: 0, page: 0 };
@@ -36,7 +39,7 @@ export async function state(scope = '', force = false) {
   const compact = !!scope;
   if (compact && !snapshots.has(scope)) snapshots.set(scope, snapshotClient());
   const result = compact ? await snapshots.get(scope).read(path, {}, force) : null;
-  const r = result?.response || await fetch(path, { cache: 'no-store' });
+  const r = result?.response || (await fetch(path, { cache: 'no-store' }));
   if (r.status === 401) {
     location.replace('/login.html');
     throw Error('Sessão encerrada');

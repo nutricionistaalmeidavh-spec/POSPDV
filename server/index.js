@@ -237,14 +237,23 @@ const scaleManager = createScaleManager();
 let liveRevision = store.revision();
 let catalog = null;
 const entitySync = createEntitySync();
-const queryCatalog = (params, active = false) => (catalog ??= catalogIndex(store.read().products)).query(catalogParams(params, active));
+const queryCatalog = (params, active = false) =>
+  (catalog ??= catalogIndex(store.read().products)).query(catalogParams(params, active));
 function catalogKey(url) {
   const params = new URLSearchParams(url.searchParams);
-  params.delete('cursor'); params.delete('sync'); params.delete('compact');
+  params.delete('cursor');
+  params.delete('sync');
+  params.delete('compact');
   return params.toString();
 }
 function sendSnapshot(res, url, owner, value) {
-  return json(res, 200, url.searchParams.get('sync') === '1' ? entitySync.respond(owner, url.searchParams.get('cursor') || '', value) : value);
+  return json(
+    res,
+    200,
+    url.searchParams.get('sync') === '1'
+      ? entitySync.respond(owner, url.searchParams.get('cursor') || '', value)
+      : value,
+  );
 }
 let costCache = null,
   shiftCache = null;
@@ -397,7 +406,12 @@ function handler(secure = false) {
           legacy = role === 'waiter' && !secure && local ? authenticate(tokens, raw) : null;
         if (!device && !legacy) return json(res, 401, { error: 'Credencial inválida' });
         if (role === 'waiter' && path === '/api/waiter/products' && req.method === 'GET')
-          return sendSnapshot(res, url, 'waiter-catalog:' + token + ':' + catalogKey(url), queryCatalog(url.searchParams, true));
+          return sendSnapshot(
+            res,
+            url,
+            'waiter-catalog:' + token + ':' + catalogKey(url),
+            queryCatalog(url.searchParams, true),
+          );
         if (path === '/api/' + role + '/state' && req.method === 'GET') {
           const view = { ...deviceState(store.read(), role), actor: device?.name || legacy };
           if (role === 'waiter' && url.searchParams.get('compact') === '1') delete view.products;
@@ -599,7 +613,13 @@ function handler(secure = false) {
           expiresIn: 300,
         });
       }
-      if (path === '/api/products' && req.method === 'GET') return sendSnapshot(res, url, JSON.stringify(['catalog', user.id, user.role, user.permissions, cashLan, catalogKey(url)]), queryCatalog(url.searchParams));
+      if (path === '/api/products' && req.method === 'GET')
+        return sendSnapshot(
+          res,
+          url,
+          JSON.stringify(['catalog', user.id, user.role, user.permissions, cashLan, catalogKey(url)]),
+          queryCatalog(url.searchParams),
+        );
       if (path === '/api/state' && req.method === 'GET') {
         const s = store.read(),
           view =
@@ -642,41 +662,54 @@ function handler(secure = false) {
           projection.products = [...new Set(view.products.map((p) => p.station))].map((station) => ({
             station,
           }));
-        if (url.searchParams.get('compact') === '1' && ['cashier', 'catalog', 'orders'].includes(scope)) delete projection.products;
-        return sendSnapshot(res, url, JSON.stringify([user.id, user.role, user.permissions, scope, cashLan, url.searchParams.get('compact')]), {
-          ...projection,
-          currentShiftId: openCashFor(s, terminalFor(s, user))?.id || null,
-          multiCash: s.settings?.multiCash === true,
-          ...(financial && user.role !== 'cashier'
-            ? {
-                allShiftSummaries: shiftSummaries(s, s.shifts, totals).map((summary) => ({
-                  ...summary,
-                  terminalId: shiftsById.get(summary.id)?.terminalId || 'legacy',
-                  operator: shiftsById.get(summary.id)?.openedBy || '',
-                  closed: shiftsById.get(summary.id)?.closedAt != null,
-                })),
-              }
-            : {}),
-          actor: {
-            id: user.id || null,
-            name: user.name,
-            role: user.role,
-            catalogAllowed: allowedGroup(user, 'catalog'),
-            permissions: user.permissions ?? null,
+        if (url.searchParams.get('compact') === '1' && ['cashier', 'catalog', 'orders'].includes(scope))
+          delete projection.products;
+        return sendSnapshot(
+          res,
+          url,
+          JSON.stringify([
+            user.id,
+            user.role,
+            user.permissions,
+            scope,
+            cashLan,
+            url.searchParams.get('compact'),
+          ]),
+          {
+            ...projection,
+            currentShiftId: openCashFor(s, terminalFor(s, user))?.id || null,
+            multiCash: s.settings?.multiCash === true,
+            ...(financial && user.role !== 'cashier'
+              ? {
+                  allShiftSummaries: shiftSummaries(s, s.shifts, totals).map((summary) => ({
+                    ...summary,
+                    terminalId: shiftsById.get(summary.id)?.terminalId || 'legacy',
+                    operator: shiftsById.get(summary.id)?.openedBy || '',
+                    closed: shiftsById.get(summary.id)?.closedAt != null,
+                  })),
+                }
+              : {}),
+            actor: {
+              id: user.id || null,
+              name: user.name,
+              role: user.role,
+              catalogAllowed: allowedGroup(user, 'catalog'),
+              permissions: user.permissions ?? null,
+            },
+            ...(!fields || scope === 'kitchen' ? { board: board(s) } : {}),
+            ...(!fields ? { costs: user.role === 'admin' ? (costCache ??= estimateCosts(s)) : {} } : {}),
+            ...(financial
+              ? {
+                  shiftSummaries: shiftSummaries(s, view.shifts, totals).map((summary) =>
+                    user.role === 'cashier' &&
+                    view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
+                      ? { id: summary.id, blind: true }
+                      : summary,
+                  ),
+                }
+              : {}),
           },
-          ...(!fields || scope === 'kitchen' ? { board: board(s) } : {}),
-          ...(!fields ? { costs: user.role === 'admin' ? (costCache ??= estimateCosts(s)) : {} } : {}),
-          ...(financial
-            ? {
-                shiftSummaries: shiftSummaries(s, view.shifts, totals).map((summary) =>
-                  user.role === 'cashier' &&
-                  view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
-                    ? { id: summary.id, blind: true }
-                    : summary,
-                ),
-              }
-            : {}),
-        });
+        );
       }
       if (path === '/api/command' && req.method === 'POST') {
         const p = await body(req, 1024 * 1024);

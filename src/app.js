@@ -8,7 +8,16 @@ import {
 import { confirmPix } from './pix-dialog.js';
 import { advancedPayment } from './checkout-ui.js';
 import { startLive } from './realtime.js';
-import { state, stateRevision, commandStatus, command, queryProducts, money, escape, searchOrders } from './api.js';
+import {
+  state,
+  stateRevision,
+  commandStatus,
+  command,
+  queryProducts,
+  money,
+  escape,
+  searchOrders,
+} from './api.js';
 import { patchHTML, reconcileRows, setText, setFlag } from './dom-patch.js';
 const $ = (id) => document.getElementById(id);
 let caixaAberto = false,
@@ -147,7 +156,9 @@ async function refresh(force = false) {
   const initial = !data;
   data = await state('cashier', force);
   const favorites = readFavorites(localStorage, favoriteKey());
-  productsByCode = new Map((await queryProducts({ codes: favorites, active: true })).products.map((p) => [p.code, p]));
+  productsByCode = new Map(
+    (await queryProducts({ codes: favorites, active: true })).products.map((p) => [p.code, p]),
+  );
   const saved = sessionStorage.getItem('pospdv-order');
   order = data.orders.find((o) => o.id === saved && o.status === 'open') || null;
   render();
@@ -256,7 +267,9 @@ $('edit-favorites').onclick = () =>
     const value = await chooseFavorites(readFavorites(localStorage, favoriteKey()));
     if (value) {
       localStorage.setItem(favoriteKey(), JSON.stringify(value));
-      productsByCode = new Map((await queryProducts({ codes: value, active: true })).products.map((p) => [p.code, p]));
+      productsByCode = new Map(
+        (await queryProducts({ codes: value, active: true })).products.map((p) => [p.code, p]),
+      );
       renderQuickActions();
     }
   });

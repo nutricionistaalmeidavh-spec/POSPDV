@@ -56,9 +56,16 @@ function logout() {
 }
 async function refresh(force = false) {
   const current = token;
-  const { response, value: next } = await client.read('/api/waiter/state', { Authorization: 'Bearer ' + current }, force);
+  const { response, value: next } = await client.read(
+    '/api/waiter/state',
+    { Authorization: 'Bearer ' + current },
+    force,
+  );
   if (current !== token) return;
-  if (!response.ok) { if (response.status === 401) logout(); throw Error(next.error); }
+  if (!response.ok) {
+    if (response.status === 401) logout();
+    throw Error(next.error);
+  }
   snapshotRevision = responseRevision(response);
   if (current !== token) return;
   snapshot = next;
@@ -171,7 +178,8 @@ function render() {
 async function products() {
   if (!snapshot) return;
   const q = $('search').value.toLowerCase();
-  const seq = ++productSequence, current = token;
+  const seq = ++productSequence,
+    current = token;
   const result = await queryProducts({ q, page: productPage }, current);
   if (seq !== productSequence || current !== token) return;
   const filtered = result.products;
@@ -183,11 +191,7 @@ async function products() {
   setFlag($('waiter-next'), 'disabled', productPage === pages - 1);
   setText(
     $('waiter-range'),
-    (result.total ? start + 1 : 0) +
-      '–' +
-      Math.min(start + PAGE_SIZE, result.total) +
-      ' de ' +
-      result.total,
+    (result.total ? start + 1 : 0) + '–' + Math.min(start + PAGE_SIZE, result.total) + ' de ' + result.total,
   );
   patchHTML(
     $('products'),
@@ -250,8 +254,16 @@ $('card-form').onsubmit = run(async (e) => {
 $('products').onclick = async (e) => {
   const b = e.target.closest('[data-product]');
   if (!b) return;
-  try { product = (await queryProducts({ codes: [b.dataset.product], active: true }, token)).products[0]; } catch (err) { msg(err.message, true); return; }
-  if (!product) { msg('Produto indisponível', true); return; }
+  try {
+    product = (await queryProducts({ codes: [b.dataset.product], active: true }, token)).products[0];
+  } catch (err) {
+    msg(err.message, true);
+    return;
+  }
+  if (!product) {
+    msg('Produto indisponível', true);
+    return;
+  }
   const form = $('item-form');
   form.reset();
   form.elements.qty.min = product.saleUnit === 'kg' ? '.001' : '1';

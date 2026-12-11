@@ -7,7 +7,9 @@ let fotoAtual = '';
 let snapshot,
   editing = null;
 const PAGE_SIZE = 100;
-let page = 0, searchTimer, searchSequence = 0;
+let page = 0,
+  searchTimer,
+  searchSequence = 0;
 const form = $('form');
 function updateQuantityStep() {
   form.elements.stockQty.step = form.elements.saleUnit.value === 'kg' ? '0.001' : '1';
@@ -66,11 +68,23 @@ function addComponent(c = { code: '', qty: 1 }) {
   select.add(new Option('Selecione um produto', ''));
   if (c.code) select.add(new Option(c.code, c.code));
   select.value = c.code;
-  const picker = button('Buscar produto', locked(async () => {
-    const picked = await chooseCatalogReference('component', editing);
-    if (picked) { select.replaceChildren(new Option(picked.name + ' (' + picked.code + ')', picked.code)); select.value = picked.code; }
-  }));
-  if (c.code) queryProducts({ codes: [c.code] }).then(({ products }) => { if (products[0] && select.value === c.code) select.selectedOptions[0].text = products[0].name + ' (' + c.code + ')'; }).catch(() => {});
+  const picker = button(
+    'Buscar produto',
+    locked(async () => {
+      const picked = await chooseCatalogReference('component', editing);
+      if (picked) {
+        select.replaceChildren(new Option(picked.name + ' (' + picked.code + ')', picked.code));
+        select.value = picked.code;
+      }
+    }),
+  );
+  if (c.code)
+    queryProducts({ codes: [c.code] })
+      .then(({ products }) => {
+        if (products[0] && select.value === c.code)
+          select.selectedOptions[0].text = products[0].name + ' (' + c.code + ')';
+      })
+      .catch(() => {});
   const qty = document.createElement('input');
   qty.className = 'comp-qty';
   qty.type = 'number';
@@ -103,7 +117,13 @@ function edit(p) {
   base.replaceChildren(new Option('Sem produto base', ''));
   if (p?.variantOf) base.add(new Option(p.variantOf, p.variantOf));
   base.value = p?.variantOf || '';
-  if (p?.variantOf) queryProducts({ codes: [p.variantOf] }).then(({ products }) => { if (products[0] && base.value === p.variantOf) base.options[1].text = products[0].name + ' (' + p.variantOf + ')'; }).catch(() => {});
+  if (p?.variantOf)
+    queryProducts({ codes: [p.variantOf] })
+      .then(({ products }) => {
+        if (products[0] && base.value === p.variantOf)
+          base.options[1].text = products[0].name + ' (' + p.variantOf + ')';
+      })
+      .catch(() => {});
   form.elements.variantName.value = p?.variantName || '';
   updateQuantityStep();
   $('groups').replaceChildren();
@@ -126,7 +146,13 @@ async function render() {
   const start = page * PAGE_SIZE;
   const visible = result.products;
   const m = result.metrics;
-  patchHTML($('metrics'), metric('Produtos cadastrados', m.total) + metric('Ativos', m.active) + metric('Combos', m.combos, true) + metric('Com adicionais', m.groups));
+  patchHTML(
+    $('metrics'),
+    metric('Produtos cadastrados', m.total) +
+      metric('Ativos', m.active) +
+      metric('Combos', m.combos, true) +
+      metric('Com adicionais', m.groups),
+  );
   reconcileRows(
     $('products'),
     visible,
@@ -155,10 +181,7 @@ async function render() {
         escape(p.name) +
         '</b><br><span class="muted">' +
         (p.variantOf
-          ? 'Variante: ' +
-            escape(p.variantName) +
-            ' · ' +
-            escape(p.variantBaseName || p.variantOf)
+          ? 'Variante: ' + escape(p.variantName) + ' · ' + escape(p.variantBaseName || p.variantOf)
           : p.componentCount
             ? 'Combo'
             : 'Produto') +
@@ -174,7 +197,12 @@ async function render() {
         (p.active ? 'Ativo' : 'Inativo') +
         '</span></td>';
       const td = document.createElement('td');
-      td.append(button('Editar', locked(async () => edit((await queryProducts({ codes: [p.code] })).products[0]))));
+      td.append(
+        button(
+          'Editar',
+          locked(async () => edit((await queryProducts({ codes: [p.code] })).products[0])),
+        ),
+      );
       tr.append(td);
       return tr;
     },
@@ -185,11 +213,7 @@ async function render() {
   setFlag($('catalog-next'), 'disabled', page === pages - 1);
   setText(
     $('catalog-range'),
-    (result.total ? start + 1 : 0) +
-      '–' +
-      Math.min(start + PAGE_SIZE, result.total) +
-      ' de ' +
-      result.total,
+    (result.total ? start + 1 : 0) + '–' + Math.min(start + PAGE_SIZE, result.total) + ' de ' + result.total,
   );
 }
 form.onsubmit = locked(async (e) => {
@@ -315,35 +339,84 @@ document.getElementById('foto-remover')?.addEventListener('click', () => setFoto
 
 async function chooseCatalogReference(type, exclude) {
   const d = document.createElement('dialog');
-  d.innerHTML = '<form method="dialog"><h2>Buscar produto</h2><label class="field">Código ou nome<input autofocus /></label><div data-results></div><div class="toolbar"><button type="button" data-prev>Anterior</button><span data-range></span><button type="button" data-next>Próxima</button></div><button value="cancel">Cancelar</button></form>';
+  d.innerHTML =
+    '<form method="dialog"><h2>Buscar produto</h2><label class="field">Código ou nome<input autofocus /></label><div data-results></div><div class="toolbar"><button type="button" data-prev>Anterior</button><span data-range></span><button type="button" data-next>Próxima</button></div><button value="cancel">Cancelar</button></form>';
   document.body.append(d);
-  const input = d.querySelector('input'), root = d.querySelector('[data-results]');
-  let page = 0, seq = 0, picked = null, products = [];
+  const input = d.querySelector('input'),
+    root = d.querySelector('[data-results]');
+  let page = 0,
+    seq = 0,
+    picked = null,
+    products = [];
   const render = async () => {
     const id = ++seq;
     const result = await queryProducts({ q: input.value, type, exclude: exclude || '', page });
     if (id !== seq || !d.isConnected) return;
     products = result.products;
     page = result.page;
-    patchHTML(root, products.map((p) => '<button type="button" class="btn" data-product="' + escape(p.code) + '">' + escape(p.name + ' (' + p.code + ')') + '</button>').join(''));
-    setText(d.querySelector('[data-range]'), (page + 1) + ' / ' + Math.max(1, Math.ceil(result.total / PAGE_SIZE)));
+    patchHTML(
+      root,
+      products
+        .map(
+          (p) =>
+            '<button type="button" class="btn" data-product="' +
+            escape(p.code) +
+            '">' +
+            escape(p.name + ' (' + p.code + ')') +
+            '</button>',
+        )
+        .join(''),
+    );
+    setText(
+      d.querySelector('[data-range]'),
+      page + 1 + ' / ' + Math.max(1, Math.ceil(result.total / PAGE_SIZE)),
+    );
     setFlag(d.querySelector('[data-prev]'), 'disabled', page === 0);
     setFlag(d.querySelector('[data-next]'), 'disabled', (page + 1) * PAGE_SIZE >= result.total);
   };
   const update = () => render().catch((e) => feedback(e.message, true));
-  input.oninput = () => { page = 0; update(); };
-  d.querySelector('[data-prev]').onclick = () => { page--; update(); };
-  d.querySelector('[data-next]').onclick = () => { page++; update(); };
-  root.onclick = (e) => { const node = e.target.closest('[data-product]'); if (node) { picked = products.find((p) => p.code === node.dataset.product); d.close(); } };
-  d.querySelector('form').onsubmit = (e) => { if (e.submitter?.value !== 'cancel') e.preventDefault(); };
+  input.oninput = () => {
+    page = 0;
+    update();
+  };
+  d.querySelector('[data-prev]').onclick = () => {
+    page--;
+    update();
+  };
+  d.querySelector('[data-next]').onclick = () => {
+    page++;
+    update();
+  };
+  root.onclick = (e) => {
+    const node = e.target.closest('[data-product]');
+    if (node) {
+      picked = products.find((p) => p.code === node.dataset.product);
+      d.close();
+    }
+  };
+  d.querySelector('form').onsubmit = (e) => {
+    if (e.submitter?.value !== 'cancel') e.preventDefault();
+  };
   d.showModal();
   update();
-  return new Promise((resolve) => d.addEventListener('close', () => { d.remove(); resolve(picked); }, { once: true }));
+  return new Promise((resolve) =>
+    d.addEventListener(
+      'close',
+      () => {
+        d.remove();
+        resolve(picked);
+      },
+      { once: true },
+    ),
+  );
 }
 $('variant-search').onclick = locked(async () => {
   const picked = await chooseCatalogReference('base', editing);
   if (!picked) return;
   const base = form.elements.variantOf;
-  base.replaceChildren(new Option('Sem produto base', ''), new Option(picked.name + ' (' + picked.code + ')', picked.code));
+  base.replaceChildren(
+    new Option('Sem produto base', ''),
+    new Option(picked.name + ' (' + picked.code + ')', picked.code),
+  );
   base.value = picked.code;
 });

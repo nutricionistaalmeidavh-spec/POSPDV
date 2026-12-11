@@ -13,7 +13,9 @@ export function applyEntityDelta(previous, packet) {
   return result;
 }
 export function snapshotClient() {
-  let cursor = '', value, sequence = 0;
+  let cursor = '',
+    value,
+    sequence = 0;
   return {
     async read(url, headers = {}, force = false) {
       const own = ++sequence;
@@ -26,9 +28,16 @@ export function snapshotClient() {
       const packet = await response.json();
       if (!response.ok) return { response, value: packet };
       const next = applyEntityDelta(base, packet);
-      if (own === sequence) { cursor = packet.cursor; value = next; }
+      if (own === sequence) {
+        cursor = packet.cursor;
+        value = next;
+      }
       return { response, value: own === sequence ? next : value || next };
     },
-    reset() { sequence++; cursor = ''; value = undefined; },
+    reset() {
+      sequence++;
+      cursor = '';
+      value = undefined;
+    },
   };
 }
