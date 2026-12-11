@@ -1,15 +1,63 @@
-export async function state() {
-  const r = await fetch('/api/state', { cache: 'no-store' });
+import { snapshotClient } from './entity-sync.js';
+const snapshots = new Map();
+const catalogSnapshots = new Map();
+export async function queryProducts(
+  { q = '', page = 0, type = 'all', active = false, codes, exclude = '', cost = false } = {},
+  token = null,
+) {
+  const params = new URLSearchParams({
+    q,
+    page: String(page),
+    type,
+    active: active ? '1' : '0',
+    exclude,
+    cost: cost ? '1' : '0',
+  });
+  for (const code of codes || []) params.append('code', code);
+  if (codes && !codes.length) return { products: [], total: 0, page: 0 };
+  const path = (token ? '/api/waiter/products?' : '/api/products?') + params;
+  const headers = token ? { Authorization: 'Bearer ' + token } : {};
+  let response, value;
+  if (codes) {
+    response = await fetch(path, { cache: 'no-store', headers });
+    value = await response.json();
+  } else {
+    const key = (token || '') + ':' + path;
+    if (!catalogSnapshots.has(key)) {
+      if (catalogSnapshots.size >= 8) catalogSnapshots.delete(catalogSnapshots.keys().next().value);
+      catalogSnapshots.set(key, snapshotClient());
+    }
+    ({ response, value } = await catalogSnapshots.get(key).read(path, headers));
+  }
+  if (!response.ok) throw Error(value.error || 'Falha na consulta de produtos');
+  return value;
+}
+let latestStateRevision = null;
+let latestCommandRevision = null;
+let commandSequence = 0;
+export const commandStatus = () => ({ sequence: commandSequence, revision: latestCommandRevision });
+export const stateRevision = () => latestStateRevision;
+export function responseRevision(response) {
+  const value = response.headers.get('X-POSPDV-Revision');
+  return value !== null && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+}
+export async function state(scope = '', force = false) {
+  const path = '/api/state' + (scope ? '?' + new URLSearchParams({ scope }) : '');
+  const compact = !!scope;
+  if (compact && !snapshots.has(scope)) snapshots.set(scope, snapshotClient());
+  const result = compact ? await snapshots.get(scope).read(path, {}, force) : null;
+  const r = result?.response || (await fetch(path, { cache: 'no-store' }));
   if (r.status === 401) {
     location.replace('/login.html');
     throw Error('Sessão encerrada');
   }
-  const value = await r.json();
+  const value = result ? result.value : await r.json();
   if (r.status === 403 && value.code === 'LICENSE_REQUIRED') {
     location.replace('/login.html');
     throw Error('Ative sua licença');
   }
   if (!r.ok) throw Error(value.error || 'Servidor local indisponível');
+  latestStateRevision = responseRevision(r);
   return value;
 }
 // Busca de comandas no servidor (paginada e indexada), sem depender do estado completo.
@@ -71,6 +119,8 @@ export async function command(action, data = {}) {
       continue;
     }
     if (!r.ok) throw Error(v.error || 'Falha na operação');
+    latestCommandRevision = responseRevision(r);
+    commandSequence++;
     return v.result;
   }
 }

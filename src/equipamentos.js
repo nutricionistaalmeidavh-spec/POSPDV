@@ -1,4 +1,6 @@
 import { $, load, act, feedback, locked, money, escape, button, metric, livePage } from './ui.js';
+import { productSelect } from './product-select.js';
+import { queryProducts } from './api.js';
 import { printLabels } from './labels.js';
 let snapshot,
   config,
@@ -136,8 +138,9 @@ function profiles() {
     tbody.append(tr);
   }
 }
-async function refresh() {
-  snapshot = await load();
+let labelPicker;
+async function refresh(force = false) {
+  snapshot = await load('equipment', force);
   config = await hardware();
   const { jobs } = await hardware('/jobs'),
     admin = snapshot.actor?.role === 'admin';
@@ -163,11 +166,8 @@ async function refresh() {
     config.printers.filter((p) => p.active && p.purpose === 'receipt').map((p) => [p.id, p.name]),
     'Selecione',
   );
-  options(
-    $('label-product'),
-    snapshot.products.map((p) => [p.code, p.name]),
-    'Selecione',
-  );
+  labelPicker ??= productSelect($('label-product'), { error: (e) => feedback(e.message, true) });
+  await labelPicker.refresh();
   $('printer-status').textContent = config.printer
     ? 'Perfis ativos disponíveis'
     : 'Nenhuma impressora configurada';
@@ -179,9 +179,7 @@ async function refresh() {
   if (admin) {
     profiles();
     $('stations').replaceChildren(
-      ...[...new Set(snapshot.products.map((p) => p.station).filter((x) => x !== 'Nenhum'))].map(
-        (x) => new Option(x),
-      ),
+      ...[...new Set(snapshot.stations.filter((x) => x !== 'Nenhum'))].map((x) => new Option(x)),
     );
     if (!initialized) {
       fillScale();
@@ -360,10 +358,10 @@ $('preview').onclick = () => {
     feedback(e.message, true);
   }
 };
-$('label-form').onsubmit = (e) => {
+$('label-form').onsubmit = async (e) => {
   e.preventDefault();
   try {
-    const p = snapshot.products.find((x) => x.code === $('label-product').value);
+    const p = (await queryProducts({ codes: [$('label-product').value] })).products[0];
     if (!p) throw Error('Selecione produto');
     const v = new FormData(e.target);
     printLabels({
@@ -378,4 +376,9 @@ $('label-form').onsubmit = (e) => {
     feedback(err.message, true);
   }
 };
-livePage(refresh, () => !document.querySelector('input:focus,select:focus,textarea:focus'));
+livePage(refresh, () => !document.querySelector('input:focus,select:focus,textarea:focus'), [
+  'orders',
+  'products',
+  'printers',
+  'printJobs',
+]);

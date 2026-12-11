@@ -1,9 +1,15 @@
-import { $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
+import { $, load, livePage, act, feedback, metric, button, locked, money, escape } from './ui.js';
+import { queryProducts } from './api.js';
+import { patchHTML, reconcileRows, setText, setFlag } from './dom-patch.js';
 import { cents } from './ui-model.js';
 import { installSpreadsheets } from './spreadsheets.js';
 let fotoAtual = '';
 let snapshot,
   editing = null;
+const PAGE_SIZE = 100;
+let page = 0,
+  searchTimer,
+  searchSequence = 0;
 const form = $('form');
 function updateQuantityStep() {
   form.elements.stockQty.step = form.elements.saleUnit.value === 'kg' ? '0.001' : '1';
@@ -54,16 +60,31 @@ function addGroup(g = { name: '', min: 0, max: 1, options: [] }) {
 function addComponent(c = { code: '', qty: 1 }) {
   const row = document.createElement('div');
   row.className = 'componentline';
-  const items = snapshot.products.filter((p) => p.active && !p.components.length && p.code !== editing);
+
   const select = document.createElement('select');
   select.className = 'comp-code';
   select.required = true;
   select.setAttribute('aria-label', 'Produto do combo');
   select.add(new Option('Selecione um produto', ''));
-  items.forEach((p) => select.add(new Option(p.name + ' (' + p.code + ')', p.code)));
-  if (c.code && !items.some((p) => p.code === c.code))
-    select.add(new Option(c.code + ' (indisponível)', c.code));
+  if (c.code) select.add(new Option(c.code, c.code));
   select.value = c.code;
+  const picker = button(
+    'Buscar produto',
+    locked(async () => {
+      const picked = await chooseCatalogReference('component', editing);
+      if (picked) {
+        select.replaceChildren(new Option(picked.name + ' (' + picked.code + ')', picked.code));
+        select.value = picked.code;
+      }
+    }),
+  );
+  if (c.code)
+    queryProducts({ codes: [c.code] })
+      .then(({ products }) => {
+        if (products[0] && select.value === c.code)
+          select.selectedOptions[0].text = products[0].name + ' (' + c.code + ')';
+      })
+      .catch(() => {});
   const qty = document.createElement('input');
   qty.className = 'comp-qty';
   qty.type = 'number';
@@ -74,6 +95,7 @@ function addComponent(c = { code: '', qty: 1 }) {
   qty.setAttribute('aria-label', 'Quantidade do componente');
   row.append(
     select,
+    picker,
     qty,
     button('Remover', () => row.remove(), 'danger'),
   );
@@ -91,13 +113,17 @@ function edit(p) {
   form.elements.saleUnit.value = p?.saleUnit || 'un';
   form.elements.shelfLifeDays.value = p?.shelfLifeDays ?? 0;
   form.elements.stockQty.value = p?.stockQty ?? '';
-  form.elements.variantOf.replaceChildren(
-    new Option('Sem produto base', ''),
-    ...snapshot.products
-      .filter((x) => x.code !== p?.code && !x.variantOf)
-      .map((x) => new Option(x.name + ' (' + x.code + ')', x.code)),
-  );
-  form.elements.variantOf.value = p?.variantOf || '';
+  const base = form.elements.variantOf;
+  base.replaceChildren(new Option('Sem produto base', ''));
+  if (p?.variantOf) base.add(new Option(p.variantOf, p.variantOf));
+  base.value = p?.variantOf || '';
+  if (p?.variantOf)
+    queryProducts({ codes: [p.variantOf] })
+      .then(({ products }) => {
+        if (products[0] && base.value === p.variantOf)
+          base.options[1].text = products[0].name + ' (' + p.variantOf + ')';
+      })
+      .catch(() => {});
   form.elements.variantName.value = p?.variantName || '';
   updateQuantityStep();
   $('groups').replaceChildren();
@@ -106,63 +132,89 @@ function edit(p) {
   p?.components.forEach(addComponent);
   $('advanced').open = false;
   $('editor-title').textContent = p ? 'Editar ' + p.name : 'Novo produto';
-  render();
+  void render().catch((e) => feedback(e.message, true));
 }
-function render() {
+async function render() {
   if (!snapshot) return;
-  const ps = snapshot.products;
-  $('metrics').innerHTML =
-    metric('Produtos cadastrados', ps.length) +
-    metric('Ativos', ps.filter((p) => p.active).length) +
-    metric('Combos', ps.filter((p) => p.components.length).length, true) +
-    metric('Com adicionais', ps.filter((p) => p.groups.length).length);
+  const seq = ++searchSequence;
   const q = $('search').value.toLowerCase(),
     type = $('filter').value;
-  const filtered = ps.filter(
-    (p) =>
-      (p.name + ' ' + p.code + ' ' + (p.variantName || '') + ' ' + (p.variantOf || ''))
-        .toLowerCase()
-        .includes(q) &&
-      (type === 'all' ||
-        (type === 'simple' && !p.components.length) ||
-        (type === 'combo' && p.components.length) ||
-        (type === 'inactive' && !p.active)),
+  const result = await queryProducts({ q, type, page });
+  if (seq !== searchSequence) return;
+  page = result.page;
+  const pages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
+  const start = page * PAGE_SIZE;
+  const visible = result.products;
+  const m = result.metrics;
+  patchHTML(
+    $('metrics'),
+    metric('Produtos cadastrados', m.total) +
+      metric('Ativos', m.active) +
+      metric('Combos', m.combos, true) +
+      metric('Com adicionais', m.groups),
   );
-  $('products').replaceChildren();
-  for (const p of filtered) {
-    const tr = document.createElement('tr');
-    tr.classList.toggle('selected', p.code === editing);
-    tr.innerHTML =
-      '<td>' +
-      escape(p.code) +
-      '</td><td><b>' +
-      escape(p.name) +
-      '</b><br><span class="muted">' +
-      (p.variantOf
-        ? 'Variante: ' +
-          escape(p.variantName) +
-          ' · ' +
-          escape(ps.find((x) => x.code === p.variantOf)?.name || p.variantOf)
-        : p.components.length
-          ? 'Combo'
-          : 'Produto') +
-      ' · ' +
-      p.groups.length +
-      ' grupo(s)</span></td><td>' +
-      escape(p.station) +
-      '</td><td>' +
-      money(p.price) +
-      '</td><td><span class="tag ' +
-      (p.active ? 'free' : 'cancelled') +
-      '">' +
-      (p.active ? 'Ativo' : 'Inativo') +
-      '</span></td>';
-    const td = document.createElement('td');
-    td.append(button('Editar', () => edit(p)));
-    tr.append(td);
-    $('products').append(tr);
-  }
-  $('empty').hidden = !!filtered.length;
+  reconcileRows(
+    $('products'),
+    visible,
+    (p) => p.code,
+    (p) =>
+      JSON.stringify([
+        p.code,
+        p.name,
+        p.variantOf,
+        p.variantName,
+        p.variantBaseName,
+        p.componentCount,
+        p.groupCount,
+        p.station,
+        p.price,
+        p.active,
+        p.code === editing,
+      ]),
+    (p) => {
+      const tr = document.createElement('tr');
+      tr.classList.toggle('selected', p.code === editing);
+      tr.innerHTML =
+        '<td>' +
+        escape(p.code) +
+        '</td><td><b>' +
+        escape(p.name) +
+        '</b><br><span class="muted">' +
+        (p.variantOf
+          ? 'Variante: ' + escape(p.variantName) + ' · ' + escape(p.variantBaseName || p.variantOf)
+          : p.componentCount
+            ? 'Combo'
+            : 'Produto') +
+        ' · ' +
+        p.groupCount +
+        ' grupo(s)</span></td><td>' +
+        escape(p.station) +
+        '</td><td>' +
+        money(p.price) +
+        '</td><td><span class="tag ' +
+        (p.active ? 'free' : 'cancelled') +
+        '">' +
+        (p.active ? 'Ativo' : 'Inativo') +
+        '</span></td>';
+      const td = document.createElement('td');
+      td.append(
+        button(
+          'Editar',
+          locked(async () => edit((await queryProducts({ codes: [p.code] })).products[0])),
+        ),
+      );
+      tr.append(td);
+      return tr;
+    },
+  );
+  setFlag($('empty'), 'hidden', !!result.total);
+  setFlag($('catalog-pages'), 'hidden', pages <= 1);
+  setFlag($('catalog-prev'), 'disabled', page === 0);
+  setFlag($('catalog-next'), 'disabled', page === pages - 1);
+  setText(
+    $('catalog-range'),
+    (result.total ? start + 1 : 0) + '–' + Math.min(start + PAGE_SIZE, result.total) + ' de ' + result.total,
+  );
 }
 form.onsubmit = locked(async (e) => {
   e.preventDefault();
@@ -183,7 +235,7 @@ form.onsubmit = locked(async (e) => {
   }));
   const code = v.get('code').trim();
   if (!snapshot) throw Error('Aguarde o carregamento do catálogo');
-  if (code && !editing && snapshot.products.some((p) => p.code === code))
+  if (code && !editing && (await queryProducts({ codes: [code] })).products.length)
     throw Error('Código já cadastrado. Use Editar.');
   const saved = await act('product.save', {
     code,
@@ -201,8 +253,11 @@ form.onsubmit = locked(async (e) => {
     groups,
     components,
   });
-  snapshot = await load();
-  edit(snapshot.products.find((p) => p.code === saved.code));
+  $('search').value = saved.code;
+  $('filter').value = 'all';
+  page = 0;
+  edit(saved);
+  await render();
   feedback(saved.active ? 'Produto disponível no cardápio.' : 'Produto salvo como inativo.');
 });
 $('new').onclick = $('reset-product').onclick = () => edit(null);
@@ -210,17 +265,32 @@ $('add-group').onclick = () => addGroup();
 $('add-component').onclick = () => {
   if (snapshot) addComponent();
 };
-$('search').oninput = $('filter').onchange = render;
-load()
-  .then((s) => {
-    snapshot = s;
-    $('spreadsheet-open').hidden = s.actor?.role !== 'admin';
-    render();
-  })
-  .catch((e) => feedback(e.message, true));
+$('search').oninput = () => {
+  clearTimeout(searchTimer);
+  page = 0;
+  searchTimer = setTimeout(() => render().catch((e) => feedback(e.message, true)), 80);
+};
+$('filter').onchange = () => {
+  page = 0;
+  void render().catch((e) => feedback(e.message, true));
+};
+$('catalog-prev').onclick = () => {
+  page--;
+  void render().catch((e) => feedback(e.message, true));
+};
+$('catalog-next').onclick = () => {
+  page++;
+  void render().catch((e) => feedback(e.message, true));
+};
+async function refresh(force = false) {
+  snapshot = await load('catalog', force);
+  $('spreadsheet-open').hidden = snapshot.actor?.role !== 'admin';
+  await render();
+}
+livePage(refresh, () => true, ['products']);
 
 installSpreadsheets('products', async () => {
-  snapshot = await load();
+  await refresh();
   edit(null);
 });
 
@@ -266,3 +336,87 @@ document.getElementById('foto-input')?.addEventListener('change', async (e) => {
   }
 });
 document.getElementById('foto-remover')?.addEventListener('click', () => setFoto(''));
+
+async function chooseCatalogReference(type, exclude) {
+  const d = document.createElement('dialog');
+  d.innerHTML =
+    '<form method="dialog"><h2>Buscar produto</h2><label class="field">Código ou nome<input autofocus /></label><div data-results></div><div class="toolbar"><button type="button" data-prev>Anterior</button><span data-range></span><button type="button" data-next>Próxima</button></div><button value="cancel">Cancelar</button></form>';
+  document.body.append(d);
+  const input = d.querySelector('input'),
+    root = d.querySelector('[data-results]');
+  let page = 0,
+    seq = 0,
+    picked = null,
+    products = [];
+  const render = async () => {
+    const id = ++seq;
+    const result = await queryProducts({ q: input.value, type, exclude: exclude || '', page });
+    if (id !== seq || !d.isConnected) return;
+    products = result.products;
+    page = result.page;
+    patchHTML(
+      root,
+      products
+        .map(
+          (p) =>
+            '<button type="button" class="btn" data-product="' +
+            escape(p.code) +
+            '">' +
+            escape(p.name + ' (' + p.code + ')') +
+            '</button>',
+        )
+        .join(''),
+    );
+    setText(
+      d.querySelector('[data-range]'),
+      page + 1 + ' / ' + Math.max(1, Math.ceil(result.total / PAGE_SIZE)),
+    );
+    setFlag(d.querySelector('[data-prev]'), 'disabled', page === 0);
+    setFlag(d.querySelector('[data-next]'), 'disabled', (page + 1) * PAGE_SIZE >= result.total);
+  };
+  const update = () => render().catch((e) => feedback(e.message, true));
+  input.oninput = () => {
+    page = 0;
+    update();
+  };
+  d.querySelector('[data-prev]').onclick = () => {
+    page--;
+    update();
+  };
+  d.querySelector('[data-next]').onclick = () => {
+    page++;
+    update();
+  };
+  root.onclick = (e) => {
+    const node = e.target.closest('[data-product]');
+    if (node) {
+      picked = products.find((p) => p.code === node.dataset.product);
+      d.close();
+    }
+  };
+  d.querySelector('form').onsubmit = (e) => {
+    if (e.submitter?.value !== 'cancel') e.preventDefault();
+  };
+  d.showModal();
+  update();
+  return new Promise((resolve) =>
+    d.addEventListener(
+      'close',
+      () => {
+        d.remove();
+        resolve(picked);
+      },
+      { once: true },
+    ),
+  );
+}
+$('variant-search').onclick = locked(async () => {
+  const picked = await chooseCatalogReference('base', editing);
+  if (!picked) return;
+  const base = form.elements.variantOf;
+  base.replaceChildren(
+    new Option('Sem produto base', ''),
+    new Option(picked.name + ' (' + picked.code + ')', picked.code),
+  );
+  base.value = picked.code;
+});

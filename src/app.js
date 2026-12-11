@@ -1,8 +1,24 @@
-import { readFavorites, chooseFavorites, quickProduct, quickCustomer } from './cashier-quick.js';
+import {
+  readFavorites,
+  chooseFavorites,
+  chooseProduct,
+  quickProduct,
+  quickCustomer,
+} from './cashier-quick.js';
 import { confirmPix } from './pix-dialog.js';
 import { advancedPayment } from './checkout-ui.js';
 import { startLive } from './realtime.js';
-import { state, command, money, escape, searchOrders } from './api.js';
+import {
+  state,
+  stateRevision,
+  commandStatus,
+  command,
+  queryProducts,
+  money,
+  escape,
+  searchOrders,
+} from './api.js';
+import { patchHTML, reconcileRows, setText, setFlag } from './dom-patch.js';
 const $ = (id) => document.getElementById(id);
 let caixaAberto = false,
   data,
@@ -11,6 +27,7 @@ let caixaAberto = false,
   last = null,
   qty = 1,
   busy = false;
+let productsByCode = new Map();
 const fmt = (n) => (n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qfmt = (n) =>
   n.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 3, maximumFractionDigits: 3 });
@@ -18,32 +35,43 @@ const favoriteKey = () => 'pospdv-favorites:' + (data?.actor?.id || data?.actor?
 function renderQuickActions() {
   if (!data) return;
   const root = $('favorite-products');
-  root.replaceChildren();
-  for (const code of readFavorites(localStorage, favoriteKey())) {
-    const p = data.products.find((v) => v.code === code && v.active);
-    if (!p) continue;
-    const b = document.createElement('button');
-    b.className = 'btn';
-    b.type = 'button';
-    b.textContent = p.name;
-    b.disabled = !caixaAberto;
-    b.onclick = () => run(() => add(p.code));
-    root.append(b);
-  }
-  $('undo-remove').disabled = !order?.lastRemovedId;
-  $('quick-product').hidden = data.actor?.role !== 'admin' && !data.actor.catalogAllowed;
-  $('quick-customer').disabled = !caixaAberto || !!order?.delivery;
+  const favorites = readFavorites(localStorage, favoriteKey())
+    .map((code) => productsByCode.get(code))
+    .filter((p) => p?.active);
+  reconcileRows(
+    root,
+    favorites,
+    (p) => p.code,
+    (p) => JSON.stringify([p.name, caixaAberto]),
+    (p) => {
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.type = 'button';
+      b.textContent = p.name;
+      b.disabled = !caixaAberto;
+      b.onclick = () => run(() => add(p.code));
+      return b;
+    },
+  );
+  setFlag($('undo-remove'), 'disabled', !order?.lastRemovedId);
+  setFlag($('quick-product'), 'hidden', data.actor?.role !== 'admin' && !data.actor.catalogAllowed);
+  setFlag($('quick-customer'), 'disabled', !caixaAberto || !!order?.delivery);
+}
+function renderQuantity() {
+  setText($('qtd'), qfmt(qty));
+  setText($('unit'), fmt(last?.price || 0));
+  setText($('tot'), fmt((last?.price || 0) * qty));
 }
 function render() {
-  $('atendente').textContent = data?.actor?.name || 'ADMIN';
+  setText($('atendente'), data?.actor?.name || 'ADMIN');
   if (data?.actor && data.actor.role !== 'admin') {
     for (const b of document.querySelectorAll('.nav button'))
       if (
         ['Produtos', 'Estoque', 'BI'].includes(b.textContent.trim()) &&
         !(b.textContent.trim() === 'Produtos' && data.actor.catalogAllowed)
       )
-        b.hidden = true;
-    document.querySelector('[aria-label="Configurações"]').hidden = true;
+        setFlag(b, 'hidden', true);
+    setFlag(document.querySelector('[aria-label="Configurações"]'), 'hidden', true);
     for (const a of document.querySelectorAll('#menu a'))
       if (
         [
@@ -58,71 +86,89 @@ function render() {
         !(a.getAttribute('href') === 'catalogo.html' && data.actor.catalogAllowed) &&
         !(data.actor.role === 'manager' && a.getAttribute('href') === 'relatorios.html')
       )
-        a.hidden = true;
+        setFlag(a, 'hidden', true);
   }
   const shift = data?.shifts?.find((x) =>
     data.multiCash ? x.id === data.currentShiftId : x.closedAt == null,
   );
   caixaAberto = !!shift;
-  $('cash-text').textContent = shift ? 'CAIXA ABERTO' : 'CAIXA FECHADO';
+  setText($('cash-text'), shift ? 'CAIXA ABERTO' : 'CAIXA FECHADO');
   $('cash-state').classList.toggle('closed', !shift);
   $('banner').classList.toggle('fechado', !shift);
-  $('abrir-caixa').hidden = !!shift;
-  $('banner-text').textContent = !shift
-    ? 'Caixa fechado — abra o turno para vender'
-    : last?.name || 'Caixa livre';
-  $('barcode').disabled = !shift;
-  $('barcode').placeholder = shift ? '' : 'Abra o caixa para registrar vendas';
-  $('foto').style.backgroundImage = last?.image ? 'url(' + last.image + ')' : '';
+  setFlag($('abrir-caixa'), 'hidden', !!shift);
+  setText(
+    $('banner-text'),
+    !shift ? 'Caixa fechado — abra o turno para vender' : last?.name || 'Caixa livre',
+  );
+  setFlag($('barcode'), 'disabled', !shift);
+  setFlag($('barcode'), 'placeholder', shift ? '' : 'Abra o caixa para registrar vendas');
+  const photo = last?.image ? 'url("' + last.image + '")' : '';
+  if ($('foto').style.backgroundImage !== photo) $('foto').style.backgroundImage = photo;
   $('foto').classList.toggle('tem', !!last?.image);
-  $('foto').textContent = last?.image ? '' : last?.name || 'Leia um código para começar';
-  $('qtd').textContent = qfmt(qty);
-  $('unit').textContent = fmt(last?.price || 0);
-  $('tot').textContent = fmt((last?.price || 0) * qty);
+  setText($('foto'), last?.image ? '' : last?.name || 'Leia um código para começar');
+  renderQuantity();
   const items = order?.items || [];
-  $('itens').innerHTML = items
-    .map(
-      (i, n) =>
-        '<tr class="' +
-        (selected === i.id ? 'sel' : '') +
-        '" data-id="' +
-        escape(i.id) +
-        '"><td>' +
-        (n + 1) +
-        '</td><td>' +
-        escape(i.name) +
-        (i.options.length ? ' + ' + escape(i.options.join(', ')) : '') +
-        '</td><td>' +
-        qfmt(i.qty) +
-        '</td><td>' +
-        fmt(i.price) +
-        '</td><td class="r">' +
-        fmt(i.total) +
-        '</td></tr>',
-    )
-    .join('');
+  patchHTML(
+    $('itens'),
+    items
+      .map(
+        (i, n) =>
+          '<tr class="' +
+          (selected === i.id ? 'sel' : '') +
+          '" data-id="' +
+          escape(i.id) +
+          '"><td>' +
+          (n + 1) +
+          '</td><td>' +
+          escape(i.name) +
+          (i.options.length ? ' + ' + escape(i.options.join(', ')) : '') +
+          '</td><td>' +
+          qfmt(i.qty) +
+          '</td><td>' +
+          fmt(i.price) +
+          '</td><td class="r">' +
+          fmt(i.total) +
+          '</td></tr>',
+      )
+      .join(''),
+  );
   renderQuickActions();
-  $('count').textContent = '(' + items.length + ' itens)';
-  $('subtotal').textContent = money(order?.subtotal || 0);
-  $('promotion-total').hidden = !order?.promotionDiscount;
-  $('promotion-amount').textContent = '-' + money(order?.promotionDiscount || 0);
-  $('service-total').hidden = !order?.serviceFee;
-  $('service-amount').textContent = money(order?.serviceFee || 0);
-  $('total').textContent = money(order?.total || 0);
-  $('cliente-atual').textContent = 'Cliente: ' + (order?.customer || 'Consumidor Final') + ' (F6)';
-  $('comanda-atual').textContent = order
-    ? 'Comanda #' +
-      order.number +
-      (order.card ? ' • Comanda ' + order.card : '') +
-      (order.waiter ? ' • Garçom: ' + order.waiter : '') +
-      (order.table ? ' • ' + (data?.tables.find((t) => t.id === order.table)?.name || 'Mesa') : '')
-    : 'Mesa/Comanda: —';
+  setText($('count'), '(' + items.length + ' itens)');
+  setText($('subtotal'), money(order?.subtotal || 0));
+  setFlag($('promotion-total'), 'hidden', !order?.promotionDiscount);
+  setText($('promotion-amount'), '-' + money(order?.promotionDiscount || 0));
+  setFlag($('service-total'), 'hidden', !order?.serviceFee);
+  setText($('service-amount'), money(order?.serviceFee || 0));
+  setText($('total'), money(order?.total || 0));
+  setText($('cliente-atual'), 'Cliente: ' + (order?.customer || 'Consumidor Final') + ' (F6)');
+  setText(
+    $('comanda-atual'),
+    order
+      ? 'Comanda #' +
+          order.number +
+          (order.card ? ' • Comanda ' + order.card : '') +
+          (order.waiter ? ' • Garçom: ' + order.waiter : '') +
+          (order.table ? ' • ' + (data?.tables.find((t) => t.id === order.table)?.name || 'Mesa') : '')
+      : 'Mesa/Comanda: —',
+  );
 }
-async function refresh() {
-  data = await state();
+async function refresh(force = false) {
+  const initial = !data;
+  data = await state('cashier', force);
+  const favorites = readFavorites(localStorage, favoriteKey());
+  productsByCode = new Map(
+    (await queryProducts({ codes: favorites, active: true })).products.map((p) => [p.code, p]),
+  );
   const saved = sessionStorage.getItem('pospdv-order');
   order = data.orders.find((o) => o.id === saved && o.status === 'open') || null;
   render();
+  if (
+    initial &&
+    caixaAberto &&
+    document.activeElement === document.body &&
+    !document.querySelector('dialog[open]')
+  )
+    $('barcode').focus();
 }
 async function ensure() {
   if (!order) {
@@ -134,9 +180,15 @@ async function ensure() {
 async function run(fn) {
   if (busy || !data) return;
   busy = true;
+  const before = commandStatus().sequence;
   try {
     await fn();
-    await refresh();
+    const after = commandStatus();
+    if (
+      after.sequence !== before &&
+      (after.revision === null || stateRevision() === null || stateRevision() < after.revision)
+    )
+      await refresh();
   } catch (e) {
     alert(e.message);
   } finally {
@@ -145,9 +197,10 @@ async function run(fn) {
 }
 async function add(code) {
   if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de vender.');
-  let p = data.products.find((x) => x.code === code.trim() && x.active),
+  let p = (await queryProducts({ codes: [code.trim()], active: true })).products[0],
     label = null,
     weightedQty = null;
+  if (p && !p.active) p = null;
   if (!p && /^2\d{12}$/.test(code.trim())) {
     const res = await fetch('/api/hardware/label', {
       method: 'POST',
@@ -156,7 +209,8 @@ async function add(code) {
     });
     const v = await res.json();
     if (!res.ok) throw Error(v.error);
-    p = data.products.find((x) => x.code === v.code && x.active);
+    p = (await queryProducts({ codes: [v.code], active: true })).products[0];
+    if (p && !p.active) p = null;
     label = code.trim();
     weightedQty = v.qty;
   }
@@ -210,8 +264,14 @@ async function add(code) {
 }
 $('edit-favorites').onclick = () =>
   run(async () => {
-    const value = await chooseFavorites(data.products, readFavorites(localStorage, favoriteKey()));
-    if (value) localStorage.setItem(favoriteKey(), JSON.stringify(value));
+    const value = await chooseFavorites(readFavorites(localStorage, favoriteKey()));
+    if (value) {
+      localStorage.setItem(favoriteKey(), JSON.stringify(value));
+      productsByCode = new Map(
+        (await queryProducts({ codes: value, active: true })).products.map((p) => [p.code, p]),
+      );
+      renderQuickActions();
+    }
   });
 $('quick-product').onclick = () =>
   run(async () => {
@@ -237,14 +297,7 @@ $('undo-remove').onclick = () => run(undoRemove);
 const actions = {
   F5: () => $('barcode').focus(),
   F2: async () => {
-    const products = data.products.filter((p) => p.active);
-    if (!products.length) {
-      alert('Catálogo vazio. Cadastre produtos no módulo de cadastro (contrato em docs/P0-P4.md).');
-      return;
-    }
-    const c = prompt(
-      products.map((p) => p.code + ' — ' + p.name + ' — ' + money(p.price)).join('\n') + '\nCódigo:',
-    );
+    const c = await chooseProduct();
     if (c) await add(c);
   },
   F6: async () => {
@@ -345,17 +398,17 @@ $('barcode').addEventListener('keydown', (e) => {
 });
 $('mais').onclick = () => {
   qty = Math.min(1000, qty + 1);
-  render();
+  renderQuantity();
 };
 $('menos').onclick = () => {
   qty = Math.max(1, qty - 1);
-  render();
+  renderQuantity();
 };
 $('itens').onclick = (e) => {
   const t = e.target.closest('tr');
   if (t) {
     selected = t.dataset.id;
-    render();
+    for (const row of $('itens').rows) row.classList.toggle('sel', row.dataset.id === selected);
   }
 };
 document.addEventListener('keydown', (e) => {
@@ -465,22 +518,27 @@ actions.F3 = async () => {
   sessionStorage.setItem('pospdv-order', o.id);
   selected = null;
   last = null;
+  await refresh();
 };
 $('retomar').onclick = () => run(actions.F3);
 function clock() {
   const d = new Date();
-  $('clock').textContent =
+  setText(
+    $('clock'),
     d.toLocaleDateString('pt-BR') +
-    '  ' +
-    d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      '  ' +
+      d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+  );
 }
 clock();
 setInterval(clock, 1000);
 startLive({
   refresh,
+  interests: ['orders', 'products', 'tables', 'shifts', 'customers', 'drivers', 'zones', 'accounts'],
+  snapshotRevision: stateRevision,
   canRefresh: () => !busy,
   status: (s) => {
-    $('realtime-status').textContent = s === 'live' ? 'Tempo real' : 'Reconectando…';
+    setText($('realtime-status'), s === 'live' ? 'Tempo real' : 'Reconectando…');
   },
 });
 $('barcode').focus();

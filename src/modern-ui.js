@@ -25,7 +25,7 @@ const read = (key) => {
 };
 const save = (key, value) => {
   try {
-    localStorage.setItem(key, value);
+    if (localStorage.getItem(key) !== value) localStorage.setItem(key, value);
   } catch {}
 };
 function icon(path) {
@@ -42,6 +42,17 @@ function icon(path) {
   svg.append(p);
   return svg;
 }
+let authStatusPromise;
+function authStatus() {
+  if (!authStatusPromise)
+    authStatusPromise = fetch('/api/auth/status')
+      .then((r) => r.json())
+      .catch((e) => {
+        authStatusPromise = null;
+        throw e;
+      });
+  return authStatusPromise;
+}
 function sidebar() {
   const side = document.querySelector('.shell .side');
   const menu = document.querySelector('.app #menu');
@@ -55,8 +66,7 @@ function sidebar() {
     a.textContent = 'Lotes e validade';
     side.querySelector('[href="estoque.html"]').after(a);
     if (current !== 'lotes.html') {
-      fetch('/api/auth/status')
-        .then((r) => r.json())
+      authStatus()
         .then((s) => {
           if (s.user?.role === 'cashier') a.hidden = true;
         })
@@ -101,7 +111,8 @@ function sidebar() {
     parent.append(permanent);
     const sync = () => {
       for (const a of permanent.querySelectorAll('a')) {
-        a.hidden = menu.querySelector('[href="' + a.getAttribute('href') + '"]').hidden;
+        const hidden = menu.querySelector('[href="' + a.getAttribute('href') + '"]').hidden;
+        if (a.hidden !== hidden) a.hidden = hidden;
       }
     };
     new MutationObserver(sync).observe(menu, {
@@ -113,8 +124,7 @@ function sidebar() {
   }
   toggle.addEventListener('click', () => update(!parent.classList.contains('sidebar-collapsed')));
   update(read(key) === '1' || (read(key) === null && innerWidth < 1150));
-  fetch('/api/auth/status')
-    .then((r) => r.json())
+  authStatus()
     .then((s) => {
       if (s.user?.role !== 'cashier') return;
       const allowed = new Set([
@@ -127,7 +137,7 @@ function sidebar() {
         'financeiro.html',
       ]);
       for (const a of parent.querySelectorAll('.side a, #menu a, .pdv-sidebar a'))
-        if (!allowed.has(a.getAttribute('href'))) a.hidden = true;
+        if (!allowed.has(a.getAttribute('href')) && !a.hidden) a.hidden = true;
     })
     .catch(() => {});
   document.addEventListener('keydown', (e) => {
@@ -314,8 +324,7 @@ function applyBusiness(business) {
 }
 document.addEventListener('pospdv-business', (e) => applyBusiness(e.detail));
 if (document.querySelector('.shell, .app'))
-  fetch('/api/auth/status')
-    .then((r) => r.json())
+  authStatus()
     .then((s) => applyBusiness(s.business))
     .catch(() => {});
 

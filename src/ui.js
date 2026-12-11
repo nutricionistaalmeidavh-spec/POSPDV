@@ -1,5 +1,6 @@
+import { setText, setFlag } from './dom-patch.js';
 import { startLive } from './realtime.js';
-import { state, command, money, escape } from './api.js';
+import { state, stateRevision, command, money, escape } from './api.js';
 export const $ = (id) => document.getElementById(id);
 export { money, escape };
 export function feedback(message, error = false) {
@@ -19,9 +20,9 @@ export function feedback(message, error = false) {
 let activeOperations = 0,
   liveMode = 'fallback';
 const statusText = () => (liveMode === 'live' ? 'Conectado • tempo real' : 'Conectado • modo alternativo');
-export async function load() {
+export async function load(scope = '', force = false) {
   try {
-    const s = await state();
+    const s = await state(scope, force);
     if (s.actor?.role !== 'admin') {
       for (const a of document.querySelectorAll('.side a'))
         if (
@@ -37,13 +38,13 @@ export async function load() {
           !(a.getAttribute('href') === 'catalogo.html' && s.actor.catalogAllowed) &&
           !(s.actor.role === 'manager' && a.getAttribute('href') === 'relatorios.html')
         )
-          a.hidden = true;
+          setFlag(a, 'hidden', true);
     }
-    $('connection').textContent = statusText();
+    setText($('connection'), statusText());
     if (s.actor?.role === 'admin') certificateBanner();
     return s;
   } catch (e) {
-    $('connection').textContent = 'Sem conexão';
+    setText($('connection'), 'Sem conexão');
     throw e;
   }
 }
@@ -91,27 +92,37 @@ export function locked(fn) {
   };
 }
 
-export function livePage(refresh, extra = () => true) {
+export function livePage(refresh, extra = () => true, interests = null, snapshotRevision = stateRevision) {
   return startLive({
     refresh,
+    interests,
+    snapshotRevision,
     canRefresh: () => activeOperations === 0 && !document.querySelector('dialog[open]') && extra(),
     status: (s) => {
       liveMode = s;
-      $('connection').textContent = s === 'live' ? 'Conectado • tempo real' : 'Reconectando…';
+      setText($('connection'), s === 'live' ? 'Conectado • tempo real' : 'Reconectando…');
     },
   });
 }
 
 // Aviso global ao administrador quando o certificado da rede local está vencendo ou vencido.
+let certificateCheckedAt = 0;
+let certificatePending = false;
 async function certificateBanner() {
+  if (certificatePending || Date.now() - certificateCheckedAt < 60000) return;
+  certificatePending = true;
   try {
     const r = await fetch('/api/lan');
     if (!r.ok) return;
+    certificateCheckedAt = Date.now();
     const c = await r.json(),
       cert = c.certificate;
-    if (!c.enabled || !cert || !(cert.expired || cert.expiringSoon)) return;
-    if (document.getElementById('cert-banner')) return;
-    const b = document.createElement('a');
+    const existing = document.getElementById('cert-banner');
+    if (!c.enabled || !cert || !(cert.expired || cert.expiringSoon)) {
+      existing?.remove();
+      return;
+    }
+    const b = existing || document.createElement('a');
     b.id = 'cert-banner';
     b.href = 'configuracoes.html';
     b.setAttribute('role', 'alert');
@@ -120,6 +131,9 @@ async function certificateBanner() {
     b.textContent = cert.expired
       ? 'Certificado da rede local VENCIDO: tablets e telas da cozinha não conectam. Clique para renovar.'
       : 'Certificado da rede local vence em ' + cert.daysLeft + ' dias. Clique para renovar.';
-    document.body.prepend(b);
-  } catch {}
+    if (!existing) document.body.prepend(b);
+  } catch {
+  } finally {
+    certificatePending = false;
+  }
 }

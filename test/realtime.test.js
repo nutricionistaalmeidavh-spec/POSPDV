@@ -94,9 +94,46 @@ test('WebSocket: commit triggers event, waiter authentication and no privileged 
   assert.deepEqual(w, a);
   assert.equal(w.state, undefined);
   assert.equal(w.actor, undefined);
+  assert.ok(a.scopes.includes('tables'));
+  assert.ok(a.scopes.includes('events'));
+  assert.ok(!a.scopes.includes('products'));
+  const scoped = await fetch(base + '/api/state?scope=tables');
+  assert.equal(Number(scoped.headers.get('X-POSPDV-Revision')), a.revision);
+  const tableState = await scoped.json();
+  assert.equal(tableState.tables.length, 1);
+  assert.equal(tableState.products, undefined);
+  assert.equal(tableState.costs, undefined);
+  assert.equal(tableState.allShiftSummaries, undefined);
   assert.equal((await post('order.add', { id: 'invalid', code: 'X', qty: 1 })).status, 422);
   assert.equal((await post('product.save', { code: 'A', name: 'Lanche', price: 1000 })).status, 200);
-  assert.equal((await admin.next()).revision, a.revision + 1);
+  const next = await admin.next();
+  assert.equal(next.revision, a.revision + 1);
+  assert.ok(next.scopes.includes('products'));
+  const full = await (await fetch(base + '/api/state')).json();
+  const kitchen = await (await fetch(base + '/api/state?scope=kitchen')).json();
+  assert.equal(full.products[0].code, 'A');
+  assert.equal(kitchen.products[0].code, undefined);
+  assert.deepEqual(kitchen.board, []);
+  assert.equal(kitchen.orders, undefined);
+  assert.equal(kitchen.costs, undefined);
+  const initial = await (await fetch(base + '/api/state?scope=tables&compact=1&sync=1')).json();
+  assert.equal(initial.full, true);
+  assert.equal((await post('table.save', { id: 'M', name: 'Mesa atualizada', x: 0, y: 0 })).status, 200);
+  const delta = await (
+    await fetch(base + '/api/state?scope=tables&compact=1&sync=1&cursor=' + initial.cursor)
+  ).json();
+  assert.equal(delta.full, false);
+  assert.deepEqual(
+    delta.arrays.tables.upsert.map((row) => row.id),
+    ['M'],
+  );
+  assert.equal(delta.arrays.orders, undefined);
+  const catalog = await (await fetch(base + '/api/products?limit=100')).json();
+  assert.equal(catalog.total, 1);
+  assert.equal(catalog.products[0].code, 'A');
+  assert.equal(catalog.products[0].groups, undefined);
+  const detail = await (await fetch(base + '/api/products?code=A')).json();
+  assert.deepEqual(detail.products[0].groups, []);
   const bad = connect(wsbase + '/ws/waiter', base, 'invalid');
   sockets.push(bad.ws);
   await once(bad.ws, 'open');
@@ -112,11 +149,48 @@ test('WebSocket: commit triggers event, waiter authentication and no privileged 
   waiter.ws.close();
   const re = connect(wsbase + '/ws/waiter', base, token);
   sockets.push(re.ws);
-  assert.equal((await re.ready()).revision, a.revision + 1);
+  assert.equal((await re.ready()).revision, a.revision + 2);
   const s = await (
     await fetch(base + '/api/waiter/state', { headers: { Authorization: 'Bearer ' + token } })
   ).json();
   assert.equal(s.products.length, 1);
   assert.equal(s.tables.length, 1);
   assert.equal(s.events, undefined);
+  // Cost cache invalidates after recipe and ingredient changes; financial cache after paid orders.
+  assert.equal(full.costs.A, 0);
+  assert.equal(
+    (await post('ingredient.save', { code: 'I', name: 'Ingrediente', unit: 'kg', min: 0, cost: 1000 }))
+      .status,
+    200,
+  );
+  assert.equal(
+    (await post('recipe.save', { code: 'A', yield: 1, items: [{ code: 'I', qty: 100 }] })).status,
+    200,
+  );
+  const updatedCosts = await (await fetch(base + '/api/state')).json();
+  assert.equal(updatedCosts.costs.A, 100);
+  assert.equal(
+    (await post('recipe.save', { code: 'A', yield: 1, items: [{ code: 'I', qty: 200 }] })).status,
+    200,
+  );
+  assert.equal((await (await fetch(base + '/api/state')).json()).costs.A, 200);
+  assert.equal(
+    (await post('product.save', { code: 'B', name: 'Outro', price: 500, station: 'Nenhum' })).status,
+    200,
+  );
+  assert.equal((await post('cash.open', { opening: 0 })).status, 200);
+  const reportPath = base + '/api/report?from=2000-01-01&to=2099-12-31';
+  assert.equal((await (await fetch(reportPath)).json()).revenue, 0);
+  assert.equal((await (await fetch(base + '/api/state?scope=finance')).json()).shiftSummaries[0].expected, 0);
+  const order = (await (await post('order.open', {})).json()).result;
+  assert.equal((await post('order.add', { id: order.id, code: 'B', qty: 1 })).status, 200);
+  assert.equal(
+    (await post('order.pay', { id: order.id, payments: [{ method: 'cash', amount: 500 }] })).status,
+    200,
+  );
+  assert.equal((await (await fetch(reportPath)).json()).revenue, 500);
+  assert.equal(
+    (await (await fetch(base + '/api/state?scope=finance')).json()).shiftSummaries[0].expected,
+    500,
+  );
 });

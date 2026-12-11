@@ -1,58 +1,106 @@
 import { $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
-let snapshot;
-async function refresh(code) {
-  snapshot = await load();
-  const s = $('recipe-code');
-  s.replaceChildren(new Option('Selecione', ''));
-  for (const p of snapshot.products) {
-    if (!p.components.length) s.add(new Option(p.name, p.code));
+import { queryProducts } from './api.js';
+import { productSelect } from './product-select.js';
+import { patchHTML, setText, setFlag } from './dom-patch.js';
+let snapshot,
+  page = 0,
+  seq = 0,
+  timer,
+  selectionSeq = 0,
+  picker;
+async function target(code, desired = '') {
+  const id = ++selectionSeq;
+  const p = code ? (await queryProducts({ codes: [code] })).products[0] : null;
+  if (id !== selectionSeq) return;
+  const select = $('recipe-code');
+  select.replaceChildren(new Option('Selecione', ''));
+  if (p) {
+    if (!p.components.length) select.add(new Option(p.name, p.code));
     for (const g of p.groups)
-      for (const o of g.options) s.add(new Option(p.name + ' / ' + o.name, p.code + '::' + o.id));
+      for (const o of g.options) select.add(new Option(p.name + ' / ' + o.name, p.code + '::' + o.id));
   }
-  if (code) s.value = code;
-  render();
+  if (desired && [...select.options].some((o) => o.value === desired)) select.value = desired;
+  else if (select.options.length > 1) select.selectedIndex = 1;
   edit();
 }
-function render() {
-  const p = snapshot.products;
-  $('metrics').innerHTML =
-    metric('Produtos', p.length) +
-    metric('Fichas cadastradas', snapshot.recipes.length, true) +
-    metric(
-      'Sem ficha base',
-      p.filter((x) => !x.components.length && !snapshot.recipes.some((r) => r.code === x.code)).length,
-    ) +
-    metric('Ingredientes', snapshot.ingredients.length);
-  $('products').replaceChildren();
-  for (const x of p) {
-    const tr = document.createElement('tr'),
-      cost = snapshot.costs[x.code] || 0,
-      known = x.components.length
-        ? x.components.every((c) => snapshot.recipes.some((r) => r.code === c.code))
-        : snapshot.recipes.some((r) => r.code === x.code);
-    tr.innerHTML =
-      '<td>' +
-      escape(x.name) +
-      '</td><td>' +
-      money(x.price) +
-      '</td><td>' +
-      (known ? money(cost) : 'Não configurado') +
-      '</td><td>' +
-      (known && x.price ? ((cost / x.price) * 100).toFixed(1) + '%' : '—') +
-      '</td>';
-    const td = document.createElement('td');
-    if (!x.components.length)
-      td.append(
-        button('Editar', () => {
-          $('recipe-code').value = x.code;
-          edit();
-        }),
-      );
-    else td.textContent = 'Componentes';
-    tr.append(td);
-    $('products').append(tr);
+async function refresh(code) {
+  snapshot = await load('recipes');
+  picker ??= productSelect($('recipe-target'), {
+    onChange: (_, code) => {
+      if ($('recipe-code').value.split('::')[0] !== code)
+        target(code).catch((e) => feedback(e.message, true));
+    },
+    error: (e) => feedback(e.message, true),
+  });
+  if (code) {
+    await picker.select(code.split('::')[0]);
+    await target(code.split('::')[0], code);
+  } else {
+    await picker.refresh();
+    edit();
   }
+  await render();
 }
+async function render() {
+  const id = ++seq;
+  const result = await queryProducts({ q: $('recipe-search').value, page, cost: true });
+  if (id !== seq) return;
+  page = result.page;
+  const m = result.metrics;
+  patchHTML(
+    $('metrics'),
+    metric('Produtos', m.total) +
+      metric('Fichas cadastradas', snapshot.recipes.length, true) +
+      metric('Sem ficha base', m.withoutRecipe) +
+      metric('Ingredientes', snapshot.ingredients.length),
+  );
+  patchHTML(
+    $('products'),
+    result.products
+      .map(
+        (x) =>
+          '<tr data-product="' +
+          escape(x.code) +
+          '"><td>' +
+          escape(x.name) +
+          '</td><td>' +
+          money(x.price) +
+          '</td><td>' +
+          (x.costKnown ? money(x.cost) : 'Não configurado') +
+          '</td><td>' +
+          (x.costKnown && x.price ? ((x.cost / x.price) * 100).toFixed(1) + '%' : '—') +
+          '</td><td>' +
+          (!x.componentCount
+            ? '<button class="btn" data-edit="' + escape(x.code) + '">Editar</button>'
+            : 'Componentes') +
+          '</td></tr>',
+      )
+      .join(''),
+  );
+  setText($('recipe-range'), page + 1 + ' / ' + Math.max(1, Math.ceil(result.total / 100)));
+  setFlag($('recipe-prev'), 'disabled', page === 0);
+  setFlag($('recipe-next'), 'disabled', (page + 1) * 100 >= result.total);
+}
+const redraw = () => render().catch((e) => feedback(e.message, true));
+$('recipe-search').oninput = () => {
+  clearTimeout(timer);
+  page = 0;
+  timer = setTimeout(redraw, 80);
+};
+$('recipe-prev').onclick = () => {
+  page--;
+  redraw();
+};
+$('recipe-next').onclick = () => {
+  page++;
+  redraw();
+};
+$('products').onclick = locked(async (e) => {
+  const b = e.target.closest('[data-edit]');
+  if (!b) return;
+  await picker.select(b.dataset.edit);
+  await target(b.dataset.edit, b.dataset.edit);
+});
 function add(l = { code: '', qty: 1000 }) {
   const row = document.createElement('div');
   row.className = 'componentline';

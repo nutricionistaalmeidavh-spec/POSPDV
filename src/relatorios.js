@@ -1,4 +1,5 @@
 import { livePage, $, metric, money, escape, feedback } from './ui.js';
+import { responseRevision } from './api.js';
 import { brDate } from './ui-model.js';
 import { previousPeriod, commercialBreakdown, menuEngineering, paymentLabel } from './analytics-model.js';
 const form = $('period'),
@@ -13,6 +14,9 @@ form.elements.to.value = today;
 let query = '',
   currentReport,
   revision = 0;
+let reportRevision = null,
+  reportSignature = null,
+  compareSignature = null;
 const dateFormat = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
   dateStyle: 'short',
@@ -35,146 +39,166 @@ async function refresh() {
     throw Error(r.error);
   }
   if (sequence !== revision) return;
+  const currentRevision = responseRevision(res);
   currentReport = r;
-  $('metrics').innerHTML =
-    metric('Faturamento', money(r.revenue), true) +
-    metric('Vendas', r.orders) +
-    metric('Ticket médio', money(r.ticket)) +
-    metric('CMV apurado', money(r.cmv)) +
-    metric('Resultado parcial', money(r.operatingResult)) +
-    metric(
-      'Margem bruta',
-      r.missingCost
-        ? 'CMV incompleto'
-        : r.gross
-          ? ((100 * (r.gross - r.cmv)) / r.gross).toFixed(1) + '%'
-          : '—',
-    );
-  $('dre').innerHTML =
-    [
-      ['Receita bruta', r.gross],
-      ['Descontos', -r.discounts],
-      ['Entrega', r.delivery],
-      ['Outras receitas (por competência)', r.otherIncome],
-      ['CMV apurado', -r.cmv],
-      ['Perdas', -r.waste],
-      ['Cancelamentos (custo)', -r.cancelledCost],
-      ['Despesas operacionais (por competência)', -r.expenses],
-      ['Taxas de pagamento absorvidas', -(r.absorbedFees || 0)],
-    ]
-      .map(([k, v]) => line(k, money(v)))
-      .join('') +
-    '<div class="summary-total">Resultado parcial <strong>' +
-    money(r.operatingResult) +
-    '</strong></div>';
-  $('warning').textContent = r.missingCost
-    ? 'Atenção: ' +
-      r.missingCost +
-      ' item(ns) sem custo confiável. Resultado parcial, não lucro contábil. Contas a pagar e a receber entram pela data de competência, mesmo em aberto.'
-    : 'Resultado gerencial, não substitui contabilidade. Contas a pagar e a receber entram pela data de competência, mesmo em aberto.';
-  $('flow').innerHTML =
-    line('Devoluções de vendas no período', money(r.returnedRevenue || 0)) +
-    line('Recebimentos (todos os meios)', money(r.cashIn)) +
-    line('Pagamentos de contas', money(r.cashOut)) +
-    line('Fluxo líquido registrado', money(r.cashIn - r.cashOut)) +
-    Object.entries(r.payments)
-      .map(([k, v]) => line(paymentLabel(k), money(v)))
-      .join('');
-  $('flow').insertAdjacentHTML(
-    'beforeend',
-    '<h3>Líquido por forma (vendas do período, antes de devoluções)</h3>' +
-      Object.entries(r.netByPayment || {})
-        .map(([k, v]) => line(paymentLabel(k), money(v)))
+  const signature = JSON.stringify(r);
+  if (reportSignature !== signature) {
+    $('metrics').innerHTML =
+      metric('Faturamento', money(r.revenue), true) +
+      metric('Vendas', r.orders) +
+      metric('Ticket médio', money(r.ticket)) +
+      metric('CMV apurado', money(r.cmv)) +
+      metric('Resultado parcial', money(r.operatingResult)) +
+      metric(
+        'Margem bruta',
+        r.missingCost
+          ? 'CMV incompleto'
+          : r.gross
+            ? ((100 * (r.gross - r.cmv)) / r.gross).toFixed(1) + '%'
+            : '—',
+      );
+    $('dre').innerHTML =
+      [
+        ['Receita bruta', r.gross],
+        ['Descontos', -r.discounts],
+        ['Entrega', r.delivery],
+        ['Outras receitas (por competência)', r.otherIncome],
+        ['CMV apurado', -r.cmv],
+        ['Perdas', -r.waste],
+        ['Cancelamentos (custo)', -r.cancelledCost],
+        ['Despesas operacionais (por competência)', -r.expenses],
+        ['Taxas de pagamento absorvidas', -(r.absorbedFees || 0)],
+      ]
+        .map(([k, v]) => line(k, money(v)))
         .join('') +
-      '<h3>Previsão de cartão das vendas selecionadas</h3>' +
-      '<p class="muted">Estimativa contratual, sem confirmação bancária. Devoluções exigem revisão.</p>' +
-      (r.cardForecast || [])
-        .map((p) =>
+      '<div class="summary-total">Resultado parcial <strong>' +
+      money(r.operatingResult) +
+      '</strong></div>';
+    $('warning').textContent = r.missingCost
+      ? 'Atenção: ' +
+        r.missingCost +
+        ' item(ns) sem custo confiável. Resultado parcial, não lucro contábil. Contas a pagar e a receber entram pela data de competência, mesmo em aberto.'
+      : 'Resultado gerencial, não substitui contabilidade. Contas a pagar e a receber entram pela data de competência, mesmo em aberto.';
+    $('flow').innerHTML =
+      line('Devoluções de vendas no período', money(r.returnedRevenue || 0)) +
+      line('Recebimentos (todos os meios)', money(r.cashIn)) +
+      line('Pagamentos de contas', money(r.cashOut)) +
+      line('Fluxo líquido registrado', money(r.cashIn - r.cashOut)) +
+      Object.entries(r.payments)
+        .map(([k, v]) => line(paymentLabel(k), money(v)))
+        .join('');
+    $('flow').insertAdjacentHTML(
+      'beforeend',
+      '<h3>Líquido por forma (vendas do período, antes de devoluções)</h3>' +
+        Object.entries(r.netByPayment || {})
+          .map(([k, v]) => line(paymentLabel(k), money(v)))
+          .join('') +
+        '<h3>Previsão de cartão das vendas selecionadas</h3>' +
+        '<p class="muted">Estimativa contratual, sem confirmação bancária. Devoluções exigem revisão.</p>' +
+        (r.cardForecast || [])
+          .map((p) =>
+            line(
+              p.due +
+                ' · Comanda #' +
+                p.order +
+                ' · Parcela ' +
+                p.number +
+                (p.needsReview ? ' · Revisar devolução' : ''),
+              money(p.net),
+            ),
+          )
+          .join(''),
+    );
+    $('flow').insertAdjacentHTML(
+      'beforeend',
+      '<h3>Campanhas promocionais</h3><p class="muted">Vendas com atribuição registrada, antes de devoluções.</p>' +
+        (r.campaigns || [])
+          .map((c) =>
+            line(
+              c.name,
+              c.orders + ' vendas · ' + c.count + ' aplicações · ' + money(c.discount) + ' em descontos',
+            ),
+          )
+          .join(''),
+    );
+    $('channels').innerHTML =
+      Object.entries(r.channels)
+        .map(([k, v]) => line(k, money(v)))
+        .join('') || '<p class="empty">Sem vendas no período.</p>';
+    const max = Math.max(1, ...r.hours);
+    $('hours').innerHTML = r.hours
+      .map(
+        (v, i) =>
+          '<div title="' +
+          i +
+          'h: ' +
+          money(v) +
+          '"><div class="bar" style="height:' +
+          Math.max(1, (v / max) * 120) +
+          'px"></div><small>' +
+          String(i).padStart(2, '0') +
+          '</small></div>',
+      )
+      .join('');
+    renderProducts();
+    $('stations').innerHTML =
+      r.stations
+        .map((x) => line(x.station, x.count + ' pedidos · ' + Math.round(x.averageMs / 1000) + ' s'))
+        .join('') || '<p class="empty">Sem dados de preparo.</p>';
+    $('drivers').innerHTML =
+      r.drivers
+        .map((x) =>
           line(
-            p.due +
-              ' · Comanda #' +
-              p.order +
-              ' · Parcela ' +
-              p.number +
-              (p.needsReview ? ' · Revisar devolução' : ''),
-            money(p.net),
+            x.name,
+            x.deliveries +
+              ' entregas · ' +
+              money(x.revenue) +
+              (x.averageMs == null ? '' : ' · ' + Math.round(x.averageMs / 60000) + ' min desde abertura'),
           ),
         )
-        .join(''),
-  );
-  $('flow').insertAdjacentHTML(
-    'beforeend',
-    '<h3>Campanhas promocionais</h3><p class="muted">Vendas com atribuição registrada, antes de devoluções.</p>' +
-      (r.campaigns || [])
-        .map((c) =>
+        .join('') || '<p class="empty">Sem entregas concluídas.</p>';
+    $('waiters').innerHTML =
+      r.waiters
+        .map((x) =>
           line(
-            c.name,
-            c.orders + ' vendas · ' + c.count + ' aplicações · ' + money(c.discount) + ' em descontos',
+            x.name,
+            x.items + ' itens · ' + (x.orders || 0) + ' comandas · Taxa: ' + money(x.serviceFees || 0),
           ),
         )
-        .join(''),
-  );
-  $('channels').innerHTML =
-    Object.entries(r.channels)
-      .map(([k, v]) => line(k, money(v)))
-      .join('') || '<p class="empty">Sem vendas no período.</p>';
-  const max = Math.max(1, ...r.hours);
-  $('hours').innerHTML = r.hours
-    .map(
-      (v, i) =>
-        '<div title="' +
-        i +
-        'h: ' +
-        money(v) +
-        '"><div class="bar" style="height:' +
-        Math.max(1, (v / max) * 120) +
-        'px"></div><small>' +
-        String(i).padStart(2, '0') +
-        '</small></div>',
-    )
-    .join('');
-  renderProducts();
-  $('stations').innerHTML =
-    r.stations
-      .map((x) => line(x.station, x.count + ' pedidos · ' + Math.round(x.averageMs / 1000) + ' s'))
-      .join('') || '<p class="empty">Sem dados de preparo.</p>';
-  $('drivers').innerHTML =
-    r.drivers
-      .map((x) =>
-        line(
-          x.name,
-          x.deliveries +
-            ' entregas · ' +
-            money(x.revenue) +
-            (x.averageMs == null ? '' : ' · ' + Math.round(x.averageMs / 60000) + ' min desde abertura'),
-        ),
-      )
-      .join('') || '<p class="empty">Sem entregas concluídas.</p>';
-  $('waiters').innerHTML =
-    r.waiters
-      .map((x) =>
-        line(
-          x.name,
-          x.items + ' itens · ' + (x.orders || 0) + ' comandas · Taxa: ' + money(x.serviceFees || 0),
-        ),
-      )
-      .join('') || '<p class="empty">Sem itens atribuídos.</p>';
-  $('waiters').insertAdjacentHTML(
-    'beforeend',
-    line('Taxas recebidas no período', money(r.serviceFees || 0)) +
-      line('Repasses no período', money(r.servicePaid || 0)) +
-      (r.serviceBalances || []).map((x) => line(x.name + ' — saldo acumulado', money(x.pending))).join(''),
-  );
-  renderAnalytics(r);
-  renderMenu(r);
+        .join('') || '<p class="empty">Sem itens atribuídos.</p>';
+    $('waiters').insertAdjacentHTML(
+      'beforeend',
+      line('Taxas recebidas no período', money(r.serviceFees || 0)) +
+        line('Repasses no período', money(r.servicePaid || 0)) +
+        (r.serviceBalances || []).map((x) => line(x.name + ' — saldo acumulado', money(x.pending))).join(''),
+    );
+    renderAnalytics(r);
+    renderMenu(r);
+    reportSignature = signature;
+  }
   const previous = previousPeriod(r.startDate, r.endDate);
   try {
     const prior = await fetch('/api/report?' + new URLSearchParams(previous), { cache: 'no-store' });
     if (!prior.ok) throw Error('Comparativo indisponível');
     const old = await prior.json();
-    if (sequence === revision) compare(r, old);
+    if (sequence === revision) {
+      const next = JSON.stringify([r, old]);
+      if (compareSignature !== next) {
+        compare(r, old);
+        compareSignature = next;
+      }
+      const priorRevision = responseRevision(prior);
+      reportRevision =
+        Number.isSafeInteger(currentRevision) && Number.isSafeInteger(priorRevision)
+          ? Math.min(currentRevision, priorRevision)
+          : null;
+    }
   } catch {
-    if (sequence === revision) $('comparison').textContent = 'Comparativo indisponível.';
+    if (sequence === revision) {
+      $('comparison').textContent = 'Comparativo indisponível.';
+      compareSignature = null;
+      reportRevision = null;
+    }
   }
 }
 form.onsubmit = (e) => {
@@ -523,4 +547,19 @@ function showMenuRows(name, products) {
   $('report-details').showModal();
 }
 apply();
-livePage(refresh);
+livePage(
+  refresh,
+  () => true,
+  [
+    'orders',
+    'saleReturns',
+    'accounts',
+    'products',
+    'drivers',
+    'tickets',
+    'movements',
+    'ingredients',
+    'batches',
+  ],
+  () => reportRevision,
+);

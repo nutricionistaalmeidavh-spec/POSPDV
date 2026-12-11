@@ -25,8 +25,8 @@ function row(root, label, ...actions) {
   div.append(span, controls);
   root.append(div);
 }
-async function refresh() {
-  snapshot = await load();
+async function refresh(force = false) {
+  snapshot = await load('stock', force);
   $('suppliers').replaceChildren();
   $('purchases').replaceChildren();
   for (const s of snapshot.suppliers || []) {
@@ -316,4 +316,4 @@ $('new-purchase').onclick = () => {
 };
 $('add-line').onclick = () => addLine();
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => $(b.dataset.close).close();
-livePage(refresh);
+livePage(refresh, () => true, ['ingredients', 'suppliers', 'purchases']);

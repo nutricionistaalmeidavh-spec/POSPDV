@@ -277,7 +277,7 @@ export function queueWorker(store, notify, { send = sendJob, canSend = () => tru
         const j = store.read().printJobs.find((j) => j.status === 'pending');
         if (!j) break;
         const job = store.command('print.claim', { id: j.id });
-        notify();
+        notify(store.lastChanges());
         let error;
         try {
           await send(job);
@@ -285,7 +285,7 @@ export function queueWorker(store, notify, { send = sendJob, canSend = () => tru
           error = e.message;
         }
         store.command('print.finish', { id: j.id, ok: !error, error });
-        notify();
+        notify(store.lastChanges());
       }
     } finally {
       running = false;

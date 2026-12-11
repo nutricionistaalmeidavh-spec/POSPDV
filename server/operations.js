@@ -58,7 +58,7 @@ export function upgrade(s) {
   }
   s.printJobs ??= [];
   s.batches ??= [];
-  s.version = 4;
+  if (s.version !== 4) s.version = 4;
   return s;
 }
 function movement(s, i, kind, delta, reason, now, extra = {}) {
@@ -75,16 +75,16 @@ function movement(s, i, kind, delta, reason, now, extra = {}) {
     ...extra,
   });
 }
-function recipeLines(s, code, quantity) {
-  const recipe = s.recipes.find((r) => r.code === code);
+function recipeLines(s, code, quantity, recipes) {
+  const recipe = recipes ? recipes.get(code) : s.recipes.find((r) => r.code === code);
   if (!recipe) return [];
   return recipe.items.map((i) => ({ code: i.code, qty: Math.ceil((i.qty * quantity) / recipe.yield) }));
 }
-export function consumption(s, product, qty, selected = []) {
+export function consumption(s, product, qty, selected = [], recipes) {
   const lines = product.components.length
-    ? product.components.flatMap((c) => recipeLines(s, c.code, c.qty * qty))
-    : recipeLines(s, product.code, qty);
-  for (const a of selected) lines.push(...recipeLines(s, product.code + '::' + a.id, qty));
+    ? product.components.flatMap((c) => recipeLines(s, c.code, c.qty * qty, recipes))
+    : recipeLines(s, product.code, qty, recipes);
+  for (const a of selected) lines.push(...recipeLines(s, product.code + '::' + a.id, qty, recipes));
   const map = new Map();
   for (const l of lines) map.set(l.code, (map.get(l.code) || 0) + l.qty);
   return [...map].map(([code, qty]) => ({ code, qty }));
@@ -124,6 +124,20 @@ export function estimateCost(s, code) {
   return consumption(s, p, 1).reduce(
     (sum, l) => sum + Math.round(((s.ingredients.find((i) => i.code === l.code)?.cost || 0) * l.qty) / 1000),
     0,
+  );
+}
+// Compute the entire catalog in linear time, preserving the rounding of estimateCost.
+export function estimateCosts(s) {
+  const recipes = new Map(s.recipes.map((r) => [r.code, r]));
+  const ingredients = new Map(s.ingredients.map((i) => [i.code, i.cost]));
+  return Object.fromEntries(
+    s.products.map((p) => [
+      p.code,
+      consumption(s, p, 1, [], recipes).reduce(
+        (sum, l) => sum + Math.round(((ingredients.get(l.code) || 0) * l.qty) / 1000),
+        0,
+      ),
+    ]),
   );
 }
 export function operation(s, a, p, now) {
