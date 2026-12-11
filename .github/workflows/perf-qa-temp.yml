@@ -1,0 +1,17 @@
+name: Performance baseline and verification
+on:
+  push:
+    branches: [perf/render-mutations-p0-p7]
+    paths: ['.github/workflows/perf-qa-temp.yml']
+permissions:
+  contents: write
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: node --test test/performance-regressions.test.js
