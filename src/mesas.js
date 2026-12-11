@@ -1,5 +1,6 @@
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
 import { tableView, tableTargets, floorPosition, floorCoordinates } from './ui-model.js';
+import { patchHTML, reconcileRows, setFlag, syncOptions } from './dom-patch.js';
 let snapshot,
   selected = null,
   mode = 'grid',
@@ -8,13 +9,15 @@ let snapshot,
   moveSource = null,
   dragging = false;
 const names = { free: 'Livre', occupied: 'Ocupada', reserved: 'Reservada' };
-const views = () => snapshot.tables.map((t) => tableView(t, snapshot.orders));
+const views = () => {
+  const orders = new Map(snapshot.orders.filter((o) => o.table && o.status === 'open').map((o) => [o.table, o]));
+  return snapshot.tables.map((t) => { const order = orders.get(t.id); return { ...t, order, status: order ? 'occupied' : t.reserved ? 'reserved' : 'free' }; });
+};
 async function refresh() {
   snapshot = await load();
   const old = $('area').value;
   const areas = [...new Set(snapshot.tables.map((t) => t.area))];
-  $('area').replaceChildren(new Option('Todos os salões', ''), ...areas.map((a) => new Option(a, a)));
-  $('area').value = areas.includes(old) ? old : '';
+  syncOptions($('area'), [['', 'Todos os salões'], ...areas.map((a) => [a, a])], areas.includes(old) ? old : '');
   render();
 }
 function detail(t) {
@@ -101,21 +104,20 @@ function render() {
   const vs = views(),
     area = $('area').value,
     shown = vs.filter((t) => !area || t.area === area);
-  $('metrics').innerHTML =
+  patchHTML($('metrics'),
     metric('Mesas livres', vs.filter((t) => t.status === 'free').length) +
     metric('Ocupadas', vs.filter((t) => t.status === 'occupied').length, true) +
     metric('Reservadas', vs.filter((t) => t.status === 'reserved').length) +
-    metric('Consumo aberto', money(vs.reduce((s, t) => s + (t.order?.total || 0), 0)));
-  $('tables').hidden = mode !== 'grid';
-  $('floor').hidden = mode !== 'floor';
-  $('floor-tip').hidden = mode !== 'floor';
-  $('empty').hidden = !!shown.length;
+    metric('Consumo aberto', money(vs.reduce((s, t) => s + (t.order?.total || 0), 0))));
+  setFlag($('tables'), 'hidden', mode !== 'grid');
+  setFlag($('floor'), 'hidden', mode !== 'floor');
+  setFlag($('floor-tip'), 'hidden', mode !== 'floor');
+  setFlag($('empty'), 'hidden', !!shown.length);
   $('grid-tab').classList.toggle('active', mode === 'grid');
   $('floor-tab').classList.toggle('active', mode === 'floor');
   const host = mode === 'grid' ? $('tables') : $('floor');
-  $('tables').replaceChildren();
-  $('floor').replaceChildren();
-  for (const t of shown) {
+  const width = host.clientWidth, height = host.clientHeight;
+  reconcileRows(host, shown, (t) => t.id, (t) => JSON.stringify([t.id, t.name, t.area, t.status, t.x, t.y, t.order?.closeRequested, t.order?.total, selected === t.id, mode, mode === 'floor' ? [width, height] : null]), (t) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'table-card ' + t.status;
@@ -137,9 +139,8 @@ function render() {
       selected = t.id;
       render();
     };
-    host.append(b);
     if (mode === 'floor') {
-      const p = floorPosition(t.x, t.y, host.clientWidth, host.clientHeight);
+      const p = floorPosition(t.x, t.y, width, height);
       b.style.left = p.left + 'px';
       b.style.top = p.top + 'px';
       b.onpointerdown = (e) => {
@@ -178,9 +179,13 @@ function render() {
         };
       };
     }
-  }
-  detail(vs.find((t) => t.id === selected));
+    return b;
+  });
+  const chosen = vs.find((t) => t.id === selected);
+  const signature = JSON.stringify([chosen, snapshot.actor, snapshot.tables, snapshot.orders.filter((o) => o.status === 'open')]);
+  if (signature !== detailSignature) { detailSignature = signature; detail(chosen); }
 }
+let detailSignature;
 function editor(t) {
   editId = t?.id || null;
   const f = $('table-form');
@@ -253,7 +258,9 @@ $('floor-tab').onclick = () => {
   mode = 'floor';
   render();
 };
+let resizeFrame;
 window.addEventListener('resize', () => {
-  if (mode === 'floor' && !dragging) render();
+  if (mode !== 'floor' || dragging || resizeFrame) return;
+  resizeFrame = requestAnimationFrame(() => { resizeFrame = null; if (mode === 'floor' && !dragging) render(); });
 });
-livePage(refresh, () => !dragging);
+livePage(refresh, () => !dragging, ['orders', 'tables', 'products', 'customers', 'shifts']);
