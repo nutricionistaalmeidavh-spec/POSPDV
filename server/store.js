@@ -94,14 +94,14 @@ export function createStore(path) {
     metaAll: db.prepare('SELECT key, payload FROM meta'),
     metaGet: db.prepare('SELECT payload FROM meta WHERE key = ?'),
     metaPut: db.prepare(
-      'INSERT INTO meta(key,payload) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET payload=excluded.payload',
+      'INSERT INTO meta(key,payload) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET payload=excluded.payload WHERE meta.payload IS NOT excluded.payload',
     ),
     metaDel: db.prepare('DELETE FROM meta WHERE key = ?'),
     recAll: db.prepare('SELECT collection, idx, payload FROM records ORDER BY collection, idx'),
     recColl: db.prepare('SELECT idx, payload FROM records WHERE collection = ? ORDER BY idx'),
     recGet: db.prepare('SELECT payload FROM records WHERE collection = ? AND idx = ?'),
     recPut: db.prepare(
-      'INSERT INTO records(collection,idx,rid,payload) VALUES(?,?,?,?) ON CONFLICT(collection,idx) DO UPDATE SET rid=excluded.rid, payload=excluded.payload',
+      'INSERT INTO records(collection,idx,rid,payload) VALUES(?,?,?,?) ON CONFLICT(collection,idx) DO UPDATE SET rid=excluded.rid, payload=excluded.payload WHERE records.rid IS NOT excluded.rid OR records.payload IS NOT excluded.payload',
     ),
     recDelColl: db.prepare('DELETE FROM records WHERE collection = ?'),
     ordAll: db.prepare('SELECT payload FROM orders ORDER BY number'),
@@ -132,7 +132,7 @@ export function createStore(path) {
        ON CONFLICT(id) DO UPDATE SET number=excluded.number, status=excluded.status,
          channel=excluded.channel, table_id=excluded.table_id, card=excluded.card, customer=excluded.customer,
          shift_id=excluded.shift_id, total=excluded.total, created_at=excluded.created_at,
-         closed_at=excluded.closed_at, payload=excluded.payload`,
+         closed_at=excluded.closed_at, payload=excluded.payload WHERE orders.payload IS NOT excluded.payload`,
     ),
     ordDelAll: db.prepare('DELETE FROM orders'),
   };
@@ -150,7 +150,7 @@ export function createStore(path) {
   };
 
   // Gravação de um registro de pedido (com colunas indexadas).
-  const putOrder = (o) => {
+  const putOrder = (o, payload = JSON.stringify(o)) => {
     q.ordPut.run(
       String(o.id),
       o.number,
@@ -163,7 +163,7 @@ export function createStore(path) {
       Number.isSafeInteger(o.total) ? o.total : 0,
       o.createdAt ?? null,
       o.paidAt ?? o.cancelledAt ?? o.closedAt ?? null,
-      JSON.stringify(o),
+      payload,
     );
   };
   let colls = new Set();
@@ -241,6 +241,7 @@ export function createStore(path) {
   // Rastreamento de mudanças: Proxies persistentes (criados uma vez por objeto) registram, durante um
   // comando, quais registros foram tocados. Fora de um comando não há rastreamento.
   let dirty = null;
+  let lastChanges = null;
   const newDirty = () => ({ meta: new Set(), rows: new Map(), full: new Set() });
   const markRow = (coll, i) => {
     if (!dirty || dirty.full.has(coll)) return;
@@ -262,10 +263,12 @@ export function createStore(path) {
     const p = new Proxy(obj, {
       get: (t, k, r) => deep(Reflect.get(t, k, r), mark, cache),
       set(t, k, v) {
+        if (Object.hasOwn(t, k) && Object.is(t[k], v)) return true;
         mark();
         return Reflect.set(t, k, v);
       },
       deleteProperty(t, k) {
+        if (!Object.hasOwn(t, k)) return true;
         mark();
         return Reflect.deleteProperty(t, k);
       },
@@ -324,6 +327,7 @@ export function createStore(path) {
         return deep(v, () => markRow(name, i), elems);
       },
       set(t, k, v) {
+        if (Object.hasOwn(t, k) && Object.is(t[k], v)) return true;
         if (k === 'length') {
           if (v < t.length) resetColl(name);
         } else if (isIndex(k)) {
@@ -350,6 +354,7 @@ export function createStore(path) {
         return deep(v, () => dirty?.meta.add(k), cacheFor('$' + k));
       },
       set(t, k, v) {
+        if (Object.hasOwn(t, k) && Object.is(t[k], v)) return true;
         if (Array.isArray(v) || Array.isArray(t[k])) resetColl(k);
         else dirty?.meta.add(k);
         return Reflect.set(t, k, v);
@@ -384,17 +389,12 @@ export function createStore(path) {
       ensureColl(name);
       const arr = state[name];
       const sorted = [...rows].sort((a, b) => a - b).filter((i) => i < arr.length && arr[i] !== undefined);
-      for (const i of sorted) arr[i] = JSON.parse(JSON.stringify(arr[i]));
-      if (name === 'orders') {
-        for (const i of sorted) putOrder(arr[i]);
-      } else
-        for (const i of sorted)
-          q.recPut.run(
-            name,
-            i,
-            str(name === 'products' ? arr[i]?.code : ridOf(arr[i])),
-            JSON.stringify(arr[i]),
-          );
+      for (const i of sorted) {
+        const payload = JSON.stringify(arr[i]);
+        arr[i] = JSON.parse(payload);
+        if (name === 'orders') putOrder(arr[i], payload);
+        else q.recPut.run(name, i, str(name === 'products' ? arr[i]?.code : ridOf(arr[i])), payload);
+      }
     }
   };
 
@@ -554,6 +554,7 @@ export function createStore(path) {
       return true;
     },
     revision: () => state.events.length,
+    lastChanges: () => lastChanges && [...lastChanges],
     checkIntegrity: () => checkIntegrity(db),
     nativeBackup: (target) => checkedSnapshot(db, target),
     exportBackup: () => backup({ ...clone(), orders: q.ordAll.all().map(parse) }),
@@ -568,6 +569,7 @@ export function createStore(path) {
         return { recovery };
       });
       state = load();
+      lastChanges = null;
       caches = new Map();
       proxy = rootProxy(state);
       return result;
@@ -592,6 +594,7 @@ export function createStore(path) {
         const result = handler(proxy, action, data);
         persist();
         db.exec('COMMIT');
+        lastChanges = [...new Set([...dirty.meta, ...dirty.full, ...dirty.rows.keys()])];
         begun = false;
         if (++sinceEvict >= 500) evict();
         // O resultado devolvido é uma cópia desacoplada do estado vivo.
