@@ -1,3 +1,9 @@
+let latestStateRevision = null;
+export const stateRevision = () => latestStateRevision;
+export function responseRevision(response) {
+  const value = response.headers.get('X-POSPDV-Revision');
+  return value !== null && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+}
 export async function state() {
   const r = await fetch('/api/state', { cache: 'no-store' });
   if (r.status === 401) {
@@ -10,6 +16,7 @@ export async function state() {
     throw Error('Ative sua licença');
   }
   if (!r.ok) throw Error(value.error || 'Servidor local indisponível');
+  latestStateRevision = responseRevision(r);
   return value;
 }
 // Busca de comandas no servidor (paginada e indexada), sem depender do estado completo.
