@@ -1,4 +1,5 @@
 import { livePage, $, metric, money, escape, feedback } from './ui.js';
+import { responseRevision } from './api.js';
 import { brDate } from './ui-model.js';
 import { previousPeriod, commercialBreakdown, menuEngineering, paymentLabel } from './analytics-model.js';
 const form = $('period'),
@@ -13,6 +14,7 @@ form.elements.to.value = today;
 let query = '',
   currentReport,
   revision = 0;
+let reportRevision = null, reportSignature = null, compareSignature = null;
 const dateFormat = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
   dateStyle: 'short',
@@ -35,7 +37,10 @@ async function refresh() {
     throw Error(r.error);
   }
   if (sequence !== revision) return;
+  const currentRevision = responseRevision(res);
   currentReport = r;
+  const signature = JSON.stringify(r);
+  if (reportSignature !== signature) {
   $('metrics').innerHTML =
     metric('Faturamento', money(r.revenue), true) +
     metric('Vendas', r.orders) +
@@ -167,14 +172,21 @@ async function refresh() {
   );
   renderAnalytics(r);
   renderMenu(r);
+  reportSignature = signature;
+  }
   const previous = previousPeriod(r.startDate, r.endDate);
   try {
     const prior = await fetch('/api/report?' + new URLSearchParams(previous), { cache: 'no-store' });
     if (!prior.ok) throw Error('Comparativo indisponível');
     const old = await prior.json();
-    if (sequence === revision) compare(r, old);
+    if (sequence === revision) {
+      const next = JSON.stringify([r, old]);
+      if (compareSignature !== next) { compare(r, old); compareSignature = next; }
+      const priorRevision = responseRevision(prior);
+      reportRevision = Number.isSafeInteger(currentRevision) && Number.isSafeInteger(priorRevision) ? Math.min(currentRevision, priorRevision) : null;
+    }
   } catch {
-    if (sequence === revision) $('comparison').textContent = 'Comparativo indisponível.';
+    if (sequence === revision) { $('comparison').textContent = 'Comparativo indisponível.'; compareSignature = null; reportRevision = null; }
   }
 }
 form.onsubmit = (e) => {
@@ -523,4 +535,4 @@ function showMenuRows(name, products) {
   $('report-details').showModal();
 }
 apply();
-livePage(refresh);
+livePage(refresh, () => true, ['orders', 'saleReturns', 'accounts', 'products', 'drivers', 'tickets', 'movements', 'ingredients', 'batches'], () => reportRevision);
