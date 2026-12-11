@@ -1,4 +1,4 @@
-name: Performance baseline and verification
+name: Performance final verification
 on:
   push:
     branches: [perf/render-mutations-p0-p7]
