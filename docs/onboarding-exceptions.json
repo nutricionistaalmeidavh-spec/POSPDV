@@ -132,5 +132,11 @@
       "src/promotion-ui.js"
     ],
     "reason": "Projeções administrativas e seleção paginada reutilizável. Os fluxos e campos de negócio permanecem; guias de fichas, etiquetas e promoções esclarecem a busca."
+  },
+  {
+    "files": [
+      "src/compras.js"
+    ],
+    "reason": "Projeção seletiva interna de fornecedores, ingredientes e compras; não altera fluxo do guia."
   }
 ]
