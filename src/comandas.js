@@ -4,6 +4,7 @@ import { itemBalances } from './checkout-model.js';
 import { advancedPayment } from './checkout-ui.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
 import { searchOrders } from './api.js';
+import { patchHTML, reconcileRows, setFlag } from './dom-patch.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
 const outstanding = (o) => o.total - o.payments.reduce((n, p) => n + p.amount, 0);
 let paymentRequest,
@@ -35,22 +36,23 @@ const local = (o) =>
     .join(' · ');
 // Sem texto e no filtro "Em aberto" a lista vem do estado em tempo real; qualquer busca ou outro
 // filtro consulta o banco no servidor, paginado.
-async function search(more = false) {
+async function search(more = false, redraw = true) {
   const q = $('search').value.trim(),
     status = $('filter').value;
+  const my = ++searchSeq;
   if (!q && status === 'open') {
     remote = null;
-    return render();
+    if (redraw) render();
+    return;
   }
-  const my = ++searchSeq;
   const r = await searchOrders({ q, status, limit: 50, before: more ? remote?.next : null });
   if (my !== searchSeq) return;
   remote = more && remote ? { orders: [...remote.orders, ...r.orders], next: r.next } : r;
-  render();
+  if (redraw) render();
 }
 async function refresh() {
   snapshot = await load();
-  if (remote) await search().catch(() => {});
+  if (remote) await search(false, false).catch(() => {});
   render();
 }
 function detail(o) {
@@ -463,14 +465,15 @@ function render() {
   const os = snapshot.orders,
     open = os.filter((o) => o.status === 'open'),
     paid = os.filter((o) => o.status === 'paid');
-  $('metrics').innerHTML =
+  patchHTML($('metrics'),
     metric('Em aberto', open.length, true) +
     metric('Consumo aberto', money(open.reduce((s, o) => s + o.total, 0))) +
     metric('Pagas (turno/24h)', paid.length) +
-    metric('Total pago (turno/24h)', money(paid.reduce((s, o) => s + o.total, 0)));
+    metric('Total pago (turno/24h)', money(paid.reduce((s, o) => s + o.total, 0))));
   const filtered = remote ? remote.orders : filterOrders(os, 'open', '', snapshot.tables);
-  $('orders').replaceChildren();
-  for (const o of filtered) {
+  const entries = remote?.next != null ? [...filtered, { id: '__more', more: true }] : filtered;
+  reconcileRows($('orders'), entries, (o) => o.id, (o) => JSON.stringify(o.more ? ['more'] : [o.id, o.number, local(o), o.customer, o.createdAt, o.status, o.closeRequested, o.total, selected === o.id]), (o) => {
+    if (o.more) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.append(button('Carregar mais', () => search(true).catch((e) => feedback(e.message, true)))); tr.append(td); return tr; }
     const tr = document.createElement('tr');
     tr.classList.toggle('selected', o.id === selected);
     tr.innerHTML =
@@ -501,17 +504,9 @@ function render() {
       }),
     );
     tr.append(td);
-    $('orders').append(tr);
-  }
-  $('empty').hidden = !!filtered.length;
-  if (remote?.next != null) {
-    const tr = document.createElement('tr'),
-      td = document.createElement('td');
-    td.colSpan = 6;
-    td.append(button('Carregar mais', () => search(true).catch((e) => feedback(e.message, true))));
-    tr.append(td);
-    $('orders').append(tr);
-  }
+    return tr;
+  });
+  setFlag($('empty'), 'hidden', !!filtered.length);
   detail(order());
 }
 function newOrder() {
@@ -664,4 +659,4 @@ $('search').oninput = $('filter').onchange = () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => search().catch((e) => feedback(e.message, true)), 200);
 };
-livePage(refresh);
+livePage(refresh, () => true, ['orders', 'tables', 'customers', 'products', 'shifts']);
