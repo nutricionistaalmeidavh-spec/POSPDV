@@ -365,7 +365,7 @@ export const guides = [
         'fichas.html',
         '#recipe-form',
         'Monte a ficha técnica',
-        'Selecione o produto, ingredientes e quantidades para estimar custo e vincular a produção ao estoque. Consulte as versões anteriores e restaure como uma nova versão.',
+        'Busque o produto por nome ou código, selecione a ficha base ou adicional, ingredientes e quantidades para estimar custo e vincular a produção ao estoque. Consulte as versões anteriores e restaure como uma nova versão.',
       ),
       step(
         'lotes.html',
@@ -510,7 +510,7 @@ export const guides = [
         'equipamentos.html',
         '#label-form',
         'Emita etiquetas',
-        'Selecione o produto e confira a configuração da impressora antes de imprimir.',
+        'Busque o produto por nome ou código, selecione-o na lista paginada e confira a configuração da impressora antes de imprimir.',
       ),
     ],
   },
