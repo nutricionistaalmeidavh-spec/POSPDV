@@ -73,14 +73,15 @@ test('P8 Plus #29: exporta 601 vendas sem truncar e respeita virada do dia em S�
   const book = new ExcelJS.Workbook();
   await book.xlsx.load(await spreadsheet(r));
   const sheet = book.getWorksheet('Vendas');
-  assert.equal(sheet.rowCount, 602);
-  assert.equal(
-    sheet
-      .getColumn(5)
-      .values.slice(2)
-      .reduce((sum, v) => sum + v, 0),
-    3005,
-  );
+  const sales = [];
+  sheet.eachRow((row) => {
+    if (typeof row.getCell(1).value === 'number') {
+      sales.push({ number: row.getCell(1).value, total: row.getCell(5).value });
+    }
+  });
+  assert.equal(sales.length, 601);
+  assert.equal(new Set(sales.map((sale) => sale.number)).size, 601);
+  assert.equal(sales.reduce((sum, sale) => sum + sale.total, 0), 3005);
 });
 
 test('P9: atualização rejeita redirecionamento externo e checksum ambíguo', async (t) => {
