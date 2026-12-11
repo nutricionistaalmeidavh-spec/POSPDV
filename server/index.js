@@ -631,7 +631,7 @@ function handler(secure = false) {
           res,
           url,
           JSON.stringify(['catalog', user.id, user.role, user.permissions, cashLan, catalogKey(url)]),
-          queryCatalog(url.searchParams),
+          queryAdminCatalog(url.searchParams, user),
         );
       if (path === '/api/state' && req.method === 'GET') {
         const s = store.read(),
