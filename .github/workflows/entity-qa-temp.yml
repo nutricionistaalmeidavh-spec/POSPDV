@@ -1,4 +1,4 @@
-name: Catalog entity verification
+name: Catalog entity final verification
 on:
   push:
     branches: [perf/render-mutations-p0-p7]
@@ -31,6 +31,8 @@ jobs:
       - run: node --test test/entity-catalog.test.js test/realtime.test.js
       - run: npx playwright install --with-deps chromium
       - run: node scripts/realtime-browser.mjs
+      - run: node scripts/plus-browser.mjs
+      - run: node scripts/qa-browser.mjs
       - run: npm run test:render
       - uses: actions/upload-artifact@v4
         if: always()
