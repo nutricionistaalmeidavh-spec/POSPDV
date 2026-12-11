@@ -8,7 +8,7 @@ import {
 import { confirmPix } from './pix-dialog.js';
 import { advancedPayment } from './checkout-ui.js';
 import { startLive } from './realtime.js';
-import { state, stateRevision, commandStatus, command, money, escape, searchOrders } from './api.js';
+import { state, stateRevision, commandStatus, command, queryProducts, money, escape, searchOrders } from './api.js';
 import { patchHTML, reconcileRows, setText, setFlag } from './dom-patch.js';
 const $ = (id) => document.getElementById(id);
 let caixaAberto = false,
@@ -143,10 +143,11 @@ function render() {
       : 'Mesa/Comanda: —',
   );
 }
-async function refresh() {
+async function refresh(force = false) {
   const initial = !data;
-  data = await state('cashier');
-  productsByCode = new Map(data.products.map((p) => [p.code, p]));
+  data = await state('cashier', force);
+  const favorites = readFavorites(localStorage, favoriteKey());
+  productsByCode = new Map((await queryProducts({ codes: favorites, active: true })).products.map((p) => [p.code, p]));
   const saved = sessionStorage.getItem('pospdv-order');
   order = data.orders.find((o) => o.id === saved && o.status === 'open') || null;
   render();
@@ -185,7 +186,7 @@ async function run(fn) {
 }
 async function add(code) {
   if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de vender.');
-  let p = productsByCode.get(code.trim()),
+  let p = (await queryProducts({ codes: [code.trim()], active: true })).products[0],
     label = null,
     weightedQty = null;
   if (p && !p.active) p = null;
@@ -197,7 +198,7 @@ async function add(code) {
     });
     const v = await res.json();
     if (!res.ok) throw Error(v.error);
-    p = productsByCode.get(v.code);
+    p = (await queryProducts({ codes: [v.code], active: true })).products[0];
     if (p && !p.active) p = null;
     label = code.trim();
     weightedQty = v.qty;
@@ -252,9 +253,10 @@ async function add(code) {
 }
 $('edit-favorites').onclick = () =>
   run(async () => {
-    const value = await chooseFavorites(data.products, readFavorites(localStorage, favoriteKey()));
+    const value = await chooseFavorites(null, readFavorites(localStorage, favoriteKey()));
     if (value) {
       localStorage.setItem(favoriteKey(), JSON.stringify(value));
+      productsByCode = new Map((await queryProducts({ codes: value, active: true })).products.map((p) => [p.code, p]));
       renderQuickActions();
     }
   });
@@ -282,12 +284,7 @@ $('undo-remove').onclick = () => run(undoRemove);
 const actions = {
   F5: () => $('barcode').focus(),
   F2: async () => {
-    const products = data.products.filter((p) => p.active);
-    if (!products.length) {
-      alert('Catálogo vazio. Cadastre produtos no módulo de cadastro (contrato em docs/P0-P4.md).');
-      return;
-    }
-    const c = await chooseProduct(products);
+    const c = await chooseProduct();
     if (c) await add(c);
   },
   F6: async () => {
