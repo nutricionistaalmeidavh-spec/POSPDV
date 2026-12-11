@@ -163,6 +163,8 @@ const cashLanAssets = new Set([
   '/finance-board.css',
   '/app.js',
   '/api.js',
+  '/entity-sync.js',
+  '/dom-patch.js',
   '/ui.js',
   '/ui-model.js',
   '/realtime.js',
@@ -236,6 +238,11 @@ let liveRevision = store.revision();
 let catalog = null;
 const entitySync = createEntitySync();
 const queryCatalog = (params, active = false) => (catalog ??= catalogIndex(store.read().products)).query(catalogParams(params, active));
+function catalogKey(url) {
+  const params = new URLSearchParams(url.searchParams);
+  params.delete('cursor'); params.delete('sync'); params.delete('compact');
+  return params.toString();
+}
 function sendSnapshot(res, url, owner, value) {
   return json(res, 200, url.searchParams.get('sync') === '1' ? entitySync.respond(owner, url.searchParams.get('cursor') || '', value) : value);
 }
@@ -390,7 +397,7 @@ function handler(secure = false) {
           legacy = role === 'waiter' && !secure && local ? authenticate(tokens, raw) : null;
         if (!device && !legacy) return json(res, 401, { error: 'Credencial inválida' });
         if (role === 'waiter' && path === '/api/waiter/products' && req.method === 'GET')
-          return json(res, 200, queryCatalog(url.searchParams, true));
+          return sendSnapshot(res, url, 'waiter-catalog:' + token + ':' + catalogKey(url), queryCatalog(url.searchParams, true));
         if (path === '/api/' + role + '/state' && req.method === 'GET') {
           const view = { ...deviceState(store.read(), role), actor: device?.name || legacy };
           if (role === 'waiter' && url.searchParams.get('compact') === '1') delete view.products;
@@ -592,7 +599,7 @@ function handler(secure = false) {
           expiresIn: 300,
         });
       }
-      if (path === '/api/products' && req.method === 'GET') return json(res, 200, queryCatalog(url.searchParams));
+      if (path === '/api/products' && req.method === 'GET') return sendSnapshot(res, url, JSON.stringify(['catalog', user.id, user.role, user.permissions, cashLan, catalogKey(url)]), queryCatalog(url.searchParams));
       if (path === '/api/state' && req.method === 'GET') {
         const s = store.read(),
           view =
