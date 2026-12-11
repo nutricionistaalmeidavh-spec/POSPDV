@@ -253,7 +253,7 @@ async function add(code) {
 }
 $('edit-favorites').onclick = () =>
   run(async () => {
-    const value = await chooseFavorites(null, readFavorites(localStorage, favoriteKey()));
+    const value = await chooseFavorites(readFavorites(localStorage, favoriteKey()));
     if (value) {
       localStorage.setItem(favoriteKey(), JSON.stringify(value));
       productsByCode = new Map((await queryProducts({ codes: value, active: true })).products.map((p) => [p.code, p]));
