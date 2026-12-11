@@ -239,6 +239,19 @@ let catalog = null;
 const entitySync = createEntitySync();
 const queryCatalog = (params, active = false) =>
   (catalog ??= catalogIndex(store.read().products)).query(catalogParams(params, active));
+function queryAdminCatalog(params, user) {
+  const result = queryCatalog(params);
+  if (params.get('cost') !== '1' || user.role !== 'admin') return result;
+  const state = store.read();
+  const costs = costCache ??= estimateCosts(state);
+  const recipes = new Set(state.recipes.map((r) => r.code));
+  const byCode = new Map(state.products.map((p) => [p.code, p]));
+  return { ...result, products: result.products.map((p) => {
+    const detail = byCode.get(p.code);
+    const known = detail.components.length ? detail.components.every((c) => recipes.has(c.code)) : recipes.has(p.code);
+    return { ...p, cost: costs[p.code] || 0, costKnown: known };
+  }), ...(result.metrics ? { metrics: { ...result.metrics, withoutRecipe: state.products.filter((p) => !p.components.length && !recipes.has(p.code)).length } } : {}) };
+}
 function catalogKey(url) {
   const params = new URLSearchParams(url.searchParams);
   params.delete('cursor');
@@ -642,6 +655,12 @@ function handler(secure = false) {
           kitchen: ['tickets', 'products'],
           tables: ['tables', 'orders'],
           orders: ['orders', 'tables', 'customers', 'products', 'devices', 'settings'],
+          stock: ['ingredients', 'movements', 'stockLocations', 'stockBins', 'stockReservations', 'stockTransfers', 'suppliers', 'purchases'],
+          lots: ['batches', 'ingredients', 'movements'],
+          delivery: ['orders', 'drivers', 'zones', 'customers'],
+          recipes: ['recipes', 'recipeVersions', 'ingredients'],
+          equipment: ['orders'],
+          configuration: ['users', 'devices', 'settings', 'tables'],
           finance: [
             'shifts',
             'cashMoves',
@@ -658,6 +677,7 @@ function handler(secure = false) {
         const totals = financial ? (shiftCache ??= store.shiftTotals()) : null;
         const shiftsById = financial ? new Map(s.shifts.map((sh) => [sh.id, sh])) : null;
         const projection = fields ? Object.fromEntries(fields.map((field) => [field, view[field]])) : view;
+        if (scope === 'equipment') projection.stations = [...new Set(view.products.map((p) => p.station))];
         if (scope === 'kitchen')
           projection.products = [...new Set(view.products.map((p) => p.station))].map((station) => ({
             station,
