@@ -465,47 +465,77 @@ function render() {
   const os = snapshot.orders,
     open = os.filter((o) => o.status === 'open'),
     paid = os.filter((o) => o.status === 'paid');
-  patchHTML($('metrics'),
+  patchHTML(
+    $('metrics'),
     metric('Em aberto', open.length, true) +
-    metric('Consumo aberto', money(open.reduce((s, o) => s + o.total, 0))) +
-    metric('Pagas (turno/24h)', paid.length) +
-    metric('Total pago (turno/24h)', money(paid.reduce((s, o) => s + o.total, 0))));
+      metric('Consumo aberto', money(open.reduce((s, o) => s + o.total, 0))) +
+      metric('Pagas (turno/24h)', paid.length) +
+      metric('Total pago (turno/24h)', money(paid.reduce((s, o) => s + o.total, 0))),
+  );
   const filtered = remote ? remote.orders : filterOrders(os, 'open', '', snapshot.tables);
   const entries = remote?.next != null ? [...filtered, { id: '__more', more: true }] : filtered;
-  reconcileRows($('orders'), entries, (o) => o.id, (o) => JSON.stringify(o.more ? ['more'] : [o.id, o.number, local(o), o.customer, o.createdAt, o.status, o.closeRequested, o.total, selected === o.id]), (o) => {
-    if (o.more) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.append(button('Carregar mais', () => search(true).catch((e) => feedback(e.message, true)))); tr.append(td); return tr; }
-    const tr = document.createElement('tr');
-    tr.classList.toggle('selected', o.id === selected);
-    tr.innerHTML =
-      '<td><b>#' +
-      o.number +
-      '</b></td><td>' +
-      escape(local(o)) +
-      '<br><span class="muted">' +
-      escape(o.customer || 'Consumidor final') +
-      '</span></td><td>' +
-      new Date(o.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) +
-      '</td><td><span class="tag ' +
-      (o.status === 'open' ? 'occupied' : o.status) +
-      '">' +
-      statuses[o.status] +
-      '</span>' +
-      (o.closeRequested && o.status === 'open'
-        ? '<br><span class="tag occupied">Fechamento solicitado</span>'
-        : '') +
-      '</td><td>' +
-      money(o.total) +
-      '</td>';
-    const td = document.createElement('td');
-    td.append(
-      button('Ver', () => {
-        selected = o.id;
-        render();
-      }),
-    );
-    tr.append(td);
-    return tr;
-  });
+  reconcileRows(
+    $('orders'),
+    entries,
+    (o) => o.id,
+    (o) =>
+      JSON.stringify(
+        o.more
+          ? ['more']
+          : [
+              o.id,
+              o.number,
+              local(o),
+              o.customer,
+              o.createdAt,
+              o.status,
+              o.closeRequested,
+              o.total,
+              selected === o.id,
+            ],
+      ),
+    (o) => {
+      if (o.more) {
+        const tr = document.createElement('tr'),
+          td = document.createElement('td');
+        td.colSpan = 6;
+        td.append(button('Carregar mais', () => search(true).catch((e) => feedback(e.message, true))));
+        tr.append(td);
+        return tr;
+      }
+      const tr = document.createElement('tr');
+      tr.classList.toggle('selected', o.id === selected);
+      tr.innerHTML =
+        '<td><b>#' +
+        o.number +
+        '</b></td><td>' +
+        escape(local(o)) +
+        '<br><span class="muted">' +
+        escape(o.customer || 'Consumidor final') +
+        '</span></td><td>' +
+        new Date(o.createdAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) +
+        '</td><td><span class="tag ' +
+        (o.status === 'open' ? 'occupied' : o.status) +
+        '">' +
+        statuses[o.status] +
+        '</span>' +
+        (o.closeRequested && o.status === 'open'
+          ? '<br><span class="tag occupied">Fechamento solicitado</span>'
+          : '') +
+        '</td><td>' +
+        money(o.total) +
+        '</td>';
+      const td = document.createElement('td');
+      td.append(
+        button('Ver', () => {
+          selected = o.id;
+          render();
+        }),
+      );
+      tr.append(td);
+      return tr;
+    },
+  );
   setFlag($('empty'), 'hidden', !!filtered.length);
   detail(order());
 }

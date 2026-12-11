@@ -13,7 +13,13 @@ let browser, child;
 try {
   const store = createStore(join(dir, 'pos.sqlite'));
   try {
-    store.command('product.save', { code: 'SKU-1', name: 'Produto 1', price: 500, stockQty: 100, station: 'Chapa' });
+    store.command('product.save', {
+      code: 'SKU-1',
+      name: 'Produto 1',
+      price: 500,
+      stockQty: 100,
+      station: 'Chapa',
+    });
     store.command('cash.open', { opening: 0 });
     store.command('table.save', { id: 'M1', name: 'Mesa QA', x: 0, y: 0 });
     store.command('qa.catalog', {}, (s) => {
@@ -28,7 +34,14 @@ try {
     store.close();
   }
   child = spawn(process.execPath, ['server/index.js'], {
-    env: { ...process.env, POSPDV_LOCAL_AUTH: '0', NODE_ENV: 'test', PORT: '0', POSPDV_DATA_DIR: dir, POSPDV_LAN: '0' },
+    env: {
+      ...process.env,
+      POSPDV_LOCAL_AUTH: '0',
+      NODE_ENV: 'test',
+      PORT: '0',
+      POSPDV_DATA_DIR: dir,
+      POSPDV_LAN: '0',
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   const base = await new Promise((resolve, reject) => {
@@ -57,7 +70,11 @@ try {
     assert.equal(response.status, 200, value.error);
     return value.result;
   };
-  for (const [label, path] of [['full', '/api/state'], ['kitchen', '/api/state?scope=kitchen'], ['catalog', '/api/state?scope=catalog']]) {
+  for (const [label, path] of [
+    ['full', '/api/state'],
+    ['kitchen', '/api/state?scope=kitchen'],
+    ['catalog', '/api/state?scope=catalog'],
+  ]) {
     const started = performance.now();
     const response = await fetch(base + path);
     assert.equal(response.status, 200);
@@ -71,8 +88,9 @@ try {
   await context.addInitScript(() => {
     window.__longTasks = [];
     if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
-      new PerformanceObserver((entries) => window.__longTasks.push(...entries.getEntries().map((e) => e.duration)))
-        .observe({ type: 'longtask', buffered: true });
+      new PerformanceObserver((entries) =>
+        window.__longTasks.push(...entries.getEntries().map((e) => e.duration)),
+      ).observe({ type: 'longtask', buffered: true });
     }
   });
   const errors = [];
@@ -89,21 +107,29 @@ try {
   const startHeap = (await cdp.send('Runtime.getHeapUsage')).usedSize;
   const timings = [];
   for (const code of ['SKU-50000', 'SKU-49999', 'SKU-49998', 'SKU-49997', 'SKU-49996']) {
-    const elapsed = await catalog.evaluate((code) => new Promise((resolve, reject) => {
-      const input = document.getElementById('search'), rows = document.getElementById('products');
-      const start = performance.now();
-      const observer = new MutationObserver(() => {
-        if (rows.rows.length === 1 && rows.rows[0].cells[0].textContent === code) {
-          observer.disconnect();
-          clearTimeout(timer);
-          resolve(performance.now() - start);
-        }
-      });
-      observer.observe(rows, { childList: true, subtree: true, characterData: true });
-      const timer = setTimeout(() => { observer.disconnect(); reject(Error('Busca não atualizou: ' + code)); }, 5000);
-      input.value = code;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    }), code);
+    const elapsed = await catalog.evaluate(
+      (code) =>
+        new Promise((resolve, reject) => {
+          const input = document.getElementById('search'),
+            rows = document.getElementById('products');
+          const start = performance.now();
+          const observer = new MutationObserver(() => {
+            if (rows.rows.length === 1 && rows.rows[0].cells[0].textContent === code) {
+              observer.disconnect();
+              clearTimeout(timer);
+              resolve(performance.now() - start);
+            }
+          });
+          observer.observe(rows, { childList: true, subtree: true, characterData: true });
+          const timer = setTimeout(() => {
+            observer.disconnect();
+            reject(Error('Busca não atualizou: ' + code));
+          }, 5000);
+          input.value = code;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }),
+      code,
+    );
     timings.push(Math.round(elapsed));
   }
   metrics.catalogSearchMs = timings;
@@ -111,19 +137,27 @@ try {
   assert.ok(metrics.catalogSearchP95Ms < 350, 'busca de catálogo sofreu regressão no runner');
   for (let i = 0; i < 20; i++) {
     await catalog.locator('#search').fill(i % 2 ? 'SKU-50000' : 'SKU-49999');
-    await catalog.locator('#products tr').getByText(i % 2 ? 'SKU-50000' : 'SKU-49999', { exact: true }).waitFor();
+    await catalog
+      .locator('#products tr')
+      .getByText(i % 2 ? 'SKU-50000' : 'SKU-49999', { exact: true })
+      .waitFor();
   }
   await cdp.send('HeapProfiler.collectGarbage');
   metrics.catalogHeapBeforeBytes = startHeap;
   metrics.catalogHeapAfterBytes = (await cdp.send('Runtime.getHeapUsage')).usedSize;
   metrics.catalogLongTasksMs = await catalog.evaluate(() => window.__longTasks);
-  assert.ok(metrics.catalogHeapAfterBytes - startHeap < 20 * 1024 * 1024, 'crescimento de heap após pesquisas');
+  assert.ok(
+    metrics.catalogHeapAfterBytes - startHeap < 20 * 1024 * 1024,
+    'crescimento de heap após pesquisas',
+  );
   await catalog.close();
 
   const cash = await context.newPage();
   cash.on('pageerror', (e) => errors.push(e.message));
   let cashRequests = 0;
-  cash.on('request', (req) => { if (new URL(req.url()).pathname === '/api/state') cashRequests++; });
+  cash.on('request', (req) => {
+    if (new URL(req.url()).pathname === '/api/state') cashRequests++;
+  });
   await cash.goto(base + '/index.html');
   await cash.getByText('Tempo real', { exact: true }).waitFor();
   await cash.waitForFunction(() => !document.getElementById('barcode').disabled);
@@ -134,8 +168,14 @@ try {
   await cash.evaluate(() => {
     window.__firstRow = document.querySelector('#itens tr');
     window.__rowMutations = 0;
-    new MutationObserver((events) => { window.__rowMutations += events.length; })
-      .observe(document.getElementById('itens'), { childList: true, subtree: true, attributes: true, characterData: true });
+    new MutationObserver((events) => {
+      window.__rowMutations += events.length;
+    }).observe(document.getElementById('itens'), {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      characterData: true,
+    });
   });
   await cash.locator('#mais').click();
   await cash.locator('#qtd').getByText('2', { exact: true }).waitFor();
@@ -147,7 +187,10 @@ try {
   await barcode.fill('SKU-2');
   await barcode.press('Enter');
   await cash.locator('#itens').getByText('Produto 2', { exact: true }).waitFor();
-  assert.ok(await cash.evaluate(() => document.querySelector('#itens tr') === window.__firstRow), 'item anterior foi recriado');
+  assert.ok(
+    await cash.evaluate(() => document.querySelector('#itens tr') === window.__firstRow),
+    'item anterior foi recriado',
+  );
   metrics.cashExistingRowPreserved = true;
   await cash.keyboard.press('F2');
   await cash.getByRole('heading', { name: 'Consultar produtos' }).waitFor();
@@ -155,11 +198,17 @@ try {
   await cash.locator('dialog [data-product="SKU-50000"]').click();
   await cash.locator('#itens').getByText('Produto 50000', { exact: true }).waitFor();
 
-  const kds = await context.newPage(), finance = await context.newPage();
+  const kds = await context.newPage(),
+    finance = await context.newPage();
   for (const page of [kds, finance]) page.on('pageerror', (e) => errors.push(e.message));
-  let kdsRequests = 0, financeRequests = 0;
-  kds.on('request', (req) => { if (new URL(req.url()).pathname === '/api/state') kdsRequests++; });
-  finance.on('request', (req) => { if (new URL(req.url()).pathname === '/api/state') financeRequests++; });
+  let kdsRequests = 0,
+    financeRequests = 0;
+  kds.on('request', (req) => {
+    if (new URL(req.url()).pathname === '/api/state') kdsRequests++;
+  });
+  finance.on('request', (req) => {
+    if (new URL(req.url()).pathname === '/api/state') financeRequests++;
+  });
   await Promise.all([kds.goto(base + '/kds.html'), finance.goto(base + '/financeiro.html')]);
   await kds.getByText('Tempo real', { exact: true }).waitFor();
   await finance.getByText('Conectado • tempo real', { exact: true }).waitFor();
@@ -167,7 +216,14 @@ try {
   await kds.locator('#board .col').first().waitFor();
   await kds.waitForTimeout(500);
   const counts = [cashRequests, kdsRequests, financeRequests];
-  await command('printer.save', { name: 'QA', transport: 'tcp', host: '127.0.0.1', port: 9100, paper: '80mm', purpose: 'receipt' });
+  await command('printer.save', {
+    name: 'QA',
+    transport: 'tcp',
+    host: '127.0.0.1',
+    port: 9100,
+    paper: '80mm',
+    purpose: 'receipt',
+  });
   await kds.waitForTimeout(600);
   const after = [cashRequests, kdsRequests, financeRequests];
   metrics.unrelatedHttpRequests = after.map((count, i) => count - counts[i]);

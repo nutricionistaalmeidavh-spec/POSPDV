@@ -46,17 +46,39 @@ test('P1: indexed catalog costs match individual estimates, including combos and
     products: [
       { code: 'A', components: [] },
       { code: 'B', components: [] },
-      { code: 'C', components: [{ code: 'A', qty: 2 }, { code: 'B', qty: 3 }] },
+      {
+        code: 'C',
+        components: [
+          { code: 'A', qty: 2 },
+          { code: 'B', qty: 3 },
+        ],
+      },
       { code: 'D', components: [] },
     ],
     recipes: [
-      { code: 'A', yield: 3, items: [{ code: 'I', qty: 100 }, { code: 'J', qty: 10 }] },
+      {
+        code: 'A',
+        yield: 3,
+        items: [
+          { code: 'I', qty: 100 },
+          { code: 'J', qty: 10 },
+        ],
+      },
       { code: 'B', yield: 2, items: [{ code: 'I', qty: 50 }] },
     ],
-    ingredients: [{ code: 'I', cost: 2377 }, { code: 'J', cost: 1000 }],
+    ingredients: [
+      { code: 'I', cost: 2377 },
+      { code: 'J', cost: 1000 },
+    ],
   };
-  assert.deepEqual(estimateCosts(s), Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)])));
-  const large = { ...s, products: Array.from({ length: 50000 }, (_, i) => ({ code: 'SKU-' + i, components: [] })) };
+  assert.deepEqual(
+    estimateCosts(s),
+    Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)])),
+  );
+  const large = {
+    ...s,
+    products: Array.from({ length: 50000 }, (_, i) => ({ code: 'SKU-' + i, components: [] })),
+  };
   const started = performance.now();
   const costs = estimateCosts(large);
   const elapsed = performance.now() - started;

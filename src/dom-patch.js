@@ -12,7 +12,15 @@ function keyOf(node) {
   if (node.nodeType !== 1) return null;
   for (const attr of ['data-ticket', 'data-order', 'data-table', 'data-product', 'data-id', 'data-remove']) {
     if (node.hasAttribute(attr))
-      return node.tagName + ':' + attr + ':' + node.getAttribute(attr) + ':' + (node.getAttribute('data-action') || '');
+      return (
+        node.tagName +
+        ':' +
+        attr +
+        ':' +
+        node.getAttribute(attr) +
+        ':' +
+        (node.getAttribute('data-action') || '')
+      );
   }
   return null;
 }
@@ -61,7 +69,9 @@ export function reconcileRows(root, items, key, signature, create) {
   const current = new Map();
   let cursor = root.firstChild;
   for (const item of items) {
-    const id = key(item), sig = signature(item), old = previous.get(id);
+    const id = key(item),
+      sig = signature(item),
+      old = previous.get(id);
     const node = old?.sig === sig ? old.node : create(item);
     if (node !== cursor) root.insertBefore(node, cursor);
     cursor = node.nextSibling;

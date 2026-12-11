@@ -134,9 +134,15 @@ export function startLive({
         revision = m.revision;
         // Unknown scopes, revision gaps and heartbeats always recover a full snapshot.
         if (
-          contiguous && m.type === 'changed' && Array.isArray(m.scopes) && interests &&
-          !m.scopes.some((key) => interests.includes(key) || ['settings', 'users', 'devices', 'version'].includes(key))
-        ) return;
+          contiguous &&
+          m.type === 'changed' &&
+          Array.isArray(m.scopes) &&
+          interests &&
+          !m.scopes.some(
+            (key) => interests.includes(key) || ['settings', 'users', 'devices', 'version'].includes(key),
+          )
+        )
+          return;
         request(contiguous && m.type === 'changed' ? m.revision : null);
       }
     };

@@ -11,7 +11,10 @@ let token = sessionStorage.getItem('pospdv-waiter') || '',
   busy = false,
   live = null;
 let snapshotRevision = null;
-let productPage = 0, productIndex = [], productsByCode = new Map(), searchTimer;
+let productPage = 0,
+  productIndex = [],
+  productsByCode = new Map(),
+  searchTimer;
 const PAGE_SIZE = 100;
 function msg(s, error = false) {
   const d = $('feedback');
@@ -88,40 +91,46 @@ const order = () =>
 function render() {
   if (!snapshot) return;
   const byTable = new Map(snapshot.orders.filter((o) => o.table).map((o) => [o.table, o]));
-  patchHTML($('tables'), snapshot.tables
-    .map((t) => {
-      const o = byTable.get(t.id);
-      return (
-        '<button class="table-card ' +
-        (o ? 'occupied' : t.reserved ? 'reserved' : 'free') +
-        '" data-table="' +
-        escape(t.id) +
-        '" aria-pressed="' +
-        (selected === t.id) +
-        '"><strong>' +
-        escape(t.name) +
-        '</strong><span class="tag">' +
-        (o ? 'Ocupada' : t.reserved ? 'Reservada' : 'Livre') +
-        '</span></button>'
-      );
-    })
-    .join(''));
-  patchHTML($('cards'), snapshot.orders
-    .filter((o) => o.card && !o.table)
-    .sort((a, b) => a.card.localeCompare(b.card, 'pt-BR', { numeric: true }))
-    .map(
-      (o) =>
-        '<button class="table-card occupied" data-order="' +
-        escape(o.id) +
-        '" aria-pressed="' +
-        (selectedOrder === o.id) +
-        '"><strong>Comanda ' +
-        escape(o.card) +
-        '</strong><span class="tag">' +
-        (o.customer ? escape(o.customer) : money(o.total)) +
-        '</span></button>',
-    )
-    .join(''));
+  patchHTML(
+    $('tables'),
+    snapshot.tables
+      .map((t) => {
+        const o = byTable.get(t.id);
+        return (
+          '<button class="table-card ' +
+          (o ? 'occupied' : t.reserved ? 'reserved' : 'free') +
+          '" data-table="' +
+          escape(t.id) +
+          '" aria-pressed="' +
+          (selected === t.id) +
+          '"><strong>' +
+          escape(t.name) +
+          '</strong><span class="tag">' +
+          (o ? 'Ocupada' : t.reserved ? 'Reservada' : 'Livre') +
+          '</span></button>'
+        );
+      })
+      .join(''),
+  );
+  patchHTML(
+    $('cards'),
+    snapshot.orders
+      .filter((o) => o.card && !o.table)
+      .sort((a, b) => a.card.localeCompare(b.card, 'pt-BR', { numeric: true }))
+      .map(
+        (o) =>
+          '<button class="table-card occupied" data-order="' +
+          escape(o.id) +
+          '" aria-pressed="' +
+          (selectedOrder === o.id) +
+          '"><strong>Comanda ' +
+          escape(o.card) +
+          '</strong><span class="tag">' +
+          (o.customer ? escape(o.customer) : money(o.total)) +
+          '</span></button>',
+      )
+      .join(''),
+  );
   const o = order();
   setFlag($('order-panel'), 'hidden', !o);
   setFlag($('catalog'), 'hidden', !o);
@@ -130,22 +139,25 @@ function render() {
     (o.card ? 'Comanda ' + o.card + ' · #' : 'Comanda #') +
     o.number +
     (o.closeRequested ? ' · Fechamento solicitado' : '');
-  patchHTML($('items'), o.items
-    .map(
-      (i) =>
-        '<div class="detail-line"><span>' +
-        i.qty +
-        '× ' +
-        escape(i.name) +
-        ' <small>' +
-        (i.sent ? 'Enviado' : 'Pendente') +
-        '</small></span><b>' +
-        money(i.total) +
-        '</b>' +
-        (!i.sent ? '<button class="btn danger" data-remove="' + escape(i.id) + '">Remover</button>' : '') +
-        '</div>',
-    )
-    .join(''));
+  patchHTML(
+    $('items'),
+    o.items
+      .map(
+        (i) =>
+          '<div class="detail-line"><span>' +
+          i.qty +
+          '× ' +
+          escape(i.name) +
+          ' <small>' +
+          (i.sent ? 'Enviado' : 'Pendente') +
+          '</small></span><b>' +
+          money(i.total) +
+          '</b>' +
+          (!i.sent ? '<button class="btn danger" data-remove="' + escape(i.id) + '">Remover</button>' : '') +
+          '</div>',
+      )
+      .join(''),
+  );
   setFlag($('service-line'), 'hidden', !o.serviceFee);
   setText($('service-amount'), money(o.serviceFee || 0));
   setText($('total'), money(o.total));
@@ -163,20 +175,32 @@ function products() {
   setFlag($('waiter-pages'), 'hidden', pages <= 1);
   setFlag($('waiter-prev'), 'disabled', productPage === 0);
   setFlag($('waiter-next'), 'disabled', productPage === pages - 1);
-  setText($('waiter-range'), (filtered.length ? start + 1 : 0) + '–' + Math.min(start + PAGE_SIZE, filtered.length) + ' de ' + filtered.length);
-  patchHTML($('products'), filtered.slice(start, start + PAGE_SIZE).map(({ p }) => p)
-    .map(
-      (p) =>
-        '<button class="btn product-button touch" data-product="' +
-        escape(p.code) +
-        '"><b>' +
-        escape(p.name) +
-        '</b><small>' +
-        money(p.price) +
-        (p.saleUnit === 'kg' ? '/kg' : '') +
-        '</small></button>',
-    )
-    .join(''));
+  setText(
+    $('waiter-range'),
+    (filtered.length ? start + 1 : 0) +
+      '–' +
+      Math.min(start + PAGE_SIZE, filtered.length) +
+      ' de ' +
+      filtered.length,
+  );
+  patchHTML(
+    $('products'),
+    filtered
+      .slice(start, start + PAGE_SIZE)
+      .map(({ p }) => p)
+      .map(
+        (p) =>
+          '<button class="btn product-button touch" data-product="' +
+          escape(p.code) +
+          '"><b>' +
+          escape(p.name) +
+          '</b><small>' +
+          money(p.price) +
+          (p.saleUnit === 'kg' ? '/kg' : '') +
+          '</small></button>',
+      )
+      .join(''),
+  );
 }
 $('login-form').onsubmit = run(async (e) => {
   token = new FormData(e.target).get('token').trim();
@@ -285,8 +309,14 @@ $('search').oninput = () => {
   productPage = 0;
   searchTimer = setTimeout(products, 80);
 };
-$('waiter-prev').onclick = () => { productPage--; products(); };
-$('waiter-next').onclick = () => { productPage++; products(); };
+$('waiter-prev').onclick = () => {
+  productPage--;
+  products();
+};
+$('waiter-next').onclick = () => {
+  productPage++;
+  products();
+};
 function connectLive() {
   live?.stop();
   live = startLive({

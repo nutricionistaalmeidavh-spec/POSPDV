@@ -1,4 +1,10 @@
-import { readFavorites, chooseFavorites, chooseProduct, quickProduct, quickCustomer } from './cashier-quick.js';
+import {
+  readFavorites,
+  chooseFavorites,
+  chooseProduct,
+  quickProduct,
+  quickCustomer,
+} from './cashier-quick.js';
 import { confirmPix } from './pix-dialog.js';
 import { advancedPayment } from './checkout-ui.js';
 import { startLive } from './realtime.js';
@@ -23,15 +29,21 @@ function renderQuickActions() {
   const favorites = readFavorites(localStorage, favoriteKey())
     .map((code) => productsByCode.get(code))
     .filter((p) => p?.active);
-  reconcileRows(root, favorites, (p) => p.code, (p) => JSON.stringify([p.name, caixaAberto]), (p) => {
-    const b = document.createElement('button');
-    b.className = 'btn';
-    b.type = 'button';
-    b.textContent = p.name;
-    b.disabled = !caixaAberto;
-    b.onclick = () => run(() => add(p.code));
-    return b;
-  });
+  reconcileRows(
+    root,
+    favorites,
+    (p) => p.code,
+    (p) => JSON.stringify([p.name, caixaAberto]),
+    (p) => {
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.type = 'button';
+      b.textContent = p.name;
+      b.disabled = !caixaAberto;
+      b.onclick = () => run(() => add(p.code));
+      return b;
+    },
+  );
   setFlag($('undo-remove'), 'disabled', !order?.lastRemovedId);
   setFlag($('quick-product'), 'hidden', data.actor?.role !== 'admin' && !data.actor.catalogAllowed);
   setFlag($('quick-customer'), 'disabled', !caixaAberto || !!order?.delivery);
@@ -75,7 +87,10 @@ function render() {
   $('cash-state').classList.toggle('closed', !shift);
   $('banner').classList.toggle('fechado', !shift);
   setFlag($('abrir-caixa'), 'hidden', !!shift);
-  setText($('banner-text'), !shift ? 'Caixa fechado — abra o turno para vender' : last?.name || 'Caixa livre');
+  setText(
+    $('banner-text'),
+    !shift ? 'Caixa fechado — abra o turno para vender' : last?.name || 'Caixa livre',
+  );
   setFlag($('barcode'), 'disabled', !shift);
   setFlag($('barcode'), 'placeholder', shift ? '' : 'Abra o caixa para registrar vendas');
   const photo = last?.image ? 'url("' + last.image + '")' : '';
@@ -84,27 +99,30 @@ function render() {
   setText($('foto'), last?.image ? '' : last?.name || 'Leia um código para começar');
   renderQuantity();
   const items = order?.items || [];
-  patchHTML($('itens'), items
-    .map(
-      (i, n) =>
-        '<tr class="' +
-        (selected === i.id ? 'sel' : '') +
-        '" data-id="' +
-        escape(i.id) +
-        '"><td>' +
-        (n + 1) +
-        '</td><td>' +
-        escape(i.name) +
-        (i.options.length ? ' + ' + escape(i.options.join(', ')) : '') +
-        '</td><td>' +
-        qfmt(i.qty) +
-        '</td><td>' +
-        fmt(i.price) +
-        '</td><td class="r">' +
-        fmt(i.total) +
-        '</td></tr>',
-    )
-    .join(''));
+  patchHTML(
+    $('itens'),
+    items
+      .map(
+        (i, n) =>
+          '<tr class="' +
+          (selected === i.id ? 'sel' : '') +
+          '" data-id="' +
+          escape(i.id) +
+          '"><td>' +
+          (n + 1) +
+          '</td><td>' +
+          escape(i.name) +
+          (i.options.length ? ' + ' + escape(i.options.join(', ')) : '') +
+          '</td><td>' +
+          qfmt(i.qty) +
+          '</td><td>' +
+          fmt(i.price) +
+          '</td><td class="r">' +
+          fmt(i.total) +
+          '</td></tr>',
+      )
+      .join(''),
+  );
   renderQuickActions();
   setText($('count'), '(' + items.length + ' itens)');
   setText($('subtotal'), money(order?.subtotal || 0));
@@ -114,13 +132,16 @@ function render() {
   setText($('service-amount'), money(order?.serviceFee || 0));
   setText($('total'), money(order?.total || 0));
   setText($('cliente-atual'), 'Cliente: ' + (order?.customer || 'Consumidor Final') + ' (F6)');
-  setText($('comanda-atual'), order
-    ? 'Comanda #' +
-      order.number +
-      (order.card ? ' • Comanda ' + order.card : '') +
-      (order.waiter ? ' • Garçom: ' + order.waiter : '') +
-      (order.table ? ' • ' + (data?.tables.find((t) => t.id === order.table)?.name || 'Mesa') : '')
-    : 'Mesa/Comanda: —');
+  setText(
+    $('comanda-atual'),
+    order
+      ? 'Comanda #' +
+          order.number +
+          (order.card ? ' • Comanda ' + order.card : '') +
+          (order.waiter ? ' • Garçom: ' + order.waiter : '') +
+          (order.table ? ' • ' + (data?.tables.find((t) => t.id === order.table)?.name || 'Mesa') : '')
+      : 'Mesa/Comanda: —',
+  );
 }
 async function refresh() {
   data = await state('cashier');
@@ -474,7 +495,12 @@ actions.F3 = async () => {
 $('retomar').onclick = () => run(actions.F3);
 function clock() {
   const d = new Date();
-  setText($('clock'), d.toLocaleDateString('pt-BR') + '  ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+  setText(
+    $('clock'),
+    d.toLocaleDateString('pt-BR') +
+      '  ' +
+      d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+  );
 }
 clock();
 setInterval(clock, 1000);

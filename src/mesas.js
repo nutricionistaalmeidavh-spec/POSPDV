@@ -10,14 +10,23 @@ let snapshot,
   dragging = false;
 const names = { free: 'Livre', occupied: 'Ocupada', reserved: 'Reservada' };
 const views = () => {
-  const orders = new Map(snapshot.orders.filter((o) => o.table && o.status === 'open').map((o) => [o.table, o]));
-  return snapshot.tables.map((t) => { const order = orders.get(t.id); return { ...t, order, status: order ? 'occupied' : t.reserved ? 'reserved' : 'free' }; });
+  const orders = new Map(
+    snapshot.orders.filter((o) => o.table && o.status === 'open').map((o) => [o.table, o]),
+  );
+  return snapshot.tables.map((t) => {
+    const order = orders.get(t.id);
+    return { ...t, order, status: order ? 'occupied' : t.reserved ? 'reserved' : 'free' };
+  });
 };
 async function refresh() {
   snapshot = await load('tables');
   const old = $('area').value;
   const areas = [...new Set(snapshot.tables.map((t) => t.area))];
-  syncOptions($('area'), [['', 'Todos os salões'], ...areas.map((a) => [a, a])], areas.includes(old) ? old : '');
+  syncOptions(
+    $('area'),
+    [['', 'Todos os salões'], ...areas.map((a) => [a, a])],
+    areas.includes(old) ? old : '',
+  );
   render();
 }
 function detail(t) {
@@ -104,11 +113,13 @@ function render() {
   const vs = views(),
     area = $('area').value,
     shown = vs.filter((t) => !area || t.area === area);
-  patchHTML($('metrics'),
+  patchHTML(
+    $('metrics'),
     metric('Mesas livres', vs.filter((t) => t.status === 'free').length) +
-    metric('Ocupadas', vs.filter((t) => t.status === 'occupied').length, true) +
-    metric('Reservadas', vs.filter((t) => t.status === 'reserved').length) +
-    metric('Consumo aberto', money(vs.reduce((s, t) => s + (t.order?.total || 0), 0))));
+      metric('Ocupadas', vs.filter((t) => t.status === 'occupied').length, true) +
+      metric('Reservadas', vs.filter((t) => t.status === 'reserved').length) +
+      metric('Consumo aberto', money(vs.reduce((s, t) => s + (t.order?.total || 0), 0))),
+  );
   setFlag($('tables'), 'hidden', mode !== 'grid');
   setFlag($('floor'), 'hidden', mode !== 'floor');
   setFlag($('floor-tip'), 'hidden', mode !== 'floor');
@@ -116,79 +127,102 @@ function render() {
   $('grid-tab').classList.toggle('active', mode === 'grid');
   $('floor-tab').classList.toggle('active', mode === 'floor');
   const host = mode === 'grid' ? $('tables') : $('floor');
-  const width = host.clientWidth, height = host.clientHeight;
-  reconcileRows(host, shown, (t) => t.id, (t) => JSON.stringify([t.id, t.name, t.area, t.status, t.x, t.y, t.order?.closeRequested, t.order?.total, selected === t.id, mode, mode === 'floor' ? [width, height] : null]), (t) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'table-card ' + t.status;
-    b.setAttribute('aria-pressed', String(selected === t.id));
-    b.innerHTML =
-      '<strong>' +
-      escape(t.name) +
-      '</strong><span class="tag ' +
-      t.status +
-      '">' +
-      names[t.status] +
-      '</span>' +
-      (t.order?.closeRequested ? '<span class="tag occupied">Fechamento</span>' : '') +
-      '<span class="amount">' +
-      (t.order ? money(t.order.total) : '—') +
-      '</span>';
-    b.onclick = () => {
-      if (dragging) return;
-      selected = t.id;
-      render();
-    };
-    if (mode === 'floor') {
-      const p = floorPosition(t.x, t.y, width, height);
-      b.style.left = p.left + 'px';
-      b.style.top = p.top + 'px';
-      b.onpointerdown = (e) => {
-        if (e.button !== 0) return;
-        const sx = e.clientX,
-          sy = e.clientY;
-        let moved = false;
-        b.setPointerCapture(e.pointerId);
-        b.onpointermove = (ev) => {
-          const dx = ev.clientX - sx,
-            dy = ev.clientY - sy;
-          if (Math.hypot(dx, dy) > 5) moved = true;
-          if (!moved) return;
-          dragging = true;
-          b.style.left = Math.max(0, Math.min(host.clientWidth - b.offsetWidth, p.left + dx)) + 'px';
-          b.style.top = Math.max(0, Math.min(host.clientHeight - b.offsetHeight, p.top + dy)) + 'px';
-        };
-        b.onpointercancel = () => {
-          dragging = false;
-          b.onpointermove = null;
-          b.style.left = p.left + 'px';
-          b.style.top = p.top + 'px';
-          render();
-        };
-        b.onpointerup = async () => {
-          b.onpointermove = null;
-          if (!moved) return;
-          const c = floorCoordinates(b.offsetLeft, b.offsetTop, host.clientWidth, host.clientHeight);
-          try {
-            await act('table.save', { id: t.id, name: t.name, area: t.area, ...c });
-            selected = t.id;
-            await refresh();
-          } catch (e) {
-            feedback(e.message, true);
+  const width = host.clientWidth,
+    height = host.clientHeight;
+  reconcileRows(
+    host,
+    shown,
+    (t) => t.id,
+    (t) =>
+      JSON.stringify([
+        t.id,
+        t.name,
+        t.area,
+        t.status,
+        t.x,
+        t.y,
+        t.order?.closeRequested,
+        t.order?.total,
+        selected === t.id,
+        mode,
+        mode === 'floor' ? [width, height] : null,
+      ]),
+    (t) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'table-card ' + t.status;
+      b.setAttribute('aria-pressed', String(selected === t.id));
+      b.innerHTML =
+        '<strong>' +
+        escape(t.name) +
+        '</strong><span class="tag ' +
+        t.status +
+        '">' +
+        names[t.status] +
+        '</span>' +
+        (t.order?.closeRequested ? '<span class="tag occupied">Fechamento</span>' : '') +
+        '<span class="amount">' +
+        (t.order ? money(t.order.total) : '—') +
+        '</span>';
+      b.onclick = () => {
+        if (dragging) return;
+        selected = t.id;
+        render();
+      };
+      if (mode === 'floor') {
+        const p = floorPosition(t.x, t.y, width, height);
+        b.style.left = p.left + 'px';
+        b.style.top = p.top + 'px';
+        b.onpointerdown = (e) => {
+          if (e.button !== 0) return;
+          const sx = e.clientX,
+            sy = e.clientY;
+          let moved = false;
+          b.setPointerCapture(e.pointerId);
+          b.onpointermove = (ev) => {
+            const dx = ev.clientX - sx,
+              dy = ev.clientY - sy;
+            if (Math.hypot(dx, dy) > 5) moved = true;
+            if (!moved) return;
+            dragging = true;
+            b.style.left = Math.max(0, Math.min(host.clientWidth - b.offsetWidth, p.left + dx)) + 'px';
+            b.style.top = Math.max(0, Math.min(host.clientHeight - b.offsetHeight, p.top + dy)) + 'px';
+          };
+          b.onpointercancel = () => {
+            dragging = false;
+            b.onpointermove = null;
             b.style.left = p.left + 'px';
             b.style.top = p.top + 'px';
             render();
-          } finally {
-            setTimeout(() => (dragging = false), 0);
-          }
+          };
+          b.onpointerup = async () => {
+            b.onpointermove = null;
+            if (!moved) return;
+            const c = floorCoordinates(b.offsetLeft, b.offsetTop, host.clientWidth, host.clientHeight);
+            try {
+              await act('table.save', { id: t.id, name: t.name, area: t.area, ...c });
+              selected = t.id;
+              await refresh();
+            } catch (e) {
+              feedback(e.message, true);
+              b.style.left = p.left + 'px';
+              b.style.top = p.top + 'px';
+              render();
+            } finally {
+              setTimeout(() => (dragging = false), 0);
+            }
+          };
         };
-      };
-    }
-    return b;
-  });
+      }
+      return b;
+    },
+  );
   const chosen = vs.find((t) => t.id === selected);
   const signature = JSON.stringify(chosen || null);
-  if (signature !== detailSignature) { detailSignature = signature; detail(chosen); }
+  if (signature !== detailSignature) {
+    detailSignature = signature;
+    detail(chosen);
+  }
 }
 let detailSignature;
 function editor(t) {
@@ -266,6 +300,9 @@ $('floor-tab').onclick = () => {
 let resizeFrame;
 window.addEventListener('resize', () => {
   if (mode !== 'floor' || dragging || resizeFrame) return;
-  resizeFrame = requestAnimationFrame(() => { resizeFrame = null; if (mode === 'floor' && !dragging) render(); });
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = null;
+    if (mode === 'floor' && !dragging) render();
+  });
 });
 livePage(refresh, () => !dragging, ['orders', 'tables', 'products', 'customers', 'shifts']);

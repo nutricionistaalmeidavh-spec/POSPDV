@@ -142,7 +142,12 @@ export const guides = [
         'Salve no cardápio',
         'Revise os dados e clique em Salvar no cardápio. Confira o resultado na lista antes de concluir.',
       ),
-      step('catalogo.html', '#search', 'Localize qualquer produto', 'Busque por nome, código ou variante. Catálogos grandes mostram até 100 produtos por página; use Anterior e Próxima para navegar.'),
+      step(
+        'catalogo.html',
+        '#search',
+        'Localize qualquer produto',
+        'Busque por nome, código ou variante. Catálogos grandes mostram até 100 produtos por página; use Anterior e Próxima para navegar.',
+      ),
     ],
   },
   {

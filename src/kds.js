@@ -28,99 +28,102 @@ function render() {
   if (!snapshot) return;
   const tickets = snapshot.board.filter((t) => !filter || t.station === filter);
   $('board').style.gridTemplateColumns = listMode ? '1fr' : '';
-  patchHTML($('board'), Object.entries(cols)
-    .map(([key, [css, name, label, action]]) => {
-      const all = tickets.filter((t) => column(t) === key);
-      const view = paginate(all, pages[key]);
-      pages[key] = view.page;
-      const rows = view.rows;
-      setText($('n-' + css), all.length);
-      return (
-        '<section class="col c-' +
-        css +
-        '"><h2>' +
-        name +
-        '<span>' +
-        all.length +
-        '</span></h2><div class="list">' +
-        (rows.length ? '' : '<p class="vazio">Nenhum pedido</p>') +
-        rows
-          .map(
-            (t) =>
-              '<article class="ped" data-ticket="' +
-              escape(t.id) +
-              '" data-column="' +
+  patchHTML(
+    $('board'),
+    Object.entries(cols)
+      .map(([key, [css, name, label, action]]) => {
+        const all = tickets.filter((t) => column(t) === key);
+        const view = paginate(all, pages[key]);
+        pages[key] = view.page;
+        const rows = view.rows;
+        setText($('n-' + css), all.length);
+        return (
+          '<section class="col c-' +
+          css +
+          '"><h2>' +
+          name +
+          '<span>' +
+          all.length +
+          '</span></h2><div class="list">' +
+          (rows.length ? '' : '<p class="vazio">Nenhum pedido</p>') +
+          rows
+            .map(
+              (t) =>
+                '<article class="ped" data-ticket="' +
+                escape(t.id) +
+                '" data-column="' +
+                key +
+                '"><div class="ped-h"><b>#' +
+                t.number +
+                '</b><span>' +
+                escape(t.local) +
+                ' • ' +
+                escape(t.station) +
+                '</span></div><div class="tempo">' +
+                label +
+                ' <b>' +
+                mmss(elapsed(t)) +
+                '</b>' +
+                (t.priority ? ' • Prioritário' : '') +
+                '</div>' +
+                t.items
+                  .map(
+                    (i) =>
+                      '<div class="it"><b>' +
+                      i.qty +
+                      '×</b> ' +
+                      escape(i.name) +
+                      (i.options.length ? ' + ' + escape(i.options.join(', ')) : '') +
+                      (i.notes ? '<br><small>' + escape(i.notes) + '</small>' : '') +
+                      '</div>',
+                  )
+                  .join('') +
+                '<button class="act" data-id="' +
+                escape(t.id) +
+                '" data-action="' +
+                (key === 'overdue' ? 'priority' : 'advance') +
+                '" data-expected="' +
+                escape(t.status) +
+                '">' +
+                action +
+                '</button>' +
+                (key === 'overdue'
+                  ? '<button class="act" data-id="' +
+                    escape(t.id) +
+                    '" data-action="advance" data-expected="preparing">Marcar como pronto</button>'
+                  : '') +
+                '</article>',
+            )
+            .join('') +
+          '</div>' +
+          (view.pages > 1
+            ? '<nav class="pager" aria-label="Páginas de ' +
+              name +
+              '"><button type="button" data-page-col="' +
               key +
-              '"><div class="ped-h"><b>#' +
-              t.number +
-              '</b><span>' +
-              escape(t.local) +
-              ' • ' +
-              escape(t.station) +
-              '</span></div><div class="tempo">' +
-              label +
-              ' <b>' +
-              mmss(elapsed(t)) +
-              '</b>' +
-              (t.priority ? ' • Prioritário' : '') +
-              '</div>' +
-              t.items
-                .map(
-                  (i) =>
-                    '<div class="it"><b>' +
-                    i.qty +
-                    '×</b> ' +
-                    escape(i.name) +
-                    (i.options.length ? ' + ' + escape(i.options.join(', ')) : '') +
-                    (i.notes ? '<br><small>' + escape(i.notes) + '</small>' : '') +
-                    '</div>',
-                )
-                .join('') +
-              '<button class="act" data-id="' +
-              escape(t.id) +
-              '" data-action="' +
-              (key === 'overdue' ? 'priority' : 'advance') +
-              '" data-expected="' +
-              escape(t.status) +
-              '">' +
-              action +
-              '</button>' +
-              (key === 'overdue'
-                ? '<button class="act" data-id="' +
-                  escape(t.id) +
-                  '" data-action="advance" data-expected="preparing">Marcar como pronto</button>'
-                : '') +
-              '</article>',
-          )
-          .join('') +
-        '</div>' +
-        (view.pages > 1
-          ? '<nav class="pager" aria-label="Páginas de ' +
-            name +
-            '"><button type="button" data-page-col="' +
-            key +
-            '" data-page="' +
-            (view.page - 1) +
-            '"' +
-            (view.page === 0 ? ' disabled' : '') +
-            ' aria-label="Página anterior">‹ Anterior</button><span aria-live="polite">' +
-            view.from +
-            '–' +
-            view.to +
-            ' de ' +
-            view.total +
-            '</span><button type="button" data-page-col="' +
-            key +
-            '" data-page="' +
-            (view.page + 1) +
-            '"' +
-            (view.page === view.pages - 1 ? ' disabled' : '') +
-            ' aria-label="Próxima página">Próxima ›</button></nav>'
-          : '') +
-        '</section>'
-      );
-    })
-    .join(''));
+              '" data-page="' +
+              (view.page - 1) +
+              '"' +
+              (view.page === 0 ? ' disabled' : '') +
+              ' aria-label="Página anterior">‹ Anterior</button><span aria-live="polite">' +
+              view.from +
+              '–' +
+              view.to +
+              ' de ' +
+              view.total +
+              '</span><button type="button" data-page-col="' +
+              key +
+              '" data-page="' +
+              (view.page + 1) +
+              '"' +
+              (view.page === view.pages - 1 ? ' disabled' : '') +
+              ' aria-label="Próxima página">Próxima ›</button></nav>'
+            : '') +
+          '</section>'
+        );
+      })
+      .join(''),
+  );
   const done = snapshot.tickets.filter((t) => Number.isFinite(t.prepMs));
   $('media').textContent = done.length
     ? mmss(Math.round(done.reduce((s, t) => s + t.prepMs, 0) / done.length / 1000))

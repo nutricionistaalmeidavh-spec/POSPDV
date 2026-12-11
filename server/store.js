@@ -182,9 +182,12 @@ export function createStore(path) {
     }
     const previous = new Map(q.recColl.all(name).map((row) => [row.idx, row.payload]));
     for (let i = 0; i < arr.length; i++) {
-      const x = arr[i], payload = JSON.stringify(x);
+      const x = arr[i],
+        payload = JSON.stringify(x);
       if (previous.get(i) === payload) continue;
-      changed += Number(q.recPut.run(name, i, str(name === 'products' ? x?.code : ridOf(x)), payload).changes);
+      changed += Number(
+        q.recPut.run(name, i, str(name === 'products' ? x?.code : ridOf(x)), payload).changes,
+      );
     }
     changed += Number(q.recDelTail.run(name, arr.length).changes);
     return changed;
@@ -377,7 +380,9 @@ export function createStore(path) {
   // memória fique idêntica ao banco e nenhum objeto fique compartilhado entre registros.
   const persist = () => {
     const writes = {};
-    const count = (key, value) => { if (value) writes[key] = (writes[key] || 0) + Number(value); };
+    const count = (key, value) => {
+      if (value) writes[key] = (writes[key] || 0) + Number(value);
+    };
     for (const k of dirty.meta) {
       if (Array.isArray(state[k])) dirty.full.add(k);
       else if (state[k] === undefined) count(k, q.metaDel.run(k).changes);
@@ -400,9 +405,10 @@ export function createStore(path) {
       for (const i of sorted) {
         const payload = JSON.stringify(arr[i]);
         arr[i] = JSON.parse(payload);
-        const result = name === 'orders'
-          ? putOrder(arr[i], payload)
-          : q.recPut.run(name, i, str(name === 'products' ? arr[i]?.code : ridOf(arr[i])), payload);
+        const result =
+          name === 'orders'
+            ? putOrder(arr[i], payload)
+            : q.recPut.run(name, i, str(name === 'products' ? arr[i]?.code : ridOf(arr[i])), payload);
         count(name, result.changes);
       }
     }

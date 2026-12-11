@@ -132,7 +132,8 @@ async function certificateBanner() {
       ? 'Certificado da rede local VENCIDO: tablets e telas da cozinha não conectam. Clique para renovar.'
       : 'Certificado da rede local vence em ' + cert.daysLeft + ' dias. Clique para renovar.';
     if (!existing) document.body.prepend(b);
-  } catch {} finally {
+  } catch {
+  } finally {
     certificatePending = false;
   }
 }
