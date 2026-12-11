@@ -1,0 +1,39 @@
+name: Catalog entity verification
+on:
+  push:
+    branches: [perf/render-mutations-p0-p7]
+    paths: ['.github/workflows/entity-qa-temp.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: perf/render-mutations-p0-p7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run format
+      - run: npm run format:check
+      - name: Commit formatting on QA branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -u -- src server scripts test
+          if ! git diff --cached --quiet; then
+            git commit -m "style: formata paginação e delta"
+            git push origin HEAD:perf/render-mutations-p0-p7
+          fi
+      - run: npm run check
+      - run: node --test test/entity-catalog.test.js test/realtime.test.js
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/realtime-browser.mjs
+      - run: npm run test:render
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: entity-perf-qa
+          path: qa-artifacts/performance/
