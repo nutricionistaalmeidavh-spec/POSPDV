@@ -24,5 +24,9 @@
   {
     "files": ["src/financeiro.js", "src/finance-advanced-ui.js", "src/compras.js", "src/ui-model.js"],
     "reason": "Datas de vencimento exibidas em dd/mm/aaaa no financeiro e em compras, mensagens de lista vazia na conciliação e nos centros de custo e título mais claro das recorrências mensais. Nenhuma regra financeira ou ação do usuário mudou."
+  },
+  {
+    "files": ["server/domain.js"],
+    "reason": "Correção interna de idempotência de pagamento integral após reenvio ou reinício; preserva a operação, validação e etapas do checkout existentes."
   }
 ]
