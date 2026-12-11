@@ -1,11 +1,24 @@
 import { snapshotClient } from './entity-sync.js';
 const snapshots = new Map();
+const catalogSnapshots = new Map();
 export async function queryProducts({ q = '', page = 0, type = 'all', active = false, codes, exclude = '' } = {}, token = null) {
   const params = new URLSearchParams({ q, page: String(page), type, active: active ? '1' : '0', exclude });
   for (const code of codes || []) params.append('code', code);
   if (codes && !codes.length) return { products: [], total: 0, page: 0 };
-  const response = await fetch((token ? '/api/waiter/products?' : '/api/products?') + params, { cache: 'no-store', headers: token ? { Authorization: 'Bearer ' + token } : {} });
-  const value = await response.json();
+  const path = (token ? '/api/waiter/products?' : '/api/products?') + params;
+  const headers = token ? { Authorization: 'Bearer ' + token } : {};
+  let response, value;
+  if (codes) {
+    response = await fetch(path, { cache: 'no-store', headers });
+    value = await response.json();
+  } else {
+    const key = (token || '') + ':' + path;
+    if (!catalogSnapshots.has(key)) {
+      if (catalogSnapshots.size >= 8) catalogSnapshots.delete(catalogSnapshots.keys().next().value);
+      catalogSnapshots.set(key, snapshotClient());
+    }
+    ({ response, value } = await catalogSnapshots.get(key).read(path, headers));
+  }
   if (!response.ok) throw Error(value.error || 'Falha na consulta de produtos');
   return value;
 }
