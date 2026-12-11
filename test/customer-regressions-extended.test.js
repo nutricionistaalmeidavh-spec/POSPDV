@@ -80,8 +80,14 @@ test('P8 Plus #29: exporta 601 vendas sem truncar e respeita virada do dia em S�
     }
   });
   assert.equal(sales.length, 601);
-  assert.equal(new Set(sales.map((sale) => sale.number)).size, 601);
-  assert.equal(sales.reduce((sum, sale) => sum + sale.total, 0), 3005);
+  const numbers = new Set();
+  let total = 0;
+  for (const sale of sales) {
+    numbers.add(sale.number);
+    total += sale.total;
+  }
+  assert.equal(numbers.size, 601);
+  assert.equal(total, 3005);
 });
 
 test('P9: atualização rejeita redirecionamento externo e checksum ambíguo', async (t) => {
