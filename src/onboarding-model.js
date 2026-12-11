@@ -134,7 +134,7 @@ export const guides = [
         'catalogo.html',
         '#advanced',
         'Personalize se necessário',
-        'Adicione foto, variações, adicionais ou composição de combo apenas quando fizerem sentido para o produto.',
+        'Adicione foto, variações, adicionais ou composição de combo quando necessário. Use Buscar produto base ou Buscar produto para localizar referências sem carregar todo o catálogo.',
       ),
       step(
         'catalogo.html',
