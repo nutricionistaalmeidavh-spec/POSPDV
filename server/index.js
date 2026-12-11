@@ -270,8 +270,10 @@ function reportFor(s, url) {
   if (reportCache.has(key)) return reportCache.get(key);
   const value = report({ ...s, orders: start < end ? store.ordersBetween(start, end) : [] }, start, end, from, to);
   // Avoid retaining multiple very large historical reports in a long-lived local server.
-  if (reportCache.size >= 3) reportCache.delete(reportCache.keys().next().value);
-  reportCache.set(key, value);
+  if (value.sales.length <= 10000) {
+    if (reportCache.size >= 3) reportCache.delete(reportCache.keys().next().value);
+    reportCache.set(key, value);
+  }
   return value;
 }
 const isJson = (req) => /^application\/json\s*(;|$)/i.test(req.headers['content-type'] || '');
@@ -559,13 +561,26 @@ function handler(secure = false) {
             user?.role !== 'admin'
               ? cashierState(s, user)
               : { ...adminView(s), devices: publicDevices(s), users: publicUsers(s) };
-        const totals = (shiftCache ??= store.shiftTotals());
-        const shiftsById = new Map(s.shifts.map((sh) => [sh.id, sh]));
+        const fieldsByScope = {
+          cashier: ['products', 'tables', 'orders', 'customers', 'shifts', 'settings', 'drivers', 'zones', 'devices'],
+          catalog: ['products'],
+          kitchen: ['tickets', 'products'],
+          tables: ['tables', 'orders'],
+          orders: ['orders', 'tables', 'customers', 'products', 'devices', 'settings'],
+          finance: ['shifts', 'cashMoves', 'accounts', 'bankAccounts', 'bankEntries', 'costCenters', 'recurringRules'],
+        };
+        const scope = url.searchParams.get('scope');
+        const fields = Object.hasOwn(fieldsByScope, scope) ? fieldsByScope[scope] : null;
+        const financial = !fields || scope === 'finance';
+        const totals = financial ? (shiftCache ??= store.shiftTotals()) : null;
+        const shiftsById = financial ? new Map(s.shifts.map((sh) => [sh.id, sh])) : null;
+        const projection = fields ? Object.fromEntries(fields.map((field) => [field, view[field]])) : view;
+        if (scope === 'kitchen') projection.products = view.products.map((p) => ({ station: p.station }));
         return json(res, 200, {
-          ...view,
+          ...projection,
           currentShiftId: openCashFor(s, terminalFor(s, user))?.id || null,
           multiCash: s.settings?.multiCash === true,
-          ...(user.role !== 'cashier'
+          ...(financial && user.role !== 'cashier'
             ? {
                 allShiftSummaries: shiftSummaries(s, s.shifts, totals).map((summary) => ({
                   ...summary,
@@ -582,17 +597,9 @@ function handler(secure = false) {
             catalogAllowed: allowedGroup(user, 'catalog'),
             permissions: user.permissions ?? null,
           },
-          board: board(s),
-          costs:
-            user.role === 'admin'
-              ? (costCache ??= estimateCosts(s))
-              : {},
-          shiftSummaries: shiftSummaries(s, view.shifts, totals).map((summary) =>
-            user.role === 'cashier' &&
-            view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
-              ? { id: summary.id, blind: true }
-              : summary,
-          ),
+          ...(!fields || scope === 'kitchen' ? { board: board(s) } : {}),
+          ...(!fields ? { costs: user.role === 'admin' ? (costCache ??= estimateCosts(s)) : {} } : {}),
+          ...(financial ? { shiftSummaries: shiftSummaries(s, view.shifts, totals).map((summary) => user.role === 'cashier' && view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null) ? { id: summary.id, blind: true } : summary) } : {}),
         });
       }
       if (path === '/api/command' && req.method === 'POST') {
