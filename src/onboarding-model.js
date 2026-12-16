@@ -29,6 +29,12 @@ export const guides = [
         'Conheça os atalhos',
         'F3 busca comandas, F6 informa cliente, F8 envia à cozinha e F9 abre o pagamento. Nenhuma operação é executada por este guia.',
       ),
+      step(
+        'index.html',
+        '.notice-trigger',
+        'Veja as mensagens da ArtiSys',
+        'O ícone de mensagem no topo mostra novidades e dicas. Quem administra também recebe ofertas e pode desligá-las no próprio painel. Nada aparece sem internet.',
+      ),
     ],
   },
   {
