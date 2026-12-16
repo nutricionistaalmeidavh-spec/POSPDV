@@ -58,5 +58,11 @@
       "server/index.js"
     ],
     "reason": "Correções internas de rollback e preservação da autoria original em reenvio idempotente; não alteram telas nem os passos dos guias existentes."
+  },
+  {
+    "files": [
+      "server/announcements-service.cjs"
+    ],
+    "reason": "Contagem interna: a primeira consulta de avisos do dia leva uma marca sem identificar a loja. O ícone de mensagens, o painel e os passos do guia continuam iguais."
   }
 ]
