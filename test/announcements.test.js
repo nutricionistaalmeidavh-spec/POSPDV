@@ -24,6 +24,7 @@ async function start(t, env) {
     env: {
       ...process.env,
       NODE_ENV: 'test',
+      CI: '',
       POSPDV_LOCAL_AUTH: '1',
       PORT: '0',
       POSPDV_DATA_DIR: dir,
@@ -78,7 +79,7 @@ test('avisos: oferta só para administrador, link fixo e consulta sem dado da lo
   assert.equal(view.unread, 2);
   assert.equal(view.popupId, offer.id);
   const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
-  assert.deepEqual(requests, ['GET /v1/announcements?product=POSPDV&version=' + version]);
+  assert.deepEqual(requests, ['GET /v1/announcements?product=POSPDV&version=' + version + '&first=1']);
 
   await post(
     '/api/command',

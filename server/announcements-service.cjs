@@ -14,7 +14,7 @@ const REQUEST_TIMEOUT_MS = 8000;
 const MAX_RESPONSE = 128 * 1024;
 const ID = /^aviso-[a-f0-9-]{36}$/;
 
-const EMPTY = () => ({ version: 1, offersEnabled: true, lastPopupAt: null, items: {} });
+const EMPTY = () => ({ version: 1, offersEnabled: true, lastPopupAt: null, lastUsageDay: null, items: {} });
 const clip = (value, max) =>
   String(value ?? '')
     .trim()
@@ -31,6 +31,7 @@ function loadState(file) {
       version: 1,
       offersEnabled: raw.offersEnabled !== false,
       lastPopupAt: Number(raw.lastPopupAt) || null,
+      lastUsageDay: /^\d{4}-\d{2}-\d{2}$/.test(raw.lastUsageDay) ? raw.lastUsageDay : null,
       items,
     };
   } catch {
@@ -99,6 +100,7 @@ function createAnnouncementsService({
   whatsapp = ARTISYS_WHATSAPP,
   openExternal,
   canReport = () => false,
+  countUsage = !process.env.CI,
   fetchImpl = globalThis.fetch || httpFetch,
   now = Date.now,
   logger = console,
@@ -158,8 +160,16 @@ function createAnnouncementsService({
         const target = new URL('/v1/announcements', endpoint);
         target.searchParams.set('product', product);
         target.searchParams.set('version', version);
+        // Marca só a primeira consulta do dia, para a Central contar computadores por versão sem identificá-los.
+        const day = new Date(now() - 3 * 36e5).toISOString().slice(0, 10),
+          first = countUsage && state.lastUsageDay !== day;
+        if (first) target.searchParams.set('first', '1');
         announcements = sanitize(await request(target));
         refreshedAt = now();
+        if (first) {
+          state.lastUsageDay = day;
+          save();
+        }
       } catch {
         /* sem internet: o sistema segue normal e sem aviso de erro */
       } finally {
