@@ -10,7 +10,8 @@ import { publicMenu } from './public-menu.js';
 import { allowedGroup } from '../src/permissions.js';
 import { customerHistory } from './customers.js';
 import { createStore } from './store.js';
-import { createCommercial } from './commercial.js';
+import { createCommercial, CENTRAL } from './commercial.js';
+import announcementsModule from './announcements-service.cjs';
 import { createPairings } from './pairing.js';
 import { automaticBackup, backupStatus, BACKUP_LIMIT } from './auto-backup.js';
 import { board, RuleError, execute as executeCommand } from './domain.js';
@@ -83,6 +84,32 @@ const lanCashier = (req) => {
   const user = lanSessions.get(req);
   return user?.role === 'cashier' ? user : null;
 };
+const announcementsOverride = process.env.POSPDV_ANNOUNCEMENTS_ENDPOINT || '';
+// Avisos da ArtiSys: só no computador do caixa, sem contagem de uso e sem dado da loja.
+const announcements = announcementsModule.createAnnouncementsService({
+  product: 'POSPDV',
+  productName: 'POSPDV',
+  version: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version,
+  endpoint: announcementsOverride || CENTRAL,
+  enabled: process.env.NODE_ENV === 'production' || Boolean(announcementsOverride),
+  statePath: join(dir, 'announcements.json'),
+});
+async function announcementsApi(req, res, action, user) {
+  const view = { manager: user?.role === 'admin' };
+  if (!action && req.method === 'GET') return json(res, 200, await announcements.current(view));
+  if (req.method !== 'POST') return json(res, 405, { error: 'Método inválido' });
+  const p = await body(req, 4096),
+    id = String(p.id || '');
+  if (action === 'read') announcements.markRead(p.ids);
+  else if (action === 'popup') announcements.popupShown(id);
+  else if (action === 'dismiss') announcements.dismiss(id);
+  else if (action === 'offers' && view.manager) announcements.setOffers(p.enabled === true);
+  else if (action === 'interest' && view.manager) {
+    const url = await announcements.interest(id);
+    return json(res, 200, { ...announcements.snapshot(view), url });
+  } else return json(res, 404, { error: 'Não encontrado' });
+  return json(res, 200, announcements.snapshot(view));
+}
 const pairings = createPairings();
 let attempts = [];
 const tokens = commercialRequired ? [] : parseTokens(process.env.POSPDV_WAITERS),
@@ -456,6 +483,11 @@ function handler(secure = false) {
           res.writeHead(302, { Location: '/login.html' });
           return res.end();
         }
+      }
+      const notice = /^\/api\/announcements(?:\/([a-z]+))?$/.exec(path);
+      if (notice) {
+        if (!local) return json(res, 403, { error: 'Avisos disponíveis apenas no caixa local' });
+        return await announcementsApi(req, res, notice[1], user);
       }
       if ((local || cashLan) && ['cashier', 'manager'].includes(user?.role)) {
         if (

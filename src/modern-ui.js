@@ -322,3 +322,7 @@ if (document.querySelector('.shell, .app'))
 const onboardingPage = location.pathname.split('/').pop() || 'index.html';
 if (routes[onboardingPage] && onboardingPage !== 'garcom.html' && document.querySelector('.shell, .app'))
   import('./onboarding.js').then(({ installOnboarding }) => installOnboarding()).catch(() => {});
+
+// Avisos só no computador do caixa: aparelhos da rede não consultam nem exibem.
+if (['127.0.0.1', 'localhost'].includes(location.hostname) && document.querySelector('.shell, .app'))
+  import('./announcements.js').then(({ installAnnouncements }) => installAnnouncements()).catch(() => {});

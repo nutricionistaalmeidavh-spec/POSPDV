@@ -4,6 +4,7 @@ const { join } = require('node:path');
 const { existsSync, mkdirSync } = require('node:fs');
 const { once } = require('node:events');
 const { rm } = require('node:fs/promises');
+const { ARTISYS_WHATSAPP } = require('../server/announcements-service.cjs');
 const { assetsFor, downloadVerified, verifyFile } = require('./update.cjs');
 let updating = false;
 let child,
@@ -153,16 +154,21 @@ async function launch() {
   win.webContents.on('will-navigate', (e, url) => {
     if (!allowed(url)) e.preventDefault();
   });
-  win.webContents.setWindowOpenHandler(({ url }) =>
-    url === 'about:blank'
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    // Única saída externa: o WhatsApp fixo da ArtiSys, aberto pelo botão "Tenho interesse".
+    if (url.startsWith('https://wa.me/' + ARTISYS_WHATSAPP + '?')) {
+      void shell.openExternal(url);
+      return { action: 'deny' };
+    }
+    return url === 'about:blank'
       ? {
           action: 'allow',
           overrideBrowserWindowOptions: {
             webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
           },
         }
-      : { action: 'deny' },
-  );
+      : { action: 'deny' };
+  });
   win.once('ready-to-show', () => win.show());
   await win.loadURL(base + '/index.html');
   Menu.setApplicationMenu(

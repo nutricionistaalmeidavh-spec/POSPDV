@@ -2,7 +2,7 @@ import { createPublicKey, randomUUID, verify } from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-const CENTRAL = 'https://pdv-artisys.sistema-artisys.workers.dev';
+export const CENTRAL = 'https://pdv-artisys.sistema-artisys.workers.dev';
 const PRODUCT = 'POSPDV';
 const emailOf = (v) =>
   String(v || '')
