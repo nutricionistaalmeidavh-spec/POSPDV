@@ -1,5 +1,6 @@
 import { $, load, act, feedback, locked, money, escape, button, metric, livePage } from './ui.js';
 import { printLabels } from './labels.js';
+import { promptDialog } from './dialogs.js';
 let snapshot,
   config,
   editing = null,
@@ -217,14 +218,14 @@ async function refresh() {
               )
             )
               return;
-            const reason = prompt('Motivo do reenvio');
+            const reason = await promptDialog('Motivo do reenvio');
             if (reason?.trim()) await act('print.retry', { id: j.id, confirm: true, reason });
           }),
         ),
         button(
           'Encerrar',
           locked(async () => {
-            const reason = prompt('Motivo / conferência física');
+            const reason = await promptDialog('Motivo / conferência física');
             if (reason?.trim()) await act('print.resolve', { id: j.id, reason });
           }),
         ),
@@ -317,7 +318,7 @@ async function queue(reprint = false) {
   if (!o || !printerId) throw Error('Selecione comanda e impressora');
   let reason = '';
   if (reprint) {
-    reason = prompt('Motivo da reimpressão') || '';
+    reason = (await promptDialog('Motivo da reimpressão')) || '';
     if (!reason.trim()) return;
   }
   const j = await hardware('/print', { id: o.id, printerId, reprint, reason });

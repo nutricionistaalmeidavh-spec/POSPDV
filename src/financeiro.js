@@ -3,6 +3,7 @@ import { installRecurrence } from './recurrence-ui.js';
 import { accountBalance, filterAccounts, financeBuckets, projectedFlow } from './finance-board.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents, brDate } from './ui-model.js';
+import { promptDialog } from './dialogs.js';
 let snapshot, mode, accountId, selected, serviceRecipient, serviceRequest;
 const dt = (n) => (n == null ? '—' : new Date(n).toLocaleString('pt-BR'));
 const balance = accountBalance;
@@ -380,7 +381,7 @@ function detail(a) {
         button(
           'Cancelar conta',
           locked(async () => {
-            const reason = prompt('Motivo do cancelamento');
+            const reason = await promptDialog('Motivo do cancelamento');
             if (reason?.trim()) {
               await act('finance.cancel', { id: a.id, reason });
               await refresh();

@@ -2,6 +2,7 @@ import { permissionGroups } from './permissions.js';
 import { installPromotions } from './promotion-ui.js';
 import qrcode from './vendor/qrcode-generator.min.js';
 import { $, load, act, feedback, button, locked, escape } from './ui.js';
+import { promptDialog } from './dialogs.js';
 async function json(path, data) {
   const r = await fetch(
     path,
@@ -517,7 +518,7 @@ async function backupHistory() {
         locked(async () => {
           const preview = await json('/api/restore/native', { name, preview: true });
           if (
-            prompt(
+            (await promptDialog(
               'Cópia ' +
                 name +
                 '\nProdutos: ' +
@@ -527,7 +528,7 @@ async function backupHistory() {
                 '\nContas: ' +
                 preview.accounts +
                 '\nSubstituir a base? Digite RESTAURAR.',
-            ) !== 'RESTAURAR'
+            )) !== 'RESTAURAR'
           )
             return;
           await json('/api/restore/native', { name, checksum: preview.checksum, confirm: 'RESTAURAR' });
@@ -601,7 +602,7 @@ $('admin-diagnostics').onclick = locked(async () => {
   );
 });
 $('admin-audit').onclick = locked(async () => {
-  const q = prompt('Buscar por operação, usuário ou entidade (vazio = todas)', '');
+  const q = await promptDialog('Buscar por operação, usuário ou entidade (vazio = todas)', '');
   if (q === null) return;
   const root = $('admin-output'),
     list = document.createElement('div');
@@ -649,9 +650,9 @@ $('public-menu-qr').onclick = locked(async () => {
   if (!s.settings.publicMenu) throw Error('Ative a consulta primeiro');
   const lan = await json('/api/lan');
   if (!lan.enabled) throw Error('Ative a rede HTTPS local primeiro');
-  const address = prompt('IP local do servidor (mesma rede Wi-Fi)');
+  const address = await promptDialog('IP local do servidor (mesma rede Wi-Fi)');
   if (!address || !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(address)) return;
-  const table = prompt(
+  const table = await promptDialog(
     'Mesa (número na lista, vazio = cardápio geral)\n' +
       s.tables.map((t, i) => i + 1 + ' — ' + t.name).join('\n'),
     '',

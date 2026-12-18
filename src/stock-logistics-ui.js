@@ -1,4 +1,5 @@
 import { act, button, locked, feedback } from './ui.js';
+import { promptDialog } from './dialogs.js';
 const MAIN = 'main';
 const sum = (xs, fn) => xs.reduce((n, x) => n + fn(x), 0);
 function balance(s, locationId, code, batchId) {
@@ -23,9 +24,9 @@ function balance(s, locationId, code, batchId) {
   );
   return { qty, reserved, available: qty - reserved };
 }
-function choose(rows, label, title) {
+async function choose(rows, label, title) {
   if (!rows.length) throw Error('Nenhum registro disponível');
-  const raw = prompt(title + '\n' + rows.map((x, i) => i + 1 + ' — ' + label(x)).join('\n'));
+  const raw = await promptDialog(title + '\n' + rows.map((x, i) => i + 1 + ' — ' + label(x)).join('\n'));
   if (!raw) return null;
   const v = rows[Number(raw) - 1];
   if (!v) throw Error('Seleção inválida');
@@ -57,34 +58,34 @@ export function renderLogistics(root, s, refresh) {
   const localName = (id) => s.stockLocations.find((l) => l.id === id)?.name || id;
   root.append(
     run('Novo local', async () => {
-      const name = prompt('Nome do local');
+      const name = await promptDialog('Nome do local');
       if (!name) return false;
       await act('location.save', { id: crypto.randomUUID(), name });
     }),
   );
   const perform = async (reserve) => {
-    const from = choose(locations, (l) => l.name, reserve ? 'Local da reserva' : 'Local de origem');
+    const from = await choose(locations, (l) => l.name, reserve ? 'Local da reserva' : 'Local de origem');
     if (!from) return false;
-    const i = choose(s.ingredients, (x) => x.name, 'Ingrediente');
+    const i = await choose(s.ingredients, (x) => x.name, 'Ingrediente');
     if (!i) return false;
     const choices = [{ id: null, lot: 'Sem lote' }, ...s.batches.filter((b) => b.code === i.code)];
-    const b = choose(
+    const b = await choose(
       choices,
       (x) => x.lot + ' · livre ' + balance(s, from.id, i.code, x.id).available / 1000,
       'Lote',
     );
     if (!b) return false;
-    const raw = prompt('Quantidade em ' + i.unit);
+    const raw = await promptDialog('Quantidade em ' + i.unit, '', { inputMode: 'decimal' });
     if (!raw) return false;
     const qty = Number(raw.replace(',', '.')) * 1000;
     if (!Number.isFinite(qty) || qty <= 0 || Math.abs(qty - Math.round(qty)) > 0.000001)
       throw Error('Quantidade inválida');
-    const reason = prompt('Motivo / referência');
+    const reason = await promptDialog('Motivo / referência');
     if (!reason) return false;
     const p = { id: crypto.randomUUID(), code: i.code, batchId: b.id, qty: Math.round(qty), reason };
     if (reserve) await act('reservation.create', { ...p, locationId: from.id });
     else {
-      const to = choose(
+      const to = await choose(
         locations.filter((l) => l.id !== from.id),
         (l) => l.name,
         'Destino',
@@ -130,7 +131,7 @@ export function renderLogistics(root, s, refresh) {
       root,
       'Reserva · ' + localName(r.locationId) + ' · ' + r.code + ' · ' + r.qty / 1000 + ' · ' + r.reason,
       run('Liberar', async () => {
-        const reason = prompt('Motivo da liberação');
+        const reason = await promptDialog('Motivo da liberação');
         if (!reason) return false;
         await act('reservation.release', { id: r.id, reason });
       }),

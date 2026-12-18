@@ -64,5 +64,21 @@
       "server/announcements-service.cjs"
     ],
     "reason": "Contagem interna: a primeira consulta de avisos do dia leva uma marca sem identificar a loja. O ícone de mensagens, o painel e os passos do guia continuam iguais."
+  },
+  {
+    "files": [
+      "src/app.js",
+      "src/comandas.js",
+      "src/compras.js",
+      "src/configuracoes.js",
+      "src/delivery.js",
+      "src/dialogs.js",
+      "src/equipamentos.js",
+      "src/finance-advanced-ui.js",
+      "src/financeiro.js",
+      "src/modern-ui.css",
+      "src/stock-logistics-ui.js"
+    ],
+    "reason": "Correção de compatibilidade do Electron: entradas de texto que falhavam passam a usar um diálogo interno compartilhado e o atalho F11 executa a impressão indicada pelo rótulo. Os objetivos, permissões e etapas dos guias existentes permanecem iguais."
   }
 ]

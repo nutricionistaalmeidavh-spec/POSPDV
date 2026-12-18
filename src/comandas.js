@@ -5,6 +5,7 @@ import { advancedPayment } from './checkout-ui.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
 import { searchOrders } from './api.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
+import { promptDialog } from './dialogs.js';
 const outstanding = (o) => o.total - o.payments.reduce((n, p) => n + p.amount, 0);
 let paymentRequest,
   paymentItems = null;
@@ -153,7 +154,7 @@ function detail(o) {
             'Total: ' + money(o.total),
             ...(o.returns || []).map((r) => 'Devolução: ' + money(r.amount)),
           ].join('\n');
-          const raw = prompt(
+          const raw = await promptDialog(
             'Telefone com DDD (WhatsApp), ou deixe vazio para copiar',
             c?.phone || o.delivery?.phone || '',
           );
@@ -274,7 +275,9 @@ function detail(o) {
         button(
           'Dividir por pessoa',
           locked(async () => {
-            const raw = prompt('Quantas pessoas vão dividir o saldo?');
+            const raw = await promptDialog('Quantas pessoas vão dividir o saldo?', '', {
+              inputMode: 'numeric',
+            });
             if (!raw) return;
             const n = Number(raw);
             if (!Number.isInteger(n) || n < 2 || n > 50) throw Error('Informe de 2 a 50 pessoas');
@@ -287,7 +290,7 @@ function detail(o) {
             if (o.payments.length && o.paymentMode !== 'items')
               throw Error('Pagamento por valor já iniciado');
             const choices = o.items.filter((i) => !(o.paidItemIds || []).includes(i.id));
-            const raw = prompt(
+            const raw = await promptDialog(
               choices.map((i, n) => n + 1 + ' — ' + i.name + ' × ' + i.qty).join('\n') +
                 '\nInforme os números dos itens (separados por vírgula):',
             );

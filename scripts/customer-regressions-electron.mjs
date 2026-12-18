@@ -55,9 +55,63 @@ try {
   page.once('dialog', (dialog) => dialog.accept());
   await checkout.getByRole('button', { name: 'Conferir e receber' }).click();
   assert.equal((await pending).status(), 200);
-  const state = await read();
+  let state = await read();
   assert.equal(state.orders.find((o) => o.status === 'paid').total, 500);
   assert.equal(state.products.find((p) => p.code === product.code).stockQty, 9);
+
+  // O botão principal F9 usava window.prompt(), não suportado pelo Electron.
+  // Exercita o modal interno e confirma que a venda chega ao backend.
+  await barcode.fill(product.code);
+  await barcode.press('Enter');
+  await page.locator('#itens').getByText('Café QA', { exact: false }).first().waitFor();
+  await page.locator('button[data-k="F9"]').click();
+  const paymentPrompt = page.locator('dialog.app-prompt');
+  await paymentPrompt.waitFor();
+  await paymentPrompt.locator('input[name="value"]').fill('cash');
+  const quickPayment = page.waitForResponse(
+    (r) => r.url().endsWith('/api/command') && r.request().postDataJSON().action === 'order.pay',
+  );
+  page.once('dialog', (dialog) => dialog.accept());
+  await paymentPrompt.getByRole('button', { name: 'Confirmar' }).click();
+  assert.equal((await quickPayment).status(), 200);
+  state = await read();
+  assert.equal(state.orders.filter((o) => o.status === 'paid').length, 2);
+
+  // F11 deve imprimir diretamente a última venda, sem apenas redirecionar para Equipamentos.
+  const printer = await page.evaluate(async () => {
+    const response = await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'printer.save',
+        data: {
+          name: 'Caixa QA',
+          transport: 'tcp',
+          host: '192.168.254.254',
+          port: 9100,
+          queue: '',
+          path: '',
+          baud: 9600,
+          paper: '80mm',
+          purpose: 'receipt',
+          station: '',
+          auto: false,
+          active: true,
+          drawer: false,
+        },
+      }),
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  assert.equal(printer.status, 200, JSON.stringify(printer.body));
+  const manualPrint = page.waitForResponse(
+    (r) => r.url().endsWith('/api/hardware/print') && r.request().method() === 'POST',
+  );
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('button[data-k="F11"]').click();
+  assert.equal((await manualPrint).status(), 200);
+  state = await read();
+  assert.ok(state.printJobs.some((job) => job.printerId === printer.body.result.id));
   mkdirSync('qa-artifacts/customer-regressions', { recursive: true });
   await page.screenshot({ path: 'qa-artifacts/customer-regressions/electron-caixa.png' });
   assert.deepEqual(errors, []);
