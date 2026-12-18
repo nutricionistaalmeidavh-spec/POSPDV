@@ -1,8 +1,10 @@
+import { preferences } from './platform.js';
 import { renderAdvancedFinance } from './finance-advanced-ui.js';
 import { installRecurrence } from './recurrence-ui.js';
 import { accountBalance, filterAccounts, financeBuckets, projectedFlow } from './finance-board.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents, brDate } from './ui-model.js';
+import { promptDialog } from './dialogs.js';
 let snapshot, mode, accountId, selected, serviceRecipient, serviceRequest;
 const dt = (n) => (n == null ? '—' : new Date(n).toLocaleString('pt-BR'));
 const balance = accountBalance;
@@ -299,12 +301,12 @@ function renderPlanning() {
   }
 }
 $('save-account-filter').onclick = () => {
-  localStorage.setItem(filterKey(), JSON.stringify(filterIds.map((id) => $(id).value)));
+  preferences.setItem(filterKey(), JSON.stringify(filterIds.map((id) => $(id).value)));
   feedback('Filtro favorito salvo neste dispositivo.');
 };
 $('load-account-filter').onclick = () => {
   try {
-    const values = JSON.parse(localStorage.getItem(filterKey()) || 'null');
+    const values = JSON.parse(preferences.getItem(filterKey()) || 'null');
     if (!Array.isArray(values) || values.length !== filterIds.length) throw Error('Nenhum filtro salvo.');
     filterIds.forEach((id, i) => ($(id).value = String(values[i] || '')));
     render();
@@ -380,7 +382,7 @@ function detail(a) {
         button(
           'Cancelar conta',
           locked(async () => {
-            const reason = prompt('Motivo do cancelamento');
+            const reason = await promptDialog('Motivo do cancelamento');
             if (reason?.trim()) {
               await act('finance.cancel', { id: a.id, reason });
               await refresh();

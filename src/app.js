@@ -1,14 +1,17 @@
+import { preferences } from './platform.js';
 import { readFavorites, chooseFavorites, quickProduct, quickCustomer } from './cashier-quick.js';
 import { confirmPix } from './pix-dialog.js';
 import { advancedPayment } from './checkout-ui.js';
 import { startLive } from './realtime.js';
 import { state, command, money, escape, searchOrders } from './api.js';
+import { promptDialog } from './dialogs.js';
 const $ = (id) => document.getElementById(id);
 let caixaAberto = false,
   data,
   order = null,
   selected = null,
   last = null,
+  lastPrintableOrderId = null,
   qty = 1,
   busy = false;
 const fmt = (n) => (n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -19,7 +22,7 @@ function renderQuickActions() {
   if (!data) return;
   const root = $('favorite-products');
   root.replaceChildren();
-  for (const code of readFavorites(localStorage, favoriteKey())) {
+  for (const code of readFavorites(preferences, favoriteKey())) {
     const p = data.products.find((v) => v.code === code && v.active);
     if (!p) continue;
     const b = document.createElement('button');
@@ -120,6 +123,9 @@ function render() {
 }
 async function refresh() {
   data = await state();
+  lastPrintableOrderId ||= data.orders
+    .filter((item) => item.status === 'paid')
+    .sort((a, b) => (b.paidAt || 0) - (a.paidAt || 0))[0]?.id;
   const saved = sessionStorage.getItem('pospdv-order');
   order = data.orders.find((o) => o.id === saved && o.status === 'open') || null;
   render();
@@ -164,7 +170,7 @@ async function add(code) {
   const options = [];
   for (const g of p.groups) {
     const list = g.options.map((a, i) => i + 1 + '. ' + a.name + ' (' + money(a.price) + ')').join('\n');
-    const val = prompt(
+    const val = await promptDialog(
       g.name + ' — escolha ' + g.min + ' a ' + g.max + ' (números separados por vírgula)\n' + list,
       '',
     );
@@ -175,7 +181,7 @@ async function add(code) {
   }
   let quantity = weightedQty ?? qty;
   if (p.saleUnit === 'kg' && !label) {
-    const raw = prompt(
+    const raw = await promptDialog(
       'Peso líquido em kg (ex.: 0,425). Digite ou utilize leitor teclado. Para ler serial configurada, digite SERIAL:',
     );
     if (raw === null) return;
@@ -210,8 +216,8 @@ async function add(code) {
 }
 $('edit-favorites').onclick = () =>
   run(async () => {
-    const value = await chooseFavorites(data.products, readFavorites(localStorage, favoriteKey()));
-    if (value) localStorage.setItem(favoriteKey(), JSON.stringify(value));
+    const value = await chooseFavorites(data.products, readFavorites(preferences, favoriteKey()));
+    if (value) preferences.setItem(favoriteKey(), JSON.stringify(value));
   });
 $('quick-product').onclick = () =>
   run(async () => {
@@ -242,13 +248,13 @@ const actions = {
       alert('Catálogo vazio. Cadastre produtos no módulo de cadastro (contrato em docs/P0-P4.md).');
       return;
     }
-    const c = prompt(
+    const c = await promptDialog(
       products.map((p) => p.code + ' — ' + p.name + ' — ' + money(p.price)).join('\n') + '\nCódigo:',
     );
     if (c) await add(c);
   },
   F6: async () => {
-    const c = prompt('Nome do cliente:', order?.customer || '');
+    const c = await promptDialog('Nome do cliente:', order?.customer || '');
     if (c !== null) {
       const o = await ensure();
       await command('order.customer', { id: o.id, customer: c });
@@ -256,10 +262,12 @@ const actions = {
   },
   F7: async () => {
     if (!order) return;
-    const v = prompt('Desconto em reais:', String(order.discount / 100));
+    const v = await promptDialog('Desconto em reais:', String(order.discount / 100), {
+      inputMode: 'decimal',
+    });
     if (v === null || !v.trim()) return;
     const amount = Math.round(Number(v.replace(',', '.')) * 100);
-    const reason = amount ? prompt('Motivo do desconto:') : '';
+    const reason = amount ? await promptDialog('Motivo do desconto:') : '';
     if (amount && !reason?.trim()) return;
     await command('order.discount', { id: order.id, amount, reason });
   },
@@ -279,7 +287,7 @@ const actions = {
       await command('order.service', { id: order.id, enabled: false });
       await refresh();
     }
-    const raw = prompt(
+    const raw = await promptDialog(
       'Pagamento: dinheiro=cash, Pix=pix, crédito=credit, débito=debit. Para dividir, use pix:10,00;cash:20,00',
       '',
     );
@@ -294,6 +302,7 @@ const actions = {
     if (!(await confirmPix(data.settings?.pix, order, payments))) return;
     if (confirm('Registrar pagamento manual de ' + money(remaining) + '?')) {
       await command('order.pay', { id: order.id, payments });
+      lastPrintableOrderId = order.id;
       sessionStorage.removeItem('pospdv-order');
       last = null;
       selected = null;
@@ -313,13 +322,32 @@ const actions = {
     const checkout = await advancedPayment(order, data);
     if (!checkout) return;
     await command('order.pay', { id: order.id, checkout });
+    lastPrintableOrderId = order.id;
     sessionStorage.removeItem('pospdv-order');
     last = null;
     selected = null;
   },
-  F11: () => {
-    if (order) sessionStorage.setItem('pospdv-print-order', order.id);
-    location.href = 'equipamentos.html';
+  F11: async () => {
+    const orderId = order?.id || lastPrintableOrderId;
+    if (!orderId) throw Error('Não há venda disponível para imprimir');
+    const response = await fetch('/api/hardware/print', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: orderId }),
+    });
+    if (response.status === 401) {
+      location.replace('/login.html');
+      return;
+    }
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || 'Não foi possível imprimir o cupom');
+    if (['uncertain', 'resolved'].includes(result.status))
+      throw Error('A impressão anterior precisa de conferência na tela Equipamentos antes de ser reenviada.');
+    alert(
+      result.status === 'sent'
+        ? 'Este cupom já foi enviado para a impressora.'
+        : 'Cupom colocado na fila de impressão.',
+    );
   },
   Delete: async () => {
     if (order && selected) await command('order.remove', { id: order.id, itemId: selected });
@@ -327,7 +355,7 @@ const actions = {
   },
   F12: async () => {
     if (!order) return;
-    const reason = prompt('Motivo do cancelamento:');
+    const reason = await promptDialog('Motivo do cancelamento:');
     if (reason?.trim()) {
       await command('order.cancel', { id: order.id, reason });
       sessionStorage.removeItem('pospdv-order');

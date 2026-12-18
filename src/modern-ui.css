@@ -452,3 +452,40 @@
     grid-template-columns: 1fr;
   }
 }
+.app-prompt {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(760px, calc(100vh - 32px));
+  padding: 0;
+  border: 1px solid var(--line, #d8d8d8);
+  border-radius: 14px;
+  color: var(--text, #242424);
+  background: var(--panel, #fff);
+  box-shadow: 0 24px 70px #0005;
+}
+
+.app-prompt::backdrop {
+  background: #0008;
+}
+
+.app-prompt form {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+}
+
+.app-prompt h2,
+.app-prompt p {
+  margin: 0;
+}
+
+.app-prompt-message {
+  max-height: 42vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.app-prompt textarea {
+  min-height: 110px;
+  resize: vertical;
+}

@@ -1,5 +1,6 @@
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
 import { cents } from './ui-model.js';
+import { promptDialog } from './dialogs.js';
 let snapshot,
   selected = null,
   editing = null;
@@ -74,9 +75,9 @@ function render() {
     button(
       'Novo cliente',
       locked(async () => {
-        const name = prompt('Nome do cliente');
+        const name = await promptDialog('Nome do cliente');
         if (!name) return;
-        const phone = prompt('Telefone');
+        const phone = await promptDialog('Telefone', '', { inputMode: 'tel' });
         if (!phone) return;
         await act('customer.save', { name, phone });
         await refresh();
@@ -93,9 +94,9 @@ function render() {
       button(
         'Editar',
         locked(async () => {
-          const name = prompt('Nome', c.name);
+          const name = await promptDialog('Nome', c.name);
           if (!name) return;
-          const phone = prompt('Telefone', c.phone);
+          const phone = await promptDialog('Telefone', c.phone, { inputMode: 'tel' });
           if (!phone) return;
           await act('customer.save', { id: c.id, name, phone });
           await refresh();
@@ -121,9 +122,9 @@ function customerAddresses(c) {
   root.append(h);
   const save = (a) =>
     locked(async () => {
-      const label = prompt('Identificação (casa, trabalho...)', a?.label || 'Casa');
+      const label = await promptDialog('Identificação (casa, trabalho...)', a?.label || 'Casa');
       if (!label) return;
-      const address = prompt('Endereço completo', a?.address || '');
+      const address = await promptDialog('Endereço completo', a?.address || '');
       if (!address) return;
       await act('customer.addressSave', {
         id: c.id,
@@ -325,7 +326,7 @@ function channel() {
   f.elements.fee.disabled = !!f.elements.zone.value || !is;
 }
 $('order-form').elements.channel.onchange = $('order-form').elements.zone.onchange = channel;
-$('saved-customer').onchange = () => {
+$('saved-customer').onchange = async () => {
   const c = snapshot.customers.find((x) => x.id === $('saved-customer').value);
   if (c) {
     const f = $('order-form');
@@ -334,7 +335,7 @@ $('saved-customer').onchange = () => {
     const addresses = c.addresses || (c.address ? [{ label: 'Principal', address: c.address }] : []);
     f.elements.address.value = c.address || '';
     if (addresses.length > 1) {
-      const choice = prompt(
+      const choice = await promptDialog(
         'Endereço da entrega:\n' +
           addresses.map((a, i) => i + 1 + ' — ' + a.label + ': ' + a.address).join('\n'),
         '1',

@@ -1,3 +1,4 @@
+import { preferences } from './platform.js';
 const routes = {
   'index.html': 'M3 3h2l3 13h11l2-9H6 M9 21h.01 M18 21h.01',
   'catalogo.html': 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10',
@@ -18,14 +19,14 @@ const routes = {
 };
 const read = (key) => {
   try {
-    return localStorage.getItem(key);
+    return preferences.getItem(key);
   } catch {
     return null;
   }
 };
 const save = (key, value) => {
   try {
-    localStorage.setItem(key, value);
+    preferences.setItem(key, value);
   } catch {}
 };
 function icon(path) {

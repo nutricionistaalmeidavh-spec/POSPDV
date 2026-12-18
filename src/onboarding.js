@@ -1,3 +1,4 @@
+import { preferences } from './platform.js';
 import { availableGuides, normalizeProgress, progressKey } from './onboarding-model.js';
 
 const page = () => location.pathname.split('/').pop() || 'index.html';
@@ -27,7 +28,7 @@ export async function installOnboarding() {
   const key = progressKey(user);
   let raw;
   try {
-    raw = JSON.parse(localStorage.getItem(key));
+    raw = JSON.parse(preferences.getItem(key));
   } catch {}
   let progress = normalizeProgress(raw, allowed);
   let marked = null;
@@ -56,7 +57,7 @@ export async function installOnboarding() {
 
   function save() {
     try {
-      localStorage.setItem(key, JSON.stringify(progress));
+      preferences.setItem(key, JSON.stringify(progress));
     } catch {}
   }
 

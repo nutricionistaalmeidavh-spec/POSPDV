@@ -1,3 +1,4 @@
+import { copyText, openExternal } from './platform.js';
 import { confirmPix } from './pix-dialog.js';
 import { returnPreview } from './returns-model.js';
 import { itemBalances } from './checkout-model.js';
@@ -5,6 +6,7 @@ import { advancedPayment } from './checkout-ui.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
 import { searchOrders } from './api.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
+import { promptDialog } from './dialogs.js';
 const outstanding = (o) => o.total - o.payments.reduce((n, p) => n + p.amount, 0);
 let paymentRequest,
   paymentItems = null;
@@ -153,25 +155,28 @@ function detail(o) {
             'Total: ' + money(o.total),
             ...(o.returns || []).map((r) => 'Devolução: ' + money(r.amount)),
           ].join('\n');
-          const raw = prompt(
+          const raw = await promptDialog(
             'Telefone com DDD (WhatsApp), ou deixe vazio para copiar',
             c?.phone || o.delivery?.phone || '',
           );
           if (raw === null) return;
           if (!raw.trim()) {
-            await navigator.clipboard.writeText(summary);
+            await copyText(summary);
             feedback('Comprovante copiado.');
             return;
           }
           let phone = raw.replace(/\D/g, '');
           if (phone.length === 10 || phone.length === 11) phone = '55' + phone;
           if (!/^[0-9]{12,15}$/.test(phone)) throw Error('Telefone inválido');
-          if (confirm('Abrir WhatsApp com o comprovante? Revise antes de enviar.'))
-            window.open(
-              'https://wa.me/' + phone + '?text=' + encodeURIComponent(summary),
-              '_blank',
-              'noopener,noreferrer',
-            );
+          if (confirm('Abrir WhatsApp com o comprovante? Revise antes de enviar.')) {
+            const link = 'https://wa.me/' + phone;
+            const complete = link + '?text=' + encodeURIComponent(summary);
+            if (complete.length > 2081) {
+              await copyText(summary);
+              await openExternal(link);
+              feedback('Comprovante copiado. Cole-o no WhatsApp antes de enviar.');
+            } else await openExternal(complete);
+          }
         }),
       ),
     );
@@ -274,7 +279,9 @@ function detail(o) {
         button(
           'Dividir por pessoa',
           locked(async () => {
-            const raw = prompt('Quantas pessoas vão dividir o saldo?');
+            const raw = await promptDialog('Quantas pessoas vão dividir o saldo?', '', {
+              inputMode: 'numeric',
+            });
             if (!raw) return;
             const n = Number(raw);
             if (!Number.isInteger(n) || n < 2 || n > 50) throw Error('Informe de 2 a 50 pessoas');
@@ -287,7 +294,7 @@ function detail(o) {
             if (o.payments.length && o.paymentMode !== 'items')
               throw Error('Pagamento por valor já iniciado');
             const choices = o.items.filter((i) => !(o.paidItemIds || []).includes(i.id));
-            const raw = prompt(
+            const raw = await promptDialog(
               choices.map((i, n) => n + 1 + ' — ' + i.name + ' × ' + i.qty).join('\n') +
                 '\nInforme os números dos itens (separados por vírgula):',
             );

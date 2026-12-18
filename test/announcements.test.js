@@ -111,10 +111,11 @@ test('avisos: sem internet o POSPDV continua respondendo vazio', async (t) => {
   assert.deepEqual(view, { items: [], unread: 0, popupId: null, offersEnabled: true });
 });
 
-test('avisos: desktop só abre para fora o WhatsApp da ArtiSys e o popup não entra na venda', () => {
+test('avisos: desktop usa a ponte validada para abrir WhatsApp e o popup não entra na venda', () => {
   const main = readFileSync('desktop/main.cjs', 'utf8');
   assert.equal((main.match(/openExternal\(/g) || []).length, 1);
-  assert.match(main, /'https:\/\/wa\.me\/' \+ ARTISYS_WHATSAPP \+ '\?'/);
+  assert.match(main, /validExternalLink\(url/);
+  assert.match(readFileSync('src/announcements.js', 'utf8'), /await openExternal\(next.url\)/);
   const pages = /POPUP_PAGES = new Set\(\[([^\]]+)\]/.exec(readFileSync('src/announcements.js', 'utf8'))[1];
   assert.doesNotMatch(pages, /index|mesas|comandas|kds|garcom|delivery/);
 });

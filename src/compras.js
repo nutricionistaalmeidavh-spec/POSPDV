@@ -1,5 +1,6 @@
 import { livePage, $, load, act, feedback, button, locked, money } from './ui.js';
 import { cents, brDate } from './ui-model.js';
+import { promptDialog } from './dialogs.js';
 
 let snapshot, supplierId, purchaseId;
 const localDate = () =>
@@ -50,7 +51,7 @@ async function refresh() {
         button(
           'Cancelar',
           locked(async () => {
-            const reason = prompt('Motivo do cancelamento:');
+            const reason = await promptDialog('Motivo do cancelamento:');
             if (!reason?.trim()) return;
             await act('purchase.cancel', { id: p.id, reason });
             await refresh();
