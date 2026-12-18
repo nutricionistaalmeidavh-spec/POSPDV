@@ -1,12 +1,13 @@
-const { app, BrowserWindow, dialog, Menu, shell, session } = require('electron');
+const { app, BrowserWindow, dialog, Menu, shell, session, ipcMain, clipboard } = require('electron');
 const { spawn } = require('node:child_process');
 const { join } = require('node:path');
-const { existsSync, mkdirSync } = require('node:fs');
+const { existsSync, mkdirSync, readFileSync } = require('node:fs');
 const { once } = require('node:events');
 const { rm } = require('node:fs/promises');
-const { ARTISYS_WHATSAPP } = require('../server/announcements-service.cjs');
+const { validExternalLink, localAddresses, preferences } = require('./integration.cjs');
 const { assetsFor, downloadVerified, verifyFile } = require('./update.cjs');
 let updating = false;
+let dataDir, lanAtStart;
 let child,
   win,
   base,
@@ -91,6 +92,13 @@ async function startServer() {
       : process.env.POSPDV_NODE || 'node';
   const data = process.env.POSPDV_DATA_DIR || join(app.getPath('userData'), 'data');
   mkdirSync(data, { recursive: true });
+  dataDir = data;
+  try {
+    const cfg = JSON.parse(readFileSync(join(data, 'lan.json'), 'utf8'));
+    lanAtStart = { enabled: !!(cfg.enabled && cfg.cert && cfg.key), port: cfg.port };
+  } catch {
+    lanAtStart = {};
+  }
   if (app.isPackaged && !existsSync(runtime)) throw Error('Runtime local ausente');
   child = spawn(runtime, [join(root, 'server', 'index.js')], {
     cwd: root,
@@ -141,6 +149,40 @@ function allowed(url) {
 async function launch() {
   base = await startServer();
   session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
+  const trusted = (event) =>
+    win &&
+    !win.isDestroyed() &&
+    event.sender === win.webContents &&
+    event.senderFrame === win.webContents.mainFrame &&
+    allowed(event.senderFrame.url);
+  const prefs = preferences(dataDir);
+  ipcMain.handle('pospdv:copy-text', (event, value) => {
+    if (!trusted(event) || typeof value !== 'string' || value.length > 2000000)
+      throw Error('Cópia não autorizada ou texto muito longo');
+    clipboard.writeText(value);
+  });
+  ipcMain.handle('pospdv:open-external', async (event, url) => {
+    if (
+      !trusted(event) ||
+      (!validExternalLink(url) &&
+        !validExternalLink(url, { ...lanAtStart, addresses: lanAtStart?.enabled ? localAddresses() : [] }))
+    )
+      throw Error('Link externo não autorizado');
+    await shell.openExternal(new URL(url).href);
+  });
+  ipcMain.on('pospdv:preference', (event, action, key, value) => {
+    try {
+      if (!trusted(event)) throw Error('Preferência não autorizada');
+      if (action === 'get') event.returnValue = { ok: true, value: prefs.get(key) };
+      else if (action === 'set') {
+        prefs.set(key, value);
+        event.returnValue = { ok: true };
+      } else throw Error('Operação inválida');
+    } catch (error) {
+      event.returnValue = { ok: false, error: error.message };
+    }
+  });
   win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -149,25 +191,39 @@ async function launch() {
     show: false,
     title: 'POSPDV',
     backgroundColor: '#252525',
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true },
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      preload: join(__dirname, 'preload.cjs'),
+    },
   });
   win.webContents.on('will-navigate', (e, url) => {
     if (!allowed(url)) e.preventDefault();
   });
+  win.webContents.on('will-redirect', (event, url) => {
+    if (!allowed(url)) event.preventDefault();
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    // Única saída externa: o WhatsApp fixo da ArtiSys, aberto pelo botão "Tenho interesse".
-    if (url.startsWith('https://wa.me/' + ARTISYS_WHATSAPP + '?')) {
-      void shell.openExternal(url);
-      return { action: 'deny' };
-    }
     return url === 'about:blank'
       ? {
           action: 'allow',
           overrideBrowserWindowOptions: {
-            webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+            webPreferences: {
+              nodeIntegration: false,
+              contextIsolation: true,
+              sandbox: true,
+              webSecurity: true,
+              preload: undefined,
+            },
           },
         }
       : { action: 'deny' };
+  });
+  win.webContents.on('did-create-window', (popup) => {
+    popup.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    popup.webContents.on('will-navigate', (event) => event.preventDefault());
   });
   win.once('ready-to-show', () => win.show());
   await win.loadURL(base + '/index.html');

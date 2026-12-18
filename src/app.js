@@ -1,3 +1,4 @@
+import { preferences } from './platform.js';
 import { readFavorites, chooseFavorites, quickProduct, quickCustomer } from './cashier-quick.js';
 import { confirmPix } from './pix-dialog.js';
 import { advancedPayment } from './checkout-ui.js';
@@ -21,7 +22,7 @@ function renderQuickActions() {
   if (!data) return;
   const root = $('favorite-products');
   root.replaceChildren();
-  for (const code of readFavorites(localStorage, favoriteKey())) {
+  for (const code of readFavorites(preferences, favoriteKey())) {
     const p = data.products.find((v) => v.code === code && v.active);
     if (!p) continue;
     const b = document.createElement('button');
@@ -215,8 +216,8 @@ async function add(code) {
 }
 $('edit-favorites').onclick = () =>
   run(async () => {
-    const value = await chooseFavorites(data.products, readFavorites(localStorage, favoriteKey()));
-    if (value) localStorage.setItem(favoriteKey(), JSON.stringify(value));
+    const value = await chooseFavorites(data.products, readFavorites(preferences, favoriteKey()));
+    if (value) preferences.setItem(favoriteKey(), JSON.stringify(value));
   });
 $('quick-product').onclick = () =>
   run(async () => {

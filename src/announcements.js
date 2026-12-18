@@ -1,3 +1,4 @@
+import { openExternal } from './platform.js';
 import { createNotices } from './notice-ui.js';
 
 // O caixa abre direto na venda. Por isso o popup só aparece nas telas de gestão; nas demais fica o ícone.
@@ -50,7 +51,7 @@ export async function installAnnouncements() {
       setOffers: (enabled) => call('/offers', { enabled }),
       interest: async (id) => {
         const next = await call('/interest', { id });
-        window.open(next.url, '_blank', 'noopener');
+        await openExternal(next.url);
         return next;
       },
     },

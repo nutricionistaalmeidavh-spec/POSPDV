@@ -51,6 +51,12 @@ export const guides = [
       ),
       step(
         'configuracoes.html',
+        '#public-menu-qr',
+        'Teste o cardápio QR',
+        'Habilite a rede HTTPS local e reinicie o servidor. Selecione um dos IPs exibidos, gere o QR e clique no endereço para testar no navegador. Instale o certificado local no dispositivo antes de abrir o cardápio.',
+      ),
+      step(
+        'configuracoes.html',
         '#user-form',
         'Cadastre a equipe',
         'Em Usuários locais, crie acessos individuais e atribua permissões conforme a função.',
@@ -264,7 +270,7 @@ export const guides = [
         'comandas.html',
         '#details',
         'Receba por Pix',
-        'Quando a chave Pix estiver configurada, gere o QR Code e confirme o recebimento no banco antes de concluir. Compartilhe o comprovante não fiscal via WhatsApp ou copie o texto.',
+        'Quando a chave Pix estiver configurada, gere o QR Code e confirme o recebimento no banco antes de concluir. Compartilhe o comprovante não fiscal via WhatsApp ou copie o texto. Se o comprovante for muito longo, cole o texto copiado na conversa antes de enviar.',
       ),
       step(
         'index.html',

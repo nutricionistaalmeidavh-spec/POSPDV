@@ -1,3 +1,4 @@
+import { copyText } from './platform.js';
 import qrcode from './vendor/qrcode-generator.min.js';
 import { buildPixPayload, pixPaymentCents } from './pix.js';
 import { money } from './api.js';
@@ -21,11 +22,14 @@ export async function confirmPix(config, order, payments) {
   d.querySelector('img').src = qr.createDataURL(5, 20);
   const area = d.querySelector('textarea');
   area.value = payload;
-  d.querySelector('.pix-copy').onclick = async () => {
+  const copy = d.querySelector('.pix-copy');
+  copy.onclick = async () => {
     try {
-      await navigator.clipboard.writeText(payload);
+      await copyText(payload);
+      copy.textContent = 'Código copiado';
     } catch {
       area.select();
+      copy.textContent = 'Selecione e copie o código';
     }
   };
   document.body.append(d);

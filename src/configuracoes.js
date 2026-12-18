@@ -1,3 +1,4 @@
+import { copyText, openExternal } from './platform.js';
 import { permissionGroups } from './permissions.js';
 import { installPromotions } from './promotion-ui.js';
 import qrcode from './vendor/qrcode-generator.min.js';
@@ -72,7 +73,7 @@ $('device-form').onsubmit = locked(async (e) => {
 });
 $('copy').onclick = async () => {
   try {
-    await navigator.clipboard.writeText($('token').value);
+    await copyText($('token').value);
     feedback('Credencial copiada.');
   } catch {
     $('token').select();
@@ -276,7 +277,7 @@ function renderUsers(users) {
               button(
                 'Copiar',
                 locked(async () => {
-                  await navigator.clipboard.writeText(key.value);
+                  await copyText(key.value);
                 }),
               ),
               button('Fechar', () => dialog.close()),
@@ -409,7 +410,7 @@ async function renderSetup() {
           text.textContent = url;
           const copy = button('Copiar endereço', async () => {
             try {
-              await navigator.clipboard.writeText(url);
+              await copyText(url);
               copy.textContent = 'Copiado';
             } catch {
               text.tabIndex = 0;
@@ -597,7 +598,7 @@ $('admin-diagnostics').onclick = locked(async () => {
   root.append(
     button(
       'Copiar diagnóstico',
-      locked(async () => navigator.clipboard.writeText(pre.textContent)),
+      locked(async () => copyText(pre.textContent)),
     ),
   );
 });
@@ -636,7 +637,7 @@ $('admin-audit').onclick = locked(async () => {
   root.append(
     button(
       'Copiar registros exibidos',
-      locked(async () => navigator.clipboard.writeText(list.innerText)),
+      locked(async () => copyText(list.innerText)),
     ),
   );
 });
@@ -649,9 +650,14 @@ $('public-menu-qr').onclick = locked(async () => {
   const s = await load();
   if (!s.settings.publicMenu) throw Error('Ative a consulta primeiro');
   const lan = await json('/api/lan');
-  if (!lan.enabled) throw Error('Ative a rede HTTPS local primeiro');
-  const address = await promptDialog('IP local do servidor (mesma rede Wi-Fi)');
-  if (!address || !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(address)) return;
+  if (!lan.enabled || !lan.running) throw Error('Ative a rede HTTPS local e reinicie o servidor primeiro');
+  if (!lan.addresses.length) throw Error('Nenhum IP local disponível na rede Wi-Fi.');
+  const address = await promptDialog(
+    'IP local do servidor (mesma rede Wi-Fi):\n' + lan.addresses.join('\n'),
+    lan.addresses[0],
+  );
+  if (address === null) return;
+  if (!lan.addresses.includes(address)) throw Error('Selecione um IP local deste servidor.');
   const table = await promptDialog(
     'Mesa (número na lista, vazio = cardápio geral)\n' +
       s.tables.map((t, i) => i + 1 + ' — ' + t.name).join('\n'),
@@ -667,6 +673,11 @@ $('public-menu-qr').onclick = locked(async () => {
   a.textContent = url;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
+  if (globalThis.pospdvDesktop)
+    a.onclick = (event) => {
+      event.preventDefault();
+      openExternal(url).catch((error) => feedback(error.message, true));
+    };
   $('public-menu-result').replaceChildren(qrImage(url), a);
 });
 $('multi-cash-form').onsubmit = locked(async (e) => {
@@ -814,7 +825,7 @@ $('pair-link').onclick = locked(async () => {
     qrImage(result.url),
   );
   try {
-    await navigator.clipboard.writeText(result.url);
+    await copyText(result.url);
     feedback('Link de pareamento copiado.');
   } catch {
     field.select();

@@ -1,3 +1,4 @@
+import { copyText, openExternal } from './platform.js';
 import { confirmPix } from './pix-dialog.js';
 import { returnPreview } from './returns-model.js';
 import { itemBalances } from './checkout-model.js';
@@ -160,19 +161,22 @@ function detail(o) {
           );
           if (raw === null) return;
           if (!raw.trim()) {
-            await navigator.clipboard.writeText(summary);
+            await copyText(summary);
             feedback('Comprovante copiado.');
             return;
           }
           let phone = raw.replace(/\D/g, '');
           if (phone.length === 10 || phone.length === 11) phone = '55' + phone;
           if (!/^[0-9]{12,15}$/.test(phone)) throw Error('Telefone inválido');
-          if (confirm('Abrir WhatsApp com o comprovante? Revise antes de enviar.'))
-            window.open(
-              'https://wa.me/' + phone + '?text=' + encodeURIComponent(summary),
-              '_blank',
-              'noopener,noreferrer',
-            );
+          if (confirm('Abrir WhatsApp com o comprovante? Revise antes de enviar.')) {
+            const link = 'https://wa.me/' + phone;
+            const complete = link + '?text=' + encodeURIComponent(summary);
+            if (complete.length > 2081) {
+              await copyText(summary);
+              await openExternal(link);
+              feedback('Comprovante copiado. Cole-o no WhatsApp antes de enviar.');
+            } else await openExternal(complete);
+          }
         }),
       ),
     );

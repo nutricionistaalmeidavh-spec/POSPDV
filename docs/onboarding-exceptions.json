@@ -80,5 +80,17 @@
       "src/stock-logistics-ui.js"
     ],
     "reason": "Correção de compatibilidade do Electron: entradas de texto que falhavam passam a usar um diálogo interno compartilhado e o atalho F11 executa a impressão indicada pelo rótulo. Os objetivos, permissões e etapas dos guias existentes permanecem iguais."
+  },
+  {
+    "files": [
+      "desktop/main.cjs",
+      "desktop/integration.cjs",
+      "desktop/preload.cjs",
+      "src/platform.js",
+      "src/announcements.js",
+      "src/modern-ui.js",
+      "src/pix-dialog.js"
+    ],
+    "reason": "Correção de compatibilidade interna: ponte nativa limitada a escrita de clipboard, links autorizados e preferências de interface persistentes; preserva os passos de uso existentes."
   }
 ]
