@@ -119,8 +119,8 @@ try {
   app = null;
   const store = createStore(join(dir, 'pos.sqlite'));
   try {
-    assert.equal(store.read().orders.find((o) => o.status === 'paid').total, 500);
-    assert.equal(store.read().products.find((p) => p.code === product.code).stockQty, 9);
+    assert.equal(store.read().orders.filter((o) => o.status === 'paid').length, 2);
+    assert.equal(store.read().products.find((p) => p.code === product.code).stockQty, 8);
     store.checkIntegrity();
   } finally {
     store.close();
