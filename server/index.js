@@ -46,7 +46,11 @@ mkdirSync(dir, { recursive: true });
 const store = createStore(resolve(dir, 'pos.sqlite'));
 function recoveryBackup() {
   const folder = join(dir, 'recovery-backups');
-  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  try {
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+  } catch (e) {
+    if (e?.code !== 'EEXIST' || !statSync(folder).isDirectory()) throw e;
+  }
   store.nativeBackup(join(folder, 'pre-recovery-' + recoveryUUID() + '.sqlite'));
 }
 const testMode = process.env.NODE_ENV === 'test';
