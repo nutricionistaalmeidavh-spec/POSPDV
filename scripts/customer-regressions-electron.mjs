@@ -59,20 +59,19 @@ try {
   assert.equal(state.orders.find((o) => o.status === 'paid').total, 500);
   assert.equal(state.products.find((p) => p.code === product.code).stockQty, 9);
 
-  // O botão principal F9 usava window.prompt(), não suportado pelo Electron.
-  // Exercita o modal interno e confirma que a venda chega ao backend.
+  // F9 e F10 usam o mesmo checkout e confirmam a venda no backend.
   await barcode.fill(product.code);
   await barcode.press('Enter');
   await page.locator('#itens').getByText('Café QA', { exact: false }).first().waitFor();
   await page.locator('button[data-k="F9"]').click();
-  const paymentPrompt = page.locator('dialog.app-prompt');
+  const paymentPrompt = page.locator('dialog.advanced-checkout');
   await paymentPrompt.waitFor();
-  await paymentPrompt.locator('input[name="value"]').fill('cash');
+  await paymentPrompt.getByLabel('Forma de pagamento').selectOption('cash');
   const quickPayment = page.waitForResponse(
     (r) => r.url().endsWith('/api/command') && r.request().postDataJSON().action === 'order.pay',
   );
   page.once('dialog', (dialog) => dialog.accept());
-  await paymentPrompt.getByRole('button', { name: 'Confirmar' }).click();
+  await paymentPrompt.getByRole('button', { name: 'Conferir e receber' }).click();
   assert.equal((await quickPayment).status(), 200);
   state = await read();
   assert.equal(state.orders.filter((o) => o.status === 'paid').length, 2);
