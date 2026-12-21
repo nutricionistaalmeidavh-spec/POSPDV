@@ -10,7 +10,7 @@ export async function advancedPayment(order, state) {
   const d = document.createElement('dialog');
   d.className = 'advanced-checkout';
   d.innerHTML =
-    '<form method="dialog"><h2>Pagamento avançado</h2><p data-base></p>' +
+    '<form method="dialog"><h2>Finalizar venda</h2><p data-base></p>' +
     '<label class="field">Divisão<select name="mode"><option value="mixed">Por valor</option>' +
     '<option value="items">Por produto / item</option></select></label>' +
     '<div data-rows></div><button type="button" class="btn" data-add>+ Forma de pagamento</button>' +

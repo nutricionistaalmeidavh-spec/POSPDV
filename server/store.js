@@ -31,6 +31,13 @@ CREATE TABLE IF NOT EXISTS records (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS records_rid ON records(collection, rid);
 CREATE UNIQUE INDEX IF NOT EXISTS products_code ON records(rid) WHERE collection = 'products';
+CREATE INDEX IF NOT EXISTS products_name ON records(json_extract(payload, '$.name') COLLATE NOCASE)
+  WHERE collection = 'products';
+CREATE TABLE IF NOT EXISTS product_search (
+  code TEXT PRIMARY KEY,
+  name_key TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS product_search_name ON product_search(name_key);
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
   number INTEGER NOT NULL UNIQUE,
@@ -55,6 +62,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS orders_open_card ON orders(card) WHERE status 
 
 const ridOf = (x) => (x && typeof x === 'object' ? (x.id ?? x.code ?? null) : null);
 const str = (v) => (v == null ? null : String(v));
+const productNameKey = (v) =>
+  String(v ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('pt-BR');
 
 export function createStore(path) {
   const db = new DatabaseSync(path);
@@ -104,6 +116,10 @@ export function createStore(path) {
       'INSERT INTO records(collection,idx,rid,payload) VALUES(?,?,?,?) ON CONFLICT(collection,idx) DO UPDATE SET rid=excluded.rid, payload=excluded.payload',
     ),
     recDelColl: db.prepare('DELETE FROM records WHERE collection = ?'),
+    productSearchDel: db.prepare('DELETE FROM product_search'),
+    productSearchPut: db.prepare(
+      'INSERT INTO product_search(code,name_key) VALUES(?,?) ON CONFLICT(code) DO UPDATE SET name_key=excluded.name_key',
+    ),
     ordAll: db.prepare('SELECT payload FROM orders ORDER BY number'),
     ordGet: db.prepare('SELECT payload FROM orders WHERE id = ?'),
     ordCustomer: db.prepare(
@@ -149,6 +165,16 @@ export function createStore(path) {
     }
   };
 
+  if (!db.prepare('SELECT 1 FROM product_search LIMIT 1').get()) {
+    tx(() => {
+      q.productSearchDel.run();
+      for (const row of q.recColl.all('products')) {
+        const product = JSON.parse(row.payload);
+        q.productSearchPut.run(String(product.code || ''), productNameKey(product.name));
+      }
+    });
+  }
+
   // Gravação de um registro de pedido (com colunas indexadas).
   const putOrder = (o) => {
     q.ordPut.run(
@@ -180,9 +206,11 @@ export function createStore(path) {
       return;
     }
     q.recDelColl.run(name);
-    arr.forEach((x, i) =>
-      q.recPut.run(name, i, str(name === 'products' ? x?.code : ridOf(x)), JSON.stringify(x)),
-    );
+    if (name === 'products') q.productSearchDel.run();
+    arr.forEach((x, i) => {
+      q.recPut.run(name, i, str(name === 'products' ? x?.code : ridOf(x)), JSON.stringify(x));
+      if (name === 'products') q.productSearchPut.run(String(x?.code || ''), productNameKey(x?.name));
+    });
   };
   const writeAll = (s) => {
     db.exec('DELETE FROM meta; DELETE FROM records; DELETE FROM orders;');
@@ -395,6 +423,9 @@ export function createStore(path) {
             str(name === 'products' ? arr[i]?.code : ridOf(arr[i])),
             JSON.stringify(arr[i]),
           );
+      if (name === 'products')
+        for (const i of sorted)
+          q.productSearchPut.run(String(arr[i]?.code || ''), productNameKey(arr[i]?.name));
     }
   };
 
@@ -491,6 +522,59 @@ export function createStore(path) {
     return { orders: rows, next: more ? rows.at(-1).number : null };
   }
 
+  // Busca somente os produtos necessários para o caixa. Nunca retorna o catálogo inteiro por acidente.
+  const productSearchStmt = new Map();
+  function searchProducts({ q: text = '', codes = [], limit = 20, active = true, browse = false } = {}) {
+    const cleanCodes = [...new Set((Array.isArray(codes) ? codes : []).filter((v) => typeof v === 'string'))]
+      .map((v) => v.trim())
+      .filter(Boolean)
+      .slice(0, 50);
+    const where = ["collection = 'products'"];
+    const args = [];
+    if (active) where.push("COALESCE(json_extract(payload, '$.active'), 1) = 1");
+    if (cleanCodes.length) {
+      where.push('rid IN (' + cleanCodes.map(() => '?').join(',') + ')');
+      args.push(...cleanCodes);
+    } else {
+      const term = String(text || '')
+        .trim()
+        .slice(0, 80);
+      if (!term && !browse) return [];
+      if (term) {
+        const prefix = productNameKey(term).replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+        where.push("(rid = ? OR rid LIKE ? ESCAPE '\\' OR product_search.name_key LIKE ? ESCAPE '\\')");
+        args.push(term, prefix, prefix);
+      }
+    }
+    const lim = Math.min(Math.max(Number.isSafeInteger(limit) ? limit : 20, 1), 50);
+    const sql =
+      'SELECT records.payload FROM records JOIN product_search ON product_search.code = records.rid WHERE ' +
+      where.join(' AND ') +
+      ' ORDER BY product_search.name_key LIMIT ' +
+      (lim + 1);
+    let st = productSearchStmt.get(sql);
+    if (!st) productSearchStmt.set(sql, (st = db.prepare(sql)));
+    let rows = st.all(...args).map((r) => JSON.parse(r.payload));
+    if (rows.length || !text || cleanCodes.length) return rows.slice(0, lim);
+    const containsSql =
+      'SELECT records.payload FROM records JOIN product_search ON product_search.code = records.rid WHERE ' +
+      [
+        "collection = 'products'",
+        ...(active ? ["COALESCE(json_extract(payload, '$.active'), 1) = 1"] : []),
+      ].join(' AND ') +
+      " AND (rid = ? OR product_search.name_key LIKE ? ESCAPE '\\')" +
+      ' ORDER BY product_search.name_key LIMIT ' +
+      (lim + 1);
+    let contains = productSearchStmt.get(containsSql);
+    if (!contains) productSearchStmt.set(containsSql, (contains = db.prepare(containsSql)));
+    const term = String(text || '')
+      .trim()
+      .slice(0, 80);
+    const wildcard = '%' + productNameKey(term).replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+    rows = contains.all(term, wildcard).map((r) => JSON.parse(r.payload));
+    return rows.slice(0, lim);
+  }
+
   // Tira da memória pedidos frios (já gravados): fechados há mais de 48 h, fora do turno aberto e
   // sem entrega em andamento. Roda ao abrir e periodicamente; não altera o banco.
   let sinceEvict = 0;
@@ -518,6 +602,7 @@ export function createStore(path) {
   return {
     read,
     searchOrders,
+    searchProducts,
     customerOrders: (id, before = Number.MAX_SAFE_INTEGER, limit = 50) =>
       q.ordCustomer.all(id, before, limit).map(parse),
     evict,

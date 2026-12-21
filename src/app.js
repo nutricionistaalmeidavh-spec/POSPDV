@@ -3,7 +3,7 @@ import { readFavorites, chooseFavorites, quickProduct, quickCustomer } from './c
 import { confirmPix } from './pix-dialog.js';
 import { advancedPayment } from './checkout-ui.js';
 import { startLive } from './realtime.js';
-import { state, command, money, escape, searchOrders } from './api.js';
+import { state, command, money, escape, searchOrders, searchProducts } from './api.js';
 import { promptDialog } from './dialogs.js';
 const $ = (id) => document.getElementById(id);
 let caixaAberto = false,
@@ -13,7 +13,32 @@ let caixaAberto = false,
   last = null,
   lastPrintableOrderId = null,
   qty = 1,
-  busy = false;
+  busy = false,
+  productSearchTimer = null;
+const productCache = new Map();
+async function saleNotice(orderId) {
+  try {
+    const [hardwareResponse, jobsResponse] = await Promise.all([
+      fetch('/api/hardware', { cache: 'no-store' }),
+      fetch('/api/hardware/jobs', { cache: 'no-store' }),
+    ]);
+    if (!hardwareResponse.ok || !jobsResponse.ok) return 'Venda concluída.';
+    const hardware = await hardwareResponse.json();
+    const jobs = (await jobsResponse.json()).jobs || [];
+    const job = jobs.find((item) => item.orderId === orderId);
+    if (job) {
+      const label =
+        job.status === 'uncertain' ? 'A impressão precisa ser conferida' : 'Cupom enviado para a fila';
+      return (
+        'Venda concluída. ' + label + (job.printerName ? ' da impressora ' + job.printerName + '.' : '.')
+      );
+    }
+    if (!hardware.printer) return 'Venda concluída. Nenhuma impressora de caixa foi encontrada.';
+    return 'Venda concluída. O cupom será processado pela impressora configurada.';
+  } catch {
+    return 'Venda concluída. Não foi possível consultar o status da impressão.';
+  }
+}
 const fmt = (n) => (n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qfmt = (n) =>
   n.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 3, maximumFractionDigits: 3 });
@@ -23,7 +48,7 @@ function renderQuickActions() {
   const root = $('favorite-products');
   root.replaceChildren();
   for (const code of readFavorites(preferences, favoriteKey())) {
-    const p = data.products.find((v) => v.code === code && v.active);
+    const p = productCache.get(code);
     if (!p) continue;
     const b = document.createElement('button');
     b.className = 'btn';
@@ -36,6 +61,37 @@ function renderQuickActions() {
   $('undo-remove').disabled = !order?.lastRemovedId;
   $('quick-product').hidden = data.actor?.role !== 'admin' && !data.actor.catalogAllowed;
   $('quick-customer').disabled = !caixaAberto || !!order?.delivery;
+}
+function showProductResults(products) {
+  const root = $('product-search-results');
+  root.replaceChildren();
+  root.hidden = !products.length;
+  for (const p of products) {
+    productCache.set(p.code, p);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'search-result';
+    b.setAttribute('role', 'option');
+    b.textContent = p.name + ' · ' + money(p.price) + ' · ' + p.code;
+    b.onclick = () => {
+      root.hidden = true;
+      $('barcode').value = '';
+      run(() => add(p.code, p));
+    };
+    root.append(b);
+  }
+}
+async function findProducts(query, limit = 20) {
+  const result = await searchProducts({ q: query, limit });
+  for (const p of result.products || []) productCache.set(p.code, p);
+  return result.products || [];
+}
+async function loadFavorites() {
+  const codes = readFavorites(preferences, favoriteKey());
+  if (!codes.length) return;
+  const result = await searchProducts({ codes, limit: codes.length });
+  for (const p of result.products || []) productCache.set(p.code, p);
+  renderQuickActions();
 }
 function render() {
   $('atendente').textContent = data?.actor?.name || 'ADMIN';
@@ -122,13 +178,14 @@ function render() {
     : 'Mesa/Comanda: —';
 }
 async function refresh() {
-  data = await state();
+  data = await state({ compact: true });
   lastPrintableOrderId ||= data.orders
     .filter((item) => item.status === 'paid')
     .sort((a, b) => (b.paidAt || 0) - (a.paidAt || 0))[0]?.id;
   const saved = sessionStorage.getItem('pospdv-order');
   order = data.orders.find((o) => o.id === saved && o.status === 'open') || null;
   render();
+  void loadFavorites();
 }
 async function ensure() {
   if (!order) {
@@ -149,9 +206,9 @@ async function run(fn) {
     busy = false;
   }
 }
-async function add(code) {
+async function add(code, knownProduct = null) {
   if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de vender.');
-  let p = data.products.find((x) => x.code === code.trim() && x.active),
+  let p = knownProduct || productCache.get(code.trim()),
     label = null,
     weightedQty = null;
   if (!p && /^2\d{12}$/.test(code.trim())) {
@@ -162,11 +219,13 @@ async function add(code) {
     });
     const v = await res.json();
     if (!res.ok) throw Error(v.error);
-    p = data.products.find((x) => x.code === v.code && x.active);
+    p = (await findProducts(v.code, 1))[0];
     label = code.trim();
     weightedQty = v.qty;
   }
+  if (!p) p = (await findProducts(code.trim(), 1))[0];
   if (!p) throw Error('Produto não encontrado: ' + code);
+  productCache.set(p.code, p);
   const options = [];
   for (const g of p.groups) {
     const list = g.options.map((a, i) => i + 1 + '. ' + a.name + ' (' + money(a.price) + ')').join('\n');
@@ -216,7 +275,9 @@ async function add(code) {
 }
 $('edit-favorites').onclick = () =>
   run(async () => {
-    const value = await chooseFavorites(data.products, readFavorites(preferences, favoriteKey()));
+    const result = await searchProducts({ browse: true, limit: 50 });
+    const products = result.products || [];
+    const value = await chooseFavorites(products, readFavorites(preferences, favoriteKey()));
     if (value) preferences.setItem(favoriteKey(), JSON.stringify(value));
   });
 $('quick-product').onclick = () =>
@@ -243,7 +304,9 @@ $('undo-remove').onclick = () => run(undoRemove);
 const actions = {
   F5: () => $('barcode').focus(),
   F2: async () => {
-    const products = data.products.filter((p) => p.active);
+    const query = await promptDialog('Buscar produto por nome ou código:', $('barcode').value);
+    if (query === null) return;
+    const products = await findProducts(query, 50);
     if (!products.length) {
       alert('Catálogo vazio. Cadastre produtos no módulo de cadastro (contrato em docs/P0-P4.md).');
       return;
@@ -287,26 +350,29 @@ const actions = {
       await command('order.service', { id: order.id, enabled: false });
       await refresh();
     }
-    const raw = await promptDialog(
-      'Pagamento: dinheiro=cash, Pix=pix, crédito=credit, débito=debit. Para dividir, use pix:10,00;cash:20,00',
-      '',
-    );
-    if (!raw?.trim()) return;
-    const remaining = order.total - order.payments.reduce((n, p) => n + p.amount, 0);
-    const payments = raw.includes(':')
-      ? raw.split(';').map((x) => {
-          const [method, v] = x.split(':');
-          return { method: method.trim(), amount: Math.round(Number(v?.trim().replace(',', '.')) * 100) };
-        })
-      : [{ method: raw.trim(), amount: remaining }];
-    if (!(await confirmPix(data.settings?.pix, order, payments))) return;
-    if (confirm('Registrar pagamento manual de ' + money(remaining) + '?')) {
+    if (order.payments.length) {
+      const raw = await promptDialog('Pagamento do saldo restante: dinheiro, Pix, crédito ou débito', '');
+      if (!raw?.trim()) return;
+      const remaining = order.total - order.payments.reduce((n, p) => n + p.amount, 0);
+      const payments = [{ method: raw.trim(), amount: remaining }];
+      if (!(await confirmPix(data.settings?.pix, order, payments))) return;
+      if (!confirm('Registrar pagamento manual de ' + money(remaining) + '?')) return;
       await command('order.pay', { id: order.id, payments });
       lastPrintableOrderId = order.id;
       sessionStorage.removeItem('pospdv-order');
       last = null;
       selected = null;
+      alert(await saleNotice(order.id));
+      return;
     }
+    const checkout = await advancedPayment(order, data);
+    if (!checkout) return;
+    await command('order.pay', { id: order.id, checkout });
+    lastPrintableOrderId = order.id;
+    sessionStorage.removeItem('pospdv-order');
+    last = null;
+    selected = null;
+    alert(await saleNotice(order.id));
   },
   F10: async () => {
     if (!caixaAberto || !order?.items.length) throw Error('Abra o caixa e adicione itens');
@@ -326,6 +392,7 @@ const actions = {
     sessionStorage.removeItem('pospdv-order');
     last = null;
     selected = null;
+    alert(await saleNotice(order.id));
   },
   F11: async () => {
     const orderId = order?.id || lastPrintableOrderId;
@@ -364,11 +431,36 @@ const actions = {
     }
   },
 };
-$('barcode').addEventListener('keydown', (e) => {
+$('barcode').addEventListener('input', () => {
+  clearTimeout(productSearchTimer);
+  const query = $('barcode').value.trim();
+  if (!query) {
+    showProductResults([]);
+    return;
+  }
+  productSearchTimer = setTimeout(async () => {
+    try {
+      showProductResults(await findProducts(query));
+    } catch (error) {
+      showProductResults([]);
+      alert(error.message);
+    }
+  }, 120);
+});
+$('barcode').addEventListener('keydown', async (e) => {
   if (e.key === 'Enter' && e.target.value) {
     const c = e.target.value;
     e.target.value = '';
-    run(() => add(c));
+    clearTimeout(productSearchTimer);
+    showProductResults([]);
+    try {
+      const products = await findProducts(c, 10);
+      const exact = products.find((p) => p.code.toLowerCase() === c.trim().toLowerCase());
+      if (exact || products.length === 1) run(() => add((exact || products[0]).code, exact || products[0]));
+      else showProductResults(products);
+    } catch (error) {
+      alert(error.message);
+    }
   }
 });
 $('mais').onclick = () => {

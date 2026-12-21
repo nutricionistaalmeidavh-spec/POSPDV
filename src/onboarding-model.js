@@ -234,7 +234,7 @@ export const guides = [
         'index.html',
         '#barcode',
         'Adicione itens',
-        'Bipe ou digite o código (F5), ou consulte pelo F2. Confira quantidade e itens adicionados.',
+        'Bipe o código, ou digite parte do nome ou do código (F5). Escolha um resultado da lista ou use F2 para consultar. Confira quantidade e itens adicionados.',
       ),
       step(
         'index.html',
@@ -258,7 +258,7 @@ export const guides = [
         'index.html',
         '[data-k="F9"]',
         'Receba e finalize',
-        'Use F9 e confira a forma de pagamento e o total. Confirme somente após receber o valor real.',
+        'Use F9 ou F10 para abrir o mesmo checkout. Confira a forma de pagamento e o total, e confirme somente após receber o valor real.',
       ),
       step(
         'index.html',
@@ -276,7 +276,7 @@ export const guides = [
         'index.html',
         '[data-k="F10"]',
         'Pagamento avançado',
-        'F10 permite dividir por valor ou produto, usar fiado com cliente cadastrado e conferir taxas de cartão antes de receber.',
+        'O checkout permite dividir por valor ou produto, usar fiado com cliente cadastrado e conferir taxas de cartão antes de receber.',
       ),
       step(
         'index.html',

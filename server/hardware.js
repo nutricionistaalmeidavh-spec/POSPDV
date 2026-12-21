@@ -14,26 +14,37 @@ export function parseWeight(raw) {
   return n;
 }
 export function receipt(o) {
+  const line = '------------------------------------------';
+  const itemLines = (o.items || []).flatMap((i) => [
+    safe(i.name),
+    String(i.qty) + (i.saleUnit === 'kg' ? ' kg' : ' un') + ' x R$ ' + brl(i.price) + ' = R$ ' + brl(i.total),
+    ...(i.options || []).map((v) => '  + ' + safe(v)),
+    ...(i.notes ? ['  Obs.: ' + safe(i.notes)] : []),
+  ]);
   return [
-    'POSPDV',
-    'COMPROVANTE NÃO FISCAL',
-    'Comanda #' + o.number + ' - ' + (o.status === 'paid' ? 'PAGO' : 'EM ABERTO'),
-    ...o.items.flatMap((i) => [
-      safe(i.name),
-      String(i.qty) + (i.saleUnit === 'kg' ? ' kg' : ' un') + ' x ' + brl(i.price) + ' = ' + brl(i.total),
-      ...(i.options || []).map(safe),
-      ...(i.notes ? [safe(i.notes)] : []),
-    ]),
+    '==========================================',
+    '                 POSPDV',
+    '           COMPROVANTE NÃO FISCAL',
+    '==========================================',
+    'Comanda #' + o.number + '                         ' + (o.status === 'paid' ? 'PAGO' : 'EM ABERTO'),
     ...(o.waiter ? ['Garçom: ' + safe(o.waiter)] : []),
-    'Subtotal: R$ ' + brl(o.subtotal),
-    'Desconto: R$ ' + brl(o.discount),
-    ...(o.promotionDiscount ? ['Promoções: -R$ ' + brl(o.promotionDiscount)] : []),
-    ...(o.delivery?.fee ? ['Entrega: R$ ' + brl(o.delivery.fee)] : []),
-    ...(o.serviceFee ? ['Taxa de serviço: R$ ' + brl(o.serviceFee)] : []),
+    line,
+    ...itemLines,
+    line,
+    'Subtotal                         R$ ' + brl(o.subtotal),
+    'Desconto                        -R$ ' + brl(o.discount),
+    ...(o.promotionDiscount ? ['Promoções                      -R$ ' + brl(o.promotionDiscount)] : []),
+    ...(o.delivery?.fee ? ['Entrega                         R$ ' + brl(o.delivery.fee)] : []),
+    ...(o.serviceFee ? ['Taxa de serviço                  R$ ' + brl(o.serviceFee)] : []),
     ...(o.cardPlan ? ['Crédito: ' + o.cardPlan.installments + 'x'] : []),
-    ...(o.passedFees ? ['Taxas/juros: R$ ' + brl(o.passedFees)] : []),
-    'TOTAL: R$ ' + brl(o.total),
-    ...(o.payments || []).map((p) => safe(p.method) + ': R$ ' + brl(p.amount)),
+    ...(o.passedFees ? ['Taxas/juros                      R$ ' + brl(o.passedFees)] : []),
+    line,
+    'TOTAL                            R$ ' + brl(o.total),
+    ...(o.payments || []).map(
+      (p) => safe(p.method).toUpperCase() + '                           R$ ' + brl(p.amount),
+    ),
+    '==========================================',
+    '        Obrigado pela preferência!',
     '',
   ].join('\n');
 }

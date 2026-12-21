@@ -1,5 +1,5 @@
-export async function state() {
-  const r = await fetch('/api/state', { cache: 'no-store' });
+export async function state({ compact = false } = {}) {
+  const r = await fetch('/api/state' + (compact ? '?view=pos' : ''), { cache: 'no-store' });
   if (r.status === 401) {
     location.replace('/login.html');
     throw Error('Sessão encerrada');
@@ -11,6 +11,18 @@ export async function state() {
   }
   if (!r.ok) throw Error(value.error || 'Servidor local indisponível');
   return value;
+}
+export async function searchProducts({ q = '', codes = [], limit = 20, browse = false } = {}) {
+  const params = new URLSearchParams({ q, limit: String(limit) });
+  if (codes.length) params.set('codes', codes.join(','));
+  if (browse) params.set('browse', '1');
+  const r = await fetch('/api/products?' + params, { cache: 'no-store' });
+  if (r.status === 401) {
+    location.replace('/login.html');
+    throw Error('Sessão encerrada');
+  }
+  if (!r.ok) throw Error((await r.json().catch(() => ({}))).error || 'Falha na busca de produtos');
+  return r.json();
 }
 // Busca de comandas no servidor (paginada e indexada), sem depender do estado completo.
 export async function searchOrders({ q = '', status = 'all', limit = 30, before = null } = {}) {

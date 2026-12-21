@@ -72,7 +72,7 @@ export async function windowsDocument(queue, text) {
 export async function windowsPrinters() {
   if (process.platform !== 'win32') return [];
   const raw = await ps(
-    'Add-Type -AssemblyName System.Drawing; @([System.Drawing.Printing.PrinterSettings]::InstalledPrinters | ForEach-Object { [string]$_ }) | ConvertTo-Json -Compress',
+    "Add-Type -AssemblyName System.Drawing; $items=@([System.Drawing.Printing.PrinterSettings]::InstalledPrinters | ForEach-Object { $p=New-Object System.Drawing.Printing.PrinterSettings; $p.PrinterName=[string]$_; [pscustomobject]@{name=[string]$_; default=[bool]$p.IsDefaultPrinter} }) | Sort-Object @{Expression='default';Descending=$true},name; @($items | ForEach-Object { [string]$_.name }) | ConvertTo-Json -Compress",
     {},
   );
   const v = JSON.parse(raw.trim() || '[]');

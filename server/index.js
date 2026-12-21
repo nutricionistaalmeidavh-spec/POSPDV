@@ -163,6 +163,7 @@ const cashLanPages = new Set([
 ]);
 const cashLanApi = new Set([
   '/api/state',
+  '/api/products',
   '/api/orders',
   '/api/command',
   '/api/hardware',
@@ -506,6 +507,7 @@ function handler(secure = false) {
           ) &&
           ![
             '/api/state',
+            '/api/products',
             '/api/orders',
             '/api/command',
             '/api/hardware',
@@ -573,8 +575,10 @@ function handler(secure = false) {
             user?.role !== 'admin'
               ? cashierState(s, user)
               : { ...adminView(s), devices: publicDevices(s), users: publicUsers(s) };
+        const compact = url.searchParams.get('view') === 'pos';
+        const stateView = compact ? (({ products, ...rest }) => rest)(view) : view;
         return json(res, 200, {
-          ...view,
+          ...stateView,
           currentShiftId: openCashFor(s, terminalFor(s, user))?.id || null,
           multiCash: s.settings?.multiCash === true,
           ...(user.role !== 'cashier'
@@ -605,6 +609,21 @@ function handler(secure = false) {
               ? { id: summary.id, blind: true }
               : summary,
           ),
+        });
+      }
+      if (path === '/api/products' && req.method === 'GET') {
+        const codes = (url.searchParams.get('codes') || '')
+          .split(',')
+          .map((v) => v.trim())
+          .filter(Boolean);
+        return json(res, 200, {
+          products: store.searchProducts({
+            q: url.searchParams.get('q') || '',
+            codes,
+            limit: Number(url.searchParams.get('limit') || 20),
+            active: url.searchParams.get('active') !== '0',
+            browse: url.searchParams.get('browse') === '1',
+          }),
         });
       }
       if (path === '/api/command' && req.method === 'POST') {
@@ -967,7 +986,8 @@ function handler(secure = false) {
         const printer =
           s.printers.find((x) => x.id === p.printerId && x.active && x.purpose === 'receipt') ||
           (!p.printerId ? s.printers.find((x) => x.active && x.purpose === 'receipt') : null);
-        if (!printer) throw new RuleError('Configure uma impressora de caixa');
+        if (!printer)
+          throw new RuleError('Nenhuma impressora de caixa foi encontrada. Verifique Equipamentos.');
         const result = store.command('print.manual', {
           orderId: o.id,
           printerId: printer.id,
@@ -1066,7 +1086,29 @@ if (cfg.enabled && cfg.cert && cfg.key) {
   remote.listen(cfg.port, '0.0.0.0');
 }
 worker = queueWorker(store, notify, { canSend: () => commercial.status().active });
-worker.kick().catch((e) => console.error('Fila:', e.message));
+async function autoConfigurePrinter() {
+  if (process.platform !== 'win32' || store.read().printers.some((p) => p.active && p.purpose === 'receipt'))
+    return;
+  try {
+    const queues = await windowsPrinters();
+    if (queues.length !== 1) return;
+    store.command('printer.save', {
+      name: queues[0],
+      transport: 'windows',
+      queue: queues[0],
+      paper: '80mm',
+      purpose: 'receipt',
+      auto: true,
+      active: true,
+    });
+    console.log('[POSPDV] Impressora Windows detectada automaticamente: ' + queues[0]);
+  } catch (e) {
+    console.warn('[POSPDV] Não foi possível detectar a impressora automaticamente:', e.message);
+  }
+}
+autoConfigurePrinter()
+  .catch((e) => console.warn('[POSPDV] Detecção automática de impressora:', e.message))
+  .finally(() => worker.kick().catch((e) => console.error('Fila:', e.message)));
 server.listen(Number(process.env.PORT || 3210), '127.0.0.1', () =>
   console.log('POSPDV: http://127.0.0.1:' + server.address().port),
 );

@@ -101,6 +101,7 @@ function edit(p) {
     for (const k of ['auto', 'active', 'drawer']) f.elements[k].checked = !!p[k];
   }
   updateTransport();
+  if (!p) f.elements.auto.checked = true;
   f.elements.name.focus();
 }
 function profiles() {

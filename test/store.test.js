@@ -59,3 +59,33 @@ test('legacy SQLite migrates atomically and preserves all records and extensions
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('product search is bounded, matches name or code, and does not browse by default', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pospdv-product-search-'));
+  let store;
+  try {
+    store = createStore(join(dir, 'db.sqlite'));
+    store.command('product.save', { code: 'CAF001', name: 'Café Expresso', price: 700 });
+    store.command('product.save', { code: 'LAN001', name: 'Lanche Natural', price: 1200 });
+    assert.deepEqual(
+      store.searchProducts({ q: 'café' }).map((p) => p.code),
+      ['CAF001'],
+    );
+    assert.deepEqual(
+      store.searchProducts({ q: 'expresso' }).map((p) => p.code),
+      ['CAF001'],
+    );
+    assert.deepEqual(
+      store.searchProducts({ q: 'LAN' }).map((p) => p.code),
+      ['LAN001'],
+    );
+    assert.deepEqual(
+      store.searchProducts().map((p) => p.code),
+      [],
+    );
+    assert.equal(store.searchProducts({ browse: true, limit: 1 }).length, 1);
+  } finally {
+    store?.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
