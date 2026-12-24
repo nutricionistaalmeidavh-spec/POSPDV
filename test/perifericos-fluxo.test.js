@@ -9,7 +9,7 @@ import { initial, execute } from '../server/domain.js';
 import { createStore } from '../server/store.js';
 import { queueWorker, sendJob } from '../server/peripherals/queue.js';
 import { detectScale } from '../server/peripherals/scale.js';
-import { receipt } from '../server/hardware.js';
+import { escpos, receipt } from '../server/hardware.js';
 
 const at = Date.parse('2026-12-10T15:00:00Z');
 const run = (s, a, d) => execute(s, a, d, at);
@@ -176,4 +176,9 @@ test('detecção de balança pula portas de impressora e devolve o peso para con
   assert.equal(found.config.path, 'COM3');
   assert.deepEqual(tried, ['COM2toledo9600', 'COM3toledo9600', 'COM3toledo4800']);
   assert.equal((await detectScale({ ports: [], capture: async () => {} })).found, false);
+});
+
+test('a térmica recebe texto legível: 2ª via, nº, aspas e traços não viram interrogação', () => {
+  const sent = escpos('2ª VIA – nº 10 “Pão” d’água • ½').toString('latin1');
+  assert.ok(sent.includes('2a VIA - no 10 "Pao" d\'agua * 1/2'), sent);
 });
