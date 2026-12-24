@@ -29,7 +29,8 @@ const int = (v, min = 0, max = 100000000) => Number.isSafeInteger(v) && v >= min
 const txt = (v, max = 120) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 const id = () => randomUUID();
 const find = (a, k, v) => {
-  const x = a.find((i) => i[k] === v);
+  // Identificadores são únicos e quase sempre se procura algo recente, que fica no fim da lista.
+  const x = a.findLast((i) => i[k] === v);
   ok(x, 'Registro não encontrado');
   return x;
 };
@@ -160,7 +161,8 @@ export function board(s, now = Date.now(), limit = 360000) {
 export function execute(s, action, p = {}, now = Date.now()) {
   upgrade(s);
   let out;
-  const paying = s.orders.find((o) => o.id === p.id && o.status === 'open' && o.payments.length);
+  const target = p.id ? s.orders.findLast((o) => o.id === p.id) : null;
+  const paying = target?.status === 'open' && target.payments.length;
   if (
     paying &&
     action.startsWith('order.') &&

@@ -39,7 +39,7 @@ export function ticketText(s, t) {
     'POSPDV | PRODUÇÃO',
     '#' + t.number + ' - ' + clean(t.station),
     ...(() => {
-      const o = s.orders.find((x) => x.id === t.orderId);
+      const o = s.orders.findLast((x) => x.id === t.orderId);
       const place = s.tables.find((x) => x.id === o?.table)?.name;
       return [
         clean(
@@ -198,7 +198,7 @@ export function printOperation(s, a, p, now) {
   }
   if (a === 'print.manual') {
     const printer = s.printers.find((x) => x.id === p.printerId && x.active),
-      o = s.orders.find((x) => x.id === p.orderId);
+      o = s.orders.findLast((x) => x.id === p.orderId);
     check(printer && o && printer.purpose === 'receipt', 'Comanda/impressora inválida');
     const text = receiptFor(s, o, printer.paper, !!p.reprint);
     // A conta de uma comanda aberta tem chave própria: imprimi-la não pode impedir o cupom da venda.

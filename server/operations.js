@@ -12,7 +12,7 @@ const check = (v, m) => {
 const int = (v, min = 0, max = 100000000) => Number.isSafeInteger(v) && v >= min && v <= max;
 const text = (v, max = 120) => typeof v === 'string' && v.trim() && v.length <= max;
 const find = (a, key, val) => {
-  const x = a.find((i) => i[key] === val);
+  const x = a.findLast((i) => i[key] === val);
   check(x, 'Registro não encontrado');
   return x;
 };

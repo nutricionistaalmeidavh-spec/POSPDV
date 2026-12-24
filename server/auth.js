@@ -248,7 +248,7 @@ export const DEFAULT_CASHIER_DISCOUNT_PCT = 10;
 export function approvalNeeded(s, action, data) {
   if (action === 'cash.close' && s.settings.cashCloseApproval === true)
     return 'Fechamento exige aprovação do administrador';
-  const o = s.orders.find((x) => x.id === data?.id);
+  const o = s.orders.findLast((x) => x.id === data?.id);
   if (!o) return null;
   if (action === 'order.discount') {
     const pct = Number.isFinite(s.settings?.cashierDiscountPct)
