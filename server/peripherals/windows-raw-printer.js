@@ -29,10 +29,12 @@ public static class PospdvRawSpool {
  public static extern bool WritePrinter(IntPtr handle, byte[] bytes, int length, out int written);
  public static void Print(string name, byte[] data) {
   IntPtr handle=IntPtr.Zero;
-  if(!OpenPrinter(name,out handle,IntPtr.Zero))throw new Win32Exception(Marshal.GetLastWin32Error());
+  if(!OpenPrinter(name,out handle,IntPtr.Zero))
+   throw new Exception("PDV_NAO_ENVIADO "+new Win32Exception(Marshal.GetLastWin32Error()).Message);
   bool started=false, page=false;
   try {
-   if(StartDocPrinter(handle,1,new DOC_INFO_1())==0)throw new Win32Exception(Marshal.GetLastWin32Error());
+   if(StartDocPrinter(handle,1,new DOC_INFO_1())==0)
+    throw new Exception("PDV_NAO_ENVIADO "+new Win32Exception(Marshal.GetLastWin32Error()).Message);
    started=true;
    if(!StartPagePrinter(handle))throw new Win32Exception(Marshal.GetLastWin32Error());
    page=true;
@@ -83,11 +85,16 @@ export async function transmitWindowsRaw(printerName, bytes) {
       stderr = (stderr + chunk).slice(-1000);
     });
     child.on('error', settle);
-    child.on('close', (code) =>
-      settle(
-        code === 0 ? null : new Error('Fila de impressão Windows recusou o recibo: ' + stderr.slice(0, 300)),
-      ),
-    );
+    child.on('close', (code) => {
+      if (code === 0) return settle();
+      const unsent = /PDV_NAO_ENVIADO/.test(stderr);
+      const error = new Error(
+        unsent
+          ? 'A impressora "' + printerName + '" não está disponível no Windows. Confira cabo, energia e nome.'
+          : 'Fila de impressão Windows recusou o recibo: ' + stderr.slice(0, 300),
+      );
+      settle(unsent ? Object.assign(error, { notSent: true }) : error);
+    });
     child.stdin.on('error', () => {}); // avoid unhandled EPIPE when a queue fails early
     child.stdin.end(JSON.stringify({ printer: printerName, bytes: bytes.toString('base64') }));
   });

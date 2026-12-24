@@ -12,6 +12,11 @@ const labels = {
   delivered: 'Concluído',
   cancelled: 'Cancelado',
 };
+// Retirada vendida direto no caixa não passa pelo fluxo de entrega.
+const statusOf = (o) =>
+  labels[o.delivery?.status] ||
+  { paid: 'Pago no caixa', cancelled: 'Cancelado' }[o.status] ||
+  'Completar dados';
 const list = () => snapshot.orders.filter((o) => ['Delivery', 'Retirada'].includes(o.channel));
 async function refresh() {
   snapshot = await load();
@@ -36,7 +41,7 @@ function render() {
       '<br><small>' +
       escape(o.channel) +
       '</small></td><td><span class="tag">' +
-      escape(labels[o.delivery?.status] || 'Sem dados') +
+      escape(statusOf(o)) +
       '</span></td><td>' +
       money(o.total) +
       '</td>';
@@ -88,6 +93,7 @@ function render() {
     const row = document.createElement('div');
     row.className = 'detail-line';
     const label = document.createElement('span');
+    label.className = 'grow';
     label.textContent = c.name + ' · ' + c.phone + ' · ' + (c.address || 'Sem endereço');
     row.append(
       label,
@@ -190,7 +196,8 @@ async function showHistory(c) {
         ' · ' +
         new Date(o.at).toLocaleDateString('pt-BR') +
         ' · ' +
-        o.status +
+        ({ paid: 'Pago', open: 'Em aberto', cancelled: 'Cancelado', merged: 'Unida a outra' }[o.status] ||
+          o.status) +
         ' · ' +
         money(o.total - o.returned) +
         ' · ' +
@@ -227,7 +234,7 @@ function detail(o) {
     ' · ' +
     escape(o.channel) +
     '</p><div class="detail-line">Status <b>' +
-    escape(labels[v.status] || 'Sem dados') +
+    escape(statusOf(o)) +
     '</b></div><div class="detail-line">Endereço <b>' +
     escape(v.address || '—') +
     '</b></div><div class="detail-line">Telefone <b>' +

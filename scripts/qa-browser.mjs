@@ -96,8 +96,10 @@ try {
     (p) => p.name === 'Suco natural',
   );
   assert.equal(juice.stockQty, 12);
-  assert.ok(juice.image.length > 65536);
-  assert.ok(juice.image.length <= 400000);
+  const picture = await fetch(base + juice.image);
+  assert.equal(picture.headers.get('content-type'), 'image/jpeg');
+  const photoBytes = (await picture.arrayBuffer()).byteLength;
+  assert.ok(photoBytes > 49000 && photoBytes <= 300000);
   await page.goto(base + '/financeiro.html');
   await page.getByRole('button', { name: 'Abrir caixa' }).click();
   await page.locator('#cash-form input[name=amount]').fill('100');
@@ -147,6 +149,8 @@ try {
   const [xlsx] = await Promise.all([page.waitForEvent('download'), page.locator('#xlsx').click()]);
   assert.equal(xlsx.suggestedFilename(), 'POSPDV-relatorio.xlsx');
   await page.goto(base + '/configuracoes.html');
+  const tab = (name) => page.getByRole('tab', { name, exact: true }).click();
+  await tab('Rede e aparelhos');
   await page.getByText('Rede local HTTPS/WSS', { exact: true }).waitFor();
   const toggle = page.getByRole('button', { name: 'Recolher Rede local HTTPS/WSS' });
   await toggle.click();
@@ -159,11 +163,14 @@ try {
   await page.locator('#setup-next').click();
   await page.locator('#setup-title').getByText('Conectar dispositivo · 3/3').waitFor();
   await page.locator('#setup-close').click();
+  await tab('Loja');
   await page.locator('#business-form input[name=name]').fill('Restaurante QA');
   await page.locator('#business-form').getByRole('button', { name: 'Salvar identidade' }).click();
   await page.getByText('Identidade salva.', { exact: true }).waitFor();
+  await tab('Backup');
   await page.locator('#backup-now').click();
-  await page.getByText('Histórico atualizado.', { exact: false }).waitFor();
+  await page.getByText('Cópia de hoje criada', { exact: false }).waitFor();
+  await tab('Rede e aparelhos');
   await page.locator('#device-form input[name=name]').fill('Cozinha 1');
   await page.locator('#device-form select[name=role]').selectOption('kitchen');
   await page.getByRole('button', { name: 'Criar credencial' }).click();

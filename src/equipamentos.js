@@ -1,33 +1,21 @@
 import { $, load, act, feedback, locked, money, escape, button, metric, livePage } from './ui.js';
 import { printLabels } from './labels.js';
-import { promptDialog } from './dialogs.js';
+import { confirmDialog, promptDialog } from './dialogs.js';
+import { browserPrint, hardware, openDrawer } from './receipt-actions.js';
 let snapshot,
   config,
   editing = null,
   initialized = false;
-const purpose = { receipt: 'Caixa', station: 'Produção', delivery: 'Delivery' },
+const links = { windows: 'Windows / USB', tcp: 'Rede', serial: 'Serial' },
+  purpose = { receipt: 'Caixa', station: 'Produção', delivery: 'Delivery' },
   states = {
     pending: 'Na fila',
     sending: 'Enviando',
-    sent: 'Entregue ao transporte',
-    uncertain: 'Indeterminado',
+    sent: 'Enviado',
+    uncertain: 'Conferir papel',
+    failed: 'Não enviado',
     resolved: 'Encerrado',
   };
-async function hardware(path = '', data) {
-  const r = await fetch(
-    '/api/hardware' + path,
-    data === undefined
-      ? {}
-      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) },
-  );
-  if (r.status === 401) {
-    location.replace('/login.html');
-    throw Error('Sessão encerrada');
-  }
-  const v = await r.json();
-  if (!r.ok) throw Error(v.error);
-  return v;
-}
 function options(el, items, label, initial) {
   const current = el.value || initial || '';
   el.replaceChildren(new Option(label, ''), ...items.map(([id, name]) => new Option(name, id)));
@@ -70,6 +58,7 @@ function fillScale() {
     form.elements[k].value = v;
   form.elements.drawerCashier.checked = !!s.drawerCashier;
   form.elements.drawerAuto.checked = !!s.drawerAuto;
+  form.elements.reprintCashier.checked = !!s.reprintCashier;
 }
 function updateTransport() {
   const f = $('printer-form'),
@@ -79,6 +68,13 @@ function updateTransport() {
   f.elements.host.required = t === 'tcp';
   f.elements.queue.required = t === 'windows';
   f.elements.path.required = t === 'serial';
+}
+async function listQueues() {
+  const { queues } = await hardware('/queues');
+  $('queues').replaceChildren(...queues.map((p) => new Option(p)));
+  const input = $('printer-form').elements.queue;
+  if (!input.value && queues.length) input.value = queues[0];
+  return queues;
 }
 function edit(p) {
   editing = p?.id || null;
@@ -117,7 +113,7 @@ function profiles() {
       escape(purpose[p.purpose] || p.purpose) +
       (p.station ? ' · ' + escape(p.station) : '') +
       '</td><td>' +
-      escape(p.transport) +
+      escape(links[p.transport] || p.transport) +
       ' / ' +
       escape(p.paper) +
       '</td><td>' +
@@ -130,10 +126,11 @@ function profiles() {
         'Teste',
         locked(async () => {
           await act('print.test', { printerId: p.id });
-          feedback('Teste colocado na fila.');
+          feedback('Teste enviado. Veja o resultado na aba Fila.');
         }),
       ),
     );
+    if (p.drawer && p.active) cell.append(button('Testar gaveta', locked(openDrawer)));
     tr.append(cell);
     tbody.append(tr);
   }
@@ -147,7 +144,7 @@ async function refresh() {
   $('metrics').innerHTML =
     metric('Impressoras', config.printers.filter((x) => x.active).length) +
     metric('Na fila', jobs.filter((x) => ['pending', 'sending'].includes(x.status)).length) +
-    metric('Indeterminados', jobs.filter((x) => x.status === 'uncertain').length, true) +
+    metric('Não impressos', jobs.filter((x) => ['uncertain', 'failed'].includes(x.status)).length, true) +
     metric('Balança', config.scaleStatus.connected ? 'Conectada' : 'Desconectada');
   const prev = sessionStorage.getItem('pospdv-print-order');
   options(
@@ -188,6 +185,7 @@ async function refresh() {
     if (!initialized) {
       fillScale();
       updateTransport();
+      listQueues().catch(() => {});
       initialized = true;
     }
   }
@@ -208,6 +206,23 @@ async function refresh() {
       j.attempts +
       '</td>';
     const a = document.createElement('td');
+    if (admin && j.status === 'failed')
+      a.append(
+        button(
+          'Reenviar',
+          locked(async () => {
+            await act('print.retry', { id: j.id });
+            await refresh();
+          }),
+        ),
+        button(
+          'Descartar',
+          locked(async () => {
+            await act('print.resolve', { id: j.id, reason: 'Descartado antes do envio' });
+            await refresh();
+          }),
+        ),
+      );
     if (admin && j.status === 'uncertain') {
       a.append(
         button(
@@ -236,7 +251,11 @@ async function refresh() {
     tbody.append(tr);
   }
 }
-$('printer-form').elements.transport.onchange = $('printer-form').elements.purpose.onchange = updateTransport;
+$('printer-form').elements.purpose.onchange = updateTransport;
+$('printer-form').elements.transport.onchange = () => {
+  updateTransport();
+  if ($('printer-form').elements.transport.value === 'windows') listQueues().catch(() => {});
+};
 $('new-printer').onclick = () => edit(null);
 $('printer-form').onsubmit = locked(async (e) => {
   const f = e.target,
@@ -260,9 +279,47 @@ $('list-ports').onclick = locked(async () => {
   feedback(ports.length + ' porta(s) detectada(s).');
 });
 $('list-queues').onclick = locked(async () => {
-  const { queues } = await hardware('/queues');
-  $('queues').replaceChildren(...queues.map((p) => new Option(p)));
-  feedback(queues.length + ' fila(s) detectada(s).');
+  const queues = await listQueues();
+  feedback(
+    queues.length
+      ? queues.length + ' impressora(s) encontrada(s) no Windows.'
+      : 'Nenhuma impressora instalada no Windows. Instale o driver do fabricante e tente de novo.',
+    !queues.length,
+  );
+});
+$('detect-scale').onclick = locked(async () => {
+  const out = $('detect-result');
+  out.textContent = 'Procurando… pode levar até um minuto. Mantenha o produto no prato.';
+  try {
+    const r = await hardware('/scale/detect', {});
+    if (!r.found) {
+      out.textContent = r.ports
+        ? 'Nenhuma balança respondeu em ' +
+          r.ports +
+          ' porta(s). Confira cabo, energia e se há peso no prato. Se a marca for outra, ajuste os campos abaixo.'
+        : 'O Windows não mostra nenhuma porta COM livre. Confira o cabo ou o driver do adaptador USB.';
+      return;
+    }
+    const weight = (r.grams / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 3 });
+    out.textContent = 'Encontrada em ' + r.config.path + ': ' + weight + ' kg.';
+    const right = await confirmDialog('O visor da balança mostra ' + weight + ' kg?', {
+      title: 'Balança encontrada',
+      ok: 'Sim, usar esta',
+      cancel: 'Não',
+    });
+    if (!right) {
+      out.textContent =
+        'Peso diferente do visor: ajuste o divisor ou o protocolo nos campos abaixo antes de vender por peso.';
+      return;
+    }
+    const f = $('scale-form');
+    for (const k of ['path', 'baud', 'protocol', 'divisor', 'dataBits', 'stopBits', 'parity'])
+      f.elements[k].value = r.config[k];
+    f.requestSubmit();
+    out.textContent = 'Balança pronta. No caixa, produtos por quilo já leem o peso sozinhos.';
+  } catch (e) {
+    out.textContent = 'Não foi possível procurar: ' + e.message;
+  }
 });
 $('scale-form').onsubmit = locked(async (e) => {
   const f = e.target,
@@ -285,6 +342,7 @@ $('scale-form').onsubmit = locked(async (e) => {
     drawerOff: Number(v.drawerOff),
     drawerCashier: f.elements.drawerCashier.checked,
     drawerAuto: f.elements.drawerAuto.checked,
+    reprintCashier: f.elements.reprintCashier.checked,
   });
   await hardware('/scale/disconnect', {});
   await refresh();
@@ -327,41 +385,12 @@ async function queue(reprint = false) {
 }
 $('raw-print').onclick = locked(() => queue());
 $('reprint').onclick = locked(() => queue(true));
-$('drawer').onclick = locked(async () => {
-  if (confirm('Acionar a gaveta conectada?')) {
-    await hardware('/drawer', {});
-    feedback('Acionamento colocado na fila.');
-  }
+$('drawer').onclick = locked(openDrawer);
+$('preview').onclick = locked(async () => {
+  const o = order();
+  if (!o) throw Error('Selecione comanda');
+  await browserPrint(o.id);
 });
-$('preview').onclick = () => {
-  try {
-    const o = order();
-    if (!o) throw Error('Selecione comanda');
-    const w = window.open('', '_blank');
-    if (!w) throw Error('Permita a janela de impressão');
-    const format = config.printers.find((p) => p.id === $('receipt-printer').value)?.paper || '80mm',
-      style = w.document.createElement('style');
-    style.textContent =
-      format === 'a4-half'
-        ? '@page{size:A4;margin:8mm}pre{max-height:148mm;font:9pt monospace;white-space:pre-wrap}'
-        : '@page{margin:2mm}pre{width:' +
-          (format === '58mm' ? 48 : 72) +
-          'mm;font:10pt monospace;white-space:pre-wrap}';
-    w.document.head.append(style);
-    const pre = w.document.createElement('pre');
-    pre.textContent = [
-      'POSPDV — NÃO FISCAL',
-      'Comanda #' + o.number,
-      ...o.items.map((i) => i.qty + ' × ' + i.name + ' ' + money(i.total)),
-      'TOTAL ' + money(o.total),
-      o.status === 'paid' ? 'PAGO' : 'EM ABERTO',
-    ].join('\n');
-    w.document.body.append(pre);
-    w.print();
-  } catch (e) {
-    feedback(e.message, true);
-  }
-};
 $('label-form').onsubmit = (e) => {
   e.preventDefault();
   try {

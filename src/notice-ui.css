@@ -96,7 +96,7 @@
 }
 .notice-panel .notice-item {
   padding: 16px 18px;
-  border-bottom: 1px solid #edf0f5;
+  border-bottom: 1px solid #eeeeee;
 }
 .notice-panel .notice-item[data-unread='true'] {
   background: #f5f7fb;

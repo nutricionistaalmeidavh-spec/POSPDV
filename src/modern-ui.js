@@ -1,4 +1,5 @@
 import { preferences } from './platform.js';
+import { installTabs } from './tabs.js';
 const routes = {
   'index.html': 'M3 3h2l3 13h11l2-9H6 M9 21h.01 M18 21h.01',
   'catalogo.html': 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10',
@@ -242,7 +243,7 @@ function cards() {
     const heading = panel.querySelector(':scope > h2');
     if (!heading) continue;
     const title = heading.textContent.trim();
-    const key = 'pospdv-card:' + current + ':' + i;
+    const key = 'pospdv-card:' + current + ':' + title;
     const head = document.createElement('div');
     head.className = 'collapse-head';
     const body = document.createElement('div');
@@ -277,6 +278,8 @@ function cards() {
     document.querySelector('.page-head').after(input);
     input.addEventListener('input', () => {
       const q = input.value.trim().toLocaleLowerCase('pt-BR');
+      // A busca vale para todas as abas.
+      document.body.classList.toggle('tabs-searching', !!q);
       for (const panel of document.querySelectorAll('.collapsible-panel')) {
         panel.hidden = !panel.textContent.toLocaleLowerCase('pt-BR').includes(q);
       }
@@ -286,6 +289,13 @@ function cards() {
 sidebar();
 contextualHelp();
 cards();
+const tabbed = {
+  'configuracoes.html': '.setup-overview',
+  'financeiro.html': '#metrics',
+  'delivery.html': '#metrics',
+  'equipamentos.html': '#metrics',
+}[location.pathname.split('/').pop()];
+if (tabbed) installTabs({ after: document.querySelector(tabbed), key: 'pospdv-tab:' + location.pathname });
 
 function applyBusiness(business) {
   if (!business) return;

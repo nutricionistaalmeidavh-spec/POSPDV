@@ -52,8 +52,8 @@ try {
   const pending = page.waitForResponse(
     (r) => r.url().endsWith('/api/command') && r.request().postDataJSON().action === 'order.pay',
   );
-  page.once('dialog', (dialog) => dialog.accept());
   await checkout.getByRole('button', { name: 'Conferir e receber' }).click();
+  await page.locator('dialog.app-confirm [value=ok]').click();
   assert.equal((await pending).status(), 200);
   let state = await read();
   assert.equal(state.orders.find((o) => o.status === 'paid').total, 500);
@@ -70,8 +70,8 @@ try {
   const quickPayment = page.waitForResponse(
     (r) => r.url().endsWith('/api/command') && r.request().postDataJSON().action === 'order.pay',
   );
-  page.once('dialog', (dialog) => dialog.accept());
   await paymentPrompt.getByRole('button', { name: 'Conferir e receber' }).click();
+  await page.locator('dialog.app-confirm [value=ok]').click();
   assert.equal((await quickPayment).status(), 200);
   state = await read();
   assert.equal(state.orders.filter((o) => o.status === 'paid').length, 2);
@@ -106,7 +106,6 @@ try {
   const manualPrint = page.waitForResponse(
     (r) => r.url().endsWith('/api/hardware/print') && r.request().method() === 'POST',
   );
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('button[data-k="F11"]').click();
   assert.equal((await manualPrint).status(), 200);
   state = await read();

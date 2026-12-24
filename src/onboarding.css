@@ -3,7 +3,7 @@
 .ob-welcome,
 .ob-center {
   --ob-accent: #c84b12;
-  --ob-border: #d9dce2;
+  --ob-border: #dddddd;
   color: #20242b;
   font:
     14px/1.45 system-ui,
@@ -22,7 +22,7 @@
   font-weight: 600;
 }
 .ob-button:hover {
-  background: #f1f3f5;
+  background: #eeeeee;
 }
 .ob-button:focus-visible,
 #pospdv-help-center:focus-visible {
@@ -169,4 +169,15 @@ body > #pospdv-help-center {
     content: 'Ajuda';
     font-size: 13px;
   }
+}
+/* Boas-vindas no pé do cupom, onde não cobre itens, busca nem totais. */
+@media (min-width: 761px) {
+  .ob-welcome {
+    top: auto;
+    bottom: 206px;
+  }
+}
+/* Com venda em andamento, as boas-vindas esperam o cupom esvaziar. */
+body:has(#itens tr) .ob-welcome {
+  display: none;
 }

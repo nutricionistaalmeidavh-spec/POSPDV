@@ -1,4 +1,5 @@
 import { offerPairing } from './pairing.js';
+import { toast } from './toast.js';
 import { startLive } from './realtime.js';
 import { money, escape } from './api.js';
 const $ = (id) => document.getElementById(id);
@@ -62,7 +63,7 @@ function run(fn) {
       await refresh();
     } catch (err) {
       msg(err.message, true);
-      if ($('item-dialog').open) alert(err.message);
+      if ($('item-dialog').open) toast(err.message, { error: true });
     } finally {
       busy = false;
     }

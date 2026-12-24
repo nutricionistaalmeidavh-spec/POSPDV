@@ -1,4 +1,5 @@
 import { money } from './api.js';
+import { toast } from './toast.js';
 
 function dialog(title, html, fill) {
   const d = document.createElement('dialog');
@@ -44,7 +45,7 @@ export async function chooseFavorites(products, existing) {
         input.onchange = () => {
           if (f.querySelectorAll('input:checked').length > 8) {
             input.checked = false;
-            alert('Escolha até 8 favoritos.');
+            toast('Escolha até 8 favoritos.', { error: true });
           }
         };
         label.append(input, document.createTextNode(' ' + p.name + ' — ' + money(p.price)));
@@ -61,8 +62,12 @@ export async function quickProduct(code = '') {
       '<label class="field">Código (opcional)<input name="code" maxlength="50" /></label>' +
       '<label class="field">Preço (R$)<input name="price" type="number" min="0" step=".01" required /></label>' +
       '<label class="field">Quantidade disponível<input name="qty" type="number" min="0" step="1" required /></label>' +
+      '<label class="check"><input type="checkbox" name="untracked" /> Não controlar quantidade (usa ficha técnica ou é ilimitado)</label>' +
       '<label class="field">Estação<select name="station"><option>Chapa</option><option>Fritura</option><option>Bebidas</option><option>Nenhum</option></select></label>',
-    (f) => (f.elements.code.value = code),
+    (f) => {
+      f.elements.code.value = code;
+      f.elements.untracked.onchange = () => (f.elements.qty.disabled = f.elements.untracked.checked);
+    },
   );
   if (!value) return null;
   return {
@@ -70,7 +75,7 @@ export async function quickProduct(code = '') {
     name: value.name,
     code: value.code,
     price: Math.round(Number(value.price) * 100),
-    stockQty: Number(value.qty),
+    ...(value.untracked ? { stockMode: 'none' } : { stockQty: Number(value.qty) }),
     station: value.station,
     saleUnit: 'un',
   };

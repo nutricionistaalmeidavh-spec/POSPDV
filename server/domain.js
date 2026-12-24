@@ -9,7 +9,7 @@ import { checkout, itemBalances } from '../src/checkout-model.js';
 import { promotionDiscounts, activePromotions } from '../src/promotions.js';
 import { deviceOperation } from './devices.js';
 import { userOperation } from './auth.js';
-import { enqueueTicket, enqueueReceipt, printOperation } from './peripherals/queue.js';
+import { enqueueDrawer, enqueueTicket, enqueueReceipt, printOperation } from './peripherals/queue.js';
 import { resolveWeightedLabel } from './peripherals/scale.js';
 import { canonicalLabel, categoriesOf, phoneKey, stationsOf } from './canonical.js';
 import {
@@ -128,6 +128,12 @@ function dispatch(s, o, now) {
     s.tickets.push(ticket);
     enqueueTicket(s, ticket, now);
   }
+}
+// Sangria e suprimento mexem no dinheiro: a gaveta abre junto, se a abertura automática estiver ligada.
+function cashDrawer(s, action, out, now) {
+  if (action === 'cash.move')
+    enqueueDrawer(s, now, out.kind === 'withdrawal' ? 'Sangria' : 'Suprimento', { cashMoveId: out.id });
+  return out;
 }
 export function board(s, now = Date.now(), limit = 360000) {
   const orders = new Map(
@@ -898,7 +904,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
           : action.startsWith('user.')
             ? userOperation(s, action, p, now)
             : action.startsWith('cash.') || action.startsWith('finance.')
-              ? finance(s, action, p, now)
+              ? cashDrawer(s, action, finance(s, action, p, now), now)
               : action.startsWith('device.') || action.startsWith('settings.')
                 ? deviceOperation(s, action, p, now)
                 : operation(s, action, p, now);

@@ -3,6 +3,7 @@ import { confirmPix } from './pix-dialog.js';
 import { returnPreview } from './returns-model.js';
 import { itemBalances } from './checkout-model.js';
 import { advancedPayment } from './checkout-ui.js';
+import { afterSale, printReceipt } from './receipt-actions.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape, openCash } from './ui.js';
 import { searchOrders } from './api.js';
 import { filterOrders, tableView, cents } from './ui-model.js';
@@ -181,6 +182,8 @@ function detail(o) {
       ),
     );
   }
+  if (o.items.length && ['open', 'paid'].includes(o.status))
+    d.append(button(o.status === 'paid' ? 'Imprimir cupom' : 'Imprimir conta', () => printReceipt(o.id)));
   if (o.reason)
     d.insertAdjacentHTML('beforeend', '<p class="danger-text">Motivo: ' + escape(o.reason) + '</p>');
   if (o.status === 'paid' && snapshot.actor?.role === 'admin') {
@@ -229,7 +232,7 @@ function detail(o) {
           if (!checkout) return;
           await act('order.pay', { id: current.id, checkout });
           await refresh();
-          feedback('Pagamento registrado.');
+          void afterSale(current.id, { admin: snapshot.actor?.role === 'admin' });
         }),
       ),
       button(
@@ -650,7 +653,8 @@ $('pay-form').onsubmit = locked(async (e) => {
   });
   $('pay-dialog').close();
   await refresh();
-  feedback('Pagamento registrado.');
+  if (partial) feedback('Pagamento parcial registrado.');
+  else void afterSale(payOrder.id, { admin: snapshot.actor?.role === 'admin' });
 });
 $('cancel-form').onsubmit = locked(async (e) => {
   e.preventDefault();

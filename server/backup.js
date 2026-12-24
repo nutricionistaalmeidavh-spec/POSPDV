@@ -317,7 +317,7 @@ export function validateBackup(b) {
     assert(
       s.printJobs.every(
         (j) =>
-          ['pending', 'sending', 'sent', 'uncertain', 'resolved'].includes(j.status) &&
+          ['pending', 'sending', 'sent', 'uncertain', 'failed', 'resolved'].includes(j.status) &&
           j.printer &&
           typeof j.text === 'string',
       ),

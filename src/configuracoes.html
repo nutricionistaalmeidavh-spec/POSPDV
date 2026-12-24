@@ -54,236 +54,295 @@
             ><button type="button" class="btn" id="setup-hardware">Configurar equipamentos</button>
           </div>
         </section>
-        <section class="panel" style="margin-bottom: 14px">
-          <h2>Usuários locais</h2>
-          <form id="user-form">
-            <div class="formrow">
-              <label class="field">Nome<input name="name" required maxlength="120" /></label
-              ><label class="field"
-                >Login<input name="username" required minlength="3" maxlength="40" /></label
-              ><label class="field"
-                >Senha<input
-                  name="password"
-                  type="password"
-                  required
-                  minlength="10"
-                  maxlength="128"
-                  autocomplete="new-password" /></label
-              ><label class="field"
-                >Perfil<select name="role">
-                  <option value="cashier">Caixa</option>
-                  <option value="manager">Gerente</option>
-                  <option value="admin">Administrador</option>
-                </select></label
-              ><button class="btn primary">Criar usuário</button>
-            </div>
-          </form>
-          <div id="local-users"></div>
-          <h2>Controles administrativos</h2>
-          <form id="admin-controls">
-            <label class="field"
-              >Comissão do garçom sobre vendas (%)<input
-                name="commission"
-                type="number"
-                min="0"
-                max="100"
-                step=".01"
-                value="0"
-                required
-            /></label>
-            <label
-              ><input name="closeApproval" type="checkbox" /> Exigir aprovação do administrador para fechar o
-              caixa</label
-            >
-            <button class="btn primary">Salvar controles</button>
-          </form>
-          <button type="button" class="btn" id="admin-audit">Auditoria de operações</button>
-          <button type="button" class="btn" id="admin-diagnostics">Diagnóstico local</button>
-          <div id="admin-output"></div>
-          <form id="service-form" style="margin-top: 18px">
-            <div class="formrow">
+        <div class="settings-grid">
+          <section class="panel" data-tab="Loja">
+            <h2>Identidade do estabelecimento</h2>
+            <form id="business-form">
+              <label class="field">Nome<input name="name" maxlength="80" required /></label>
+              <label class="field">Telefone<input name="phone" maxlength="40" /></label>
+              <label class="field">Endereço<input name="address" maxlength="200" /></label>
               <label class="field"
-                >Taxa de serviço (%)<input
-                  name="servicePercent"
+                >Tema<select name="theme">
+                  <option value="orange">Laranja POSPDV</option>
+                  <option value="amber">Âmbar</option>
+                  <option value="terracotta">Terracota</option>
+                </select></label
+              >
+              <img id="business-logo" alt="Logo do estabelecimento" width="84" hidden />
+              <label class="field"
+                >Logo (PNG, JPG ou WebP)<input
+                  name="logo"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+              /></label>
+              <button class="btn" id="remove-logo" type="button">Remover logo</button>
+              <button class="btn primary">Salvar identidade</button>
+            </form>
+          </section>
+          <section class="panel" data-tab="Loja">
+            <h2>Custos variáveis e BI</h2>
+            <form id="analytics-form">
+              <label><input type="checkbox" name="enabled" /> Considerar percentual adicional estimado</label>
+              <label class="field"
+                >Custos variáveis adicionais (%)<input
+                  name="percent"
                   type="number"
                   min="0"
                   max="100"
                   step="0.01"
-                  required /></label
-              ><label class="field"
-                >Distribuição<select name="serviceMode">
-                  <option value="individual">Integral ao responsável</option>
-                  <option value="proportional">Proporcional aos itens lançados</option>
-                  <option value="collective">Igual entre garçons ativos</option>
-                </select></label
-              >
-              <button class="btn">Salvar taxa</button>
-            </div>
-            <p class="muted">
-              Use 10% ou o percentual desejado. Zero desativa. Cobrança facultativa ao cliente.
-            </p>
-          </form>
-          <form id="cashier-form" style="margin-top: 18px">
-            <div class="formrow">
-              <label class="field"
-                >Desconto máximo do caixa sem aprovação (%)<input
-                  name="cashierDiscountPct"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  required /></label
-              ><button class="btn">Salvar limite</button>
-            </div>
-            <p class="muted">
-              Acima do limite, e para cancelar pedido já enviado à cozinha, o caixa precisa da senha de um
-              administrador.
-            </p>
-          </form>
-          <p class="muted">
-            Caixa possui acesso operacional; relatórios, configurações, estoque e administração ficam
-            restritos ao administrador.
-          </p>
-        </section>
-        <section class="panel" style="margin-bottom: 14px">
-          <h2>Promoções automáticas</h2>
-          <p>
-            Cadastre preços por quantidade ou combinações de produtos. A melhor opção é aplicada à comanda.
-          </p>
-          <button type="button" class="btn primary" id="promotion-new">+ Nova promoção</button>
-          <div id="promotion-list"></div>
-          <dialog id="promotion-dialog">
-            <form id="promotion-form">
-              <h2>Configurar promoção</h2>
-              <label class="field">Nome<input name="name" maxlength="120" required /></label>
-              <label class="field"
-                >Tipo<select name="kind">
-                  <option value="quantity">Quantidade do mesmo produto</option>
-                  <option value="bundle">Kit de produtos diferentes</option>
-                  <option value="weight">Preço por kg a partir de um peso</option>
-                  <option value="custom">Quantidade de produto com adicionais</option>
-                </select></label
-              >
-              <div id="promotion-items"></div>
-              <button type="button" class="btn" id="promotion-add-item">+ Produto</button>
-              <label class="field"
-                >Preço do conjunto (R$)<input name="price" type="number" min=".01" step=".01" required
+                  value="0"
               /></label>
+              <p class="muted">
+                Inclua taxas, embalagem e comissões que não estejam no CMV. A engenharia do cardápio aplica
+                este percentual à receita após descontos; é estimativa, não lucro contábil.
+              </p>
+              <button class="btn primary">Salvar critérios</button>
+            </form>
+          </section>
+          <section class="panel" data-tab="Equipe">
+            <h2>Usuários locais</h2>
+            <form id="user-form">
+              <div class="formrow">
+                <label class="field">Nome<input name="name" required maxlength="120" /></label
+                ><label class="field"
+                  >Login<input name="username" required minlength="3" maxlength="40" /></label
+                ><label class="field"
+                  >Senha<input
+                    name="password"
+                    type="password"
+                    required
+                    minlength="10"
+                    maxlength="128"
+                    autocomplete="new-password" /></label
+                ><label class="field"
+                  >Perfil<select name="role">
+                    <option value="cashier">Caixa</option>
+                    <option value="manager">Gerente</option>
+                    <option value="admin">Administrador</option>
+                  </select></label
+                ><button class="btn primary">Criar usuário</button>
+              </div>
+            </form>
+            <div id="local-users"></div>
+            <p class="muted">
+              Caixa possui acesso operacional; relatórios, configurações, estoque e administração ficam
+              restritos ao administrador.
+            </p>
+          </section>
+          <section class="panel" data-tab="Equipe">
+            <h2>Controles administrativos</h2>
+            <form id="admin-controls">
               <label class="field"
-                >Prioridade (desempate)<input
-                  name="priority"
+                >Comissão do garçom sobre vendas (%)<input
+                  name="commission"
                   type="number"
                   min="0"
                   max="100"
+                  step=".01"
                   value="0"
                   required
               /></label>
-              <p id="promotion-margin" role="status"></p>
-              <label><input type="checkbox" name="active" checked /> Ativa</label>
-              <label class="field"
-                >Dias do happy hour (opcional, 0=domingo, 6=sábado)<input name="days" placeholder="1,2,3,4,5"
-              /></label>
+              <label
+                ><input name="closeApproval" type="checkbox" /> Exigir aprovação do administrador para fechar
+                o caixa</label
+              >
+              <button class="btn primary">Salvar controles</button>
+            </form>
+            <button type="button" class="btn" id="admin-audit">Auditoria de operações</button>
+            <button type="button" class="btn" id="admin-diagnostics">Diagnóstico local</button>
+            <div id="admin-output"></div>
+            <form id="service-form" style="margin-top: 18px">
               <div class="formrow">
-                <label class="field">Início<input name="start" type="time" /></label>
-                <label class="field">Fim<input name="end" type="time" /></label>
+                <label class="field"
+                  >Taxa de serviço (%)<input
+                    name="servicePercent"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    required /></label
+                ><label class="field"
+                  >Distribuição<select name="serviceMode">
+                    <option value="individual">Integral ao responsável</option>
+                    <option value="proportional">Proporcional aos itens lançados</option>
+                    <option value="collective">Igual entre garçons ativos</option>
+                  </select></label
+                >
+                <button class="btn">Salvar taxa</button>
               </div>
               <p class="muted">
-                Promoções de peso usam preço por kg; adicionais são cobrados à parte. Kits não acumulam
-                desconto sobre a mesma unidade.
+                Use 10% ou o percentual desejado. Zero desativa. Cobrança facultativa ao cliente.
               </p>
+            </form>
+            <form id="cashier-form" style="margin-top: 18px">
+              <div class="formrow">
+                <label class="field"
+                  >Desconto máximo do caixa sem aprovação (%)<input
+                    name="cashierDiscountPct"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    required /></label
+                ><button class="btn">Salvar limite</button>
+              </div>
+              <p class="muted">
+                Acima do limite, e para cancelar pedido já enviado à cozinha, o caixa precisa da senha de um
+                administrador.
+              </p>
+            </form>
+          </section>
+          <section class="panel" data-tab="Vendas e caixa">
+            <h2>Promoções automáticas</h2>
+            <p>
+              Cadastre preços por quantidade ou combinações de produtos. A melhor opção é aplicada à comanda.
+            </p>
+            <button type="button" class="btn primary" id="promotion-new">+ Nova promoção</button>
+            <div id="promotion-list"></div>
+            <dialog id="promotion-dialog">
+              <form id="promotion-form">
+                <h2>Configurar promoção</h2>
+                <label class="field">Nome<input name="name" maxlength="120" required /></label>
+                <label class="field"
+                  >Tipo<select name="kind">
+                    <option value="quantity">Quantidade do mesmo produto</option>
+                    <option value="bundle">Kit de produtos diferentes</option>
+                    <option value="weight">Preço por kg a partir de um peso</option>
+                    <option value="custom">Quantidade de produto com adicionais</option>
+                  </select></label
+                >
+                <div id="promotion-items"></div>
+                <button type="button" class="btn" id="promotion-add-item">+ Produto</button>
+                <label class="field"
+                  >Preço do conjunto (R$)<input name="price" type="number" min=".01" step=".01" required
+                /></label>
+                <label class="field"
+                  >Prioridade (desempate)<input
+                    name="priority"
+                    type="number"
+                    min="0"
+                    max="100"
+                    value="0"
+                    required
+                /></label>
+                <p id="promotion-margin" role="status"></p>
+                <label><input type="checkbox" name="active" checked /> Ativa</label>
+                <label class="field"
+                  >Dias do happy hour (opcional, 0=domingo, 6=sábado)<input
+                    name="days"
+                    placeholder="1,2,3,4,5"
+                /></label>
+                <div class="formrow">
+                  <label class="field">Início<input name="start" type="time" /></label>
+                  <label class="field">Fim<input name="end" type="time" /></label>
+                </div>
+                <p class="muted">
+                  Promoções de peso usam preço por kg; adicionais são cobrados à parte. Kits não acumulam
+                  desconto sobre a mesma unidade.
+                </p>
+                <div class="actions">
+                  <button class="btn primary">Salvar promoção</button>
+                  <button type="button" class="btn" id="promotion-close">Cancelar</button>
+                </div>
+              </form>
+            </dialog>
+          </section>
+          <section class="panel" data-tab="Vendas e caixa">
+            <h2>Cardápio QR local</h2>
+            <label><input type="checkbox" id="public-menu-enabled" /> Liberar consulta na rede local</label>
+            <button type="button" class="btn" id="public-menu-save">Salvar</button>
+            <button type="button" class="btn" id="public-menu-qr">Gerar QR por mesa</button>
+            <div id="public-menu-result"></div>
+          </section>
+          <section class="panel" data-tab="Vendas e caixa">
+            <h2>Caixas independentes</h2>
+            <form id="multi-cash-form">
+              <label
+                ><input type="checkbox" name="enabled" /> Um terminal lógico por operador autenticado</label
+              >
+              <label
+                ><input type="checkbox" name="lan" /> Permitir terminais de caixa via HTTPS na rede
+                local</label
+              >
+              <p class="muted">
+                Feche todos os turnos para trocar a política. Use contas distintas para caixas simultâneos. A
+                rede HTTPS e o certificado devem estar configurados; acesse o endereço local do servidor no
+                terminal. A administração permanece local.
+              </p>
+              <button class="btn primary">Salvar política</button>
+            </form>
+          </section>
+          <section class="panel" data-tab="Vendas e caixa">
+            <h2>Fechamento cego</h2>
+            <form id="blind-cash-form">
+              <label
+                ><input type="checkbox" name="enabled" /> Exigir contagem por forma de pagamento sem exibir
+                saldo esperado ao caixa</label
+              >
+              <p class="muted">
+                Aplica-se a novos turnos. O administrador pode consultar os valores gerenciais.
+              </p>
+              <button class="btn primary">Salvar política de caixa</button>
+            </form>
+          </section>
+          <section class="panel" data-tab="Pagamentos">
+            <h2>Taxas e juros de cartão</h2>
+            <form id="payment-fees-form">
+              <p>Taxas aplicadas no pagamento avançado. Percentual e valor fixo por forma de cartão.</p>
+              <div class="formrow">
+                <label class="field"
+                  >Crédito (%)<input name="creditBps" type="number" min="0" max="100" step=".01" required
+                /></label>
+                <label class="field"
+                  >Crédito fixo (R$)<input name="creditFixed" type="number" min="0" step=".01" required
+                /></label>
+                <label><input type="checkbox" name="creditPassed" /> Repassar ao cliente</label>
+              </div>
+              <div class="formrow">
+                <label class="field"
+                  >Débito (%)<input name="debitBps" type="number" min="0" max="100" step=".01" required
+                /></label>
+                <label class="field"
+                  >Débito fixo (R$)<input name="debitFixed" type="number" min="0" step=".01" required
+                /></label>
+                <label><input type="checkbox" name="debitPassed" /> Repassar ao cliente</label>
+              </div>
+              <details>
+                <summary>Taxas e juros por número de parcelas (2–12x)</summary>
+                <p class="muted">
+                  O percentual é sobre o valor total no crédito. A previsão assume repasses mensais a partir
+                  do próximo mês.
+                </p>
+                <div id="credit-plan-fields"></div>
+              </details>
+              <button class="btn primary">Salvar taxas de cartão</button>
+            </form>
+          </section>
+          <section class="panel" data-tab="Pagamentos">
+            <h2>Recebimento Pix</h2>
+            <p>Gere QR Code local. O recebimento continua sujeito à conferência manual no banco.</p>
+            <form id="pix-form">
+              <div class="formrow">
+                <label class="field"
+                  >Tipo de chave<select name="type">
+                    <option value="cpf">CPF</option>
+                    <option value="cnpj">CNPJ</option>
+                    <option value="phone">Telefone</option>
+                    <option value="email">E-mail</option>
+                    <option value="random">Chave aleatória</option>
+                  </select></label
+                >
+                <label class="field">Chave<input name="key" maxlength="77" required /></label>
+                <label class="field">Recebedor<input name="name" maxlength="25" required /></label>
+                <label class="field">Cidade<input name="city" maxlength="15" required /></label>
+              </div>
               <div class="actions">
-                <button class="btn primary">Salvar promoção</button>
-                <button type="button" class="btn" id="promotion-close">Cancelar</button>
+                <button class="btn primary">Salvar Pix</button>
+                <button type="button" class="btn" id="pix-disable">Desativar QR Code</button>
               </div>
             </form>
-          </dialog>
-          <h2>Cardápio QR local</h2>
-          <label><input type="checkbox" id="public-menu-enabled" /> Liberar consulta na rede local</label>
-          <button type="button" class="btn" id="public-menu-save">Salvar</button>
-          <button type="button" class="btn" id="public-menu-qr">Gerar QR por mesa</button>
-          <div id="public-menu-result"></div>
-          <h2>Taxas e juros de cartão</h2>
-          <form id="multi-cash-form">
-            <h2>Caixas independentes</h2>
-            <label
-              ><input type="checkbox" name="enabled" /> Um terminal lógico por operador autenticado</label
-            >
-            <label
-              ><input type="checkbox" name="lan" /> Permitir terminais de caixa via HTTPS na rede local</label
-            >
-            <p class="muted">
-              Feche todos os turnos para trocar a política. Use contas distintas para caixas simultâneos. A
-              rede HTTPS e o certificado devem estar configurados; acesse o endereço local do servidor no
-              terminal. A administração permanece local.
-            </p>
-            <button class="btn primary">Salvar política</button>
-          </form>
-          <form id="blind-cash-form">
-            <h2>Fechamento cego</h2>
-            <label
-              ><input type="checkbox" name="enabled" /> Exigir contagem por forma de pagamento sem exibir
-              saldo esperado ao caixa</label
-            >
-            <p class="muted">
-              Aplica-se a novos turnos. O administrador pode consultar os valores gerenciais.
-            </p>
-            <button class="btn primary">Salvar política de caixa</button>
-          </form>
-          <form id="payment-fees-form">
-            <p>Taxas aplicadas no pagamento avançado. Percentual e valor fixo por forma de cartão.</p>
-            <div class="formrow">
-              <label class="field"
-                >Crédito (%)<input name="creditBps" type="number" min="0" max="100" step=".01" required
-              /></label>
-              <label class="field"
-                >Crédito fixo (R$)<input name="creditFixed" type="number" min="0" step=".01" required
-              /></label>
-              <label><input type="checkbox" name="creditPassed" /> Repassar ao cliente</label>
-            </div>
-            <div class="formrow">
-              <label class="field"
-                >Débito (%)<input name="debitBps" type="number" min="0" max="100" step=".01" required
-              /></label>
-              <label class="field"
-                >Débito fixo (R$)<input name="debitFixed" type="number" min="0" step=".01" required
-              /></label>
-              <label><input type="checkbox" name="debitPassed" /> Repassar ao cliente</label>
-            </div>
-            <details>
-              <summary>Taxas e juros por número de parcelas (2–12x)</summary>
-              <p class="muted">
-                O percentual é sobre o valor total no crédito. A previsão assume repasses mensais a partir do
-                próximo mês.
-              </p>
-              <div id="credit-plan-fields"></div>
-            </details>
-            <button class="btn primary">Salvar taxas de cartão</button>
-          </form>
-          <h2>Recebimento Pix</h2>
-          <p>Gere QR Code local. O recebimento continua sujeito à conferência manual no banco.</p>
-          <form id="pix-form">
-            <div class="formrow">
-              <label class="field"
-                >Tipo de chave<select name="type">
-                  <option value="cpf">CPF</option>
-                  <option value="cnpj">CNPJ</option>
-                  <option value="phone">Telefone</option>
-                  <option value="email">E-mail</option>
-                  <option value="random">Chave aleatória</option>
-                </select></label
-              >
-              <label class="field">Chave<input name="key" maxlength="77" required /></label>
-              <label class="field">Recebedor<input name="name" maxlength="25" required /></label>
-              <label class="field">Cidade<input name="city" maxlength="15" required /></label>
-            </div>
-            <div class="actions">
-              <button class="btn primary">Salvar Pix</button>
-              <button type="button" class="btn" id="pix-disable">Desativar QR Code</button>
-            </div>
-          </form>
-        </section>
-        <div class="layout">
-          <section class="panel">
+          </section>
+          <section class="panel" data-tab="Rede e aparelhos">
             <h2>Usuários e terminais LAN</h2>
             <form id="device-form">
               <div class="formrow">
@@ -312,7 +371,7 @@
               local, com login individual no aplicativo desktop.
             </p>
           </section>
-          <section class="panel">
+          <section class="panel" data-tab="Rede e aparelhos">
             <h2>Rede local HTTPS/WSS</h2>
             <p class="muted">Conecte tablets e terminais à mesma rede Wi-Fi do caixa.</p>
             <form id="lan-form">
@@ -369,9 +428,36 @@
               certificado. Não abra portas no roteador.
             </p>
           </section>
-        </div>
-        <div class="layout" style="margin-top: 14px">
-          <section class="panel">
+          <section class="panel" data-tab="Rede e aparelhos">
+            <h2>Equipamentos</h2>
+            <form id="hardware-form">
+              <div class="formrow">
+                <label class="field"
+                  >IP privado da impressora<input name="printerIp" placeholder="192.168.1.50" /></label
+                ><label class="field"
+                  >Porta TCP<input name="printerPort" type="number" min="1" max="65535" value="9100" required
+                /></label>
+              </div>
+              <div class="formrow">
+                <label class="field">Porta serial<input name="scalePort" placeholder="COM3" /></label
+                ><label class="field"
+                  >Baud rate<select name="scaleBaud">
+                    <option>1200</option>
+                    <option>2400</option>
+                    <option>4800</option>
+                    <option>9600</option>
+                    <option>19200</option>
+                    <option>38400</option>
+                    <option>57600</option>
+                    <option>115200</option>
+                  </select></label
+                >
+              </div>
+              <button class="btn primary">Salvar equipamentos</button>
+            </form>
+            <p><a class="btn" href="equipamentos.html">Testes de impressão e balança</a></p>
+          </section>
+          <section class="panel" data-tab="Backup">
             <h2>Backup e restauração</h2>
             <p>
               O backup diário também gera uma cópia SQLite verificada. Guarde-a fora do computador; a
@@ -408,81 +494,6 @@
               ><button class="btn danger" style="margin-top: 10px">Restaurar e substituir a base</button>
             </form>
             <p class="muted">A restauração salva uma cópia de recuperação anterior na pasta de dados.</p>
-          </section>
-          <section class="panel">
-            <h2>Equipamentos</h2>
-            <form id="hardware-form">
-              <div class="formrow">
-                <label class="field"
-                  >IP privado da impressora<input name="printerIp" placeholder="192.168.1.50" /></label
-                ><label class="field"
-                  >Porta TCP<input name="printerPort" type="number" min="1" max="65535" value="9100" required
-                /></label>
-              </div>
-              <div class="formrow">
-                <label class="field">Porta serial<input name="scalePort" placeholder="COM3" /></label
-                ><label class="field"
-                  >Baud rate<select name="scaleBaud">
-                    <option>1200</option>
-                    <option>2400</option>
-                    <option>4800</option>
-                    <option>9600</option>
-                    <option>19200</option>
-                    <option>38400</option>
-                    <option>57600</option>
-                    <option>115200</option>
-                  </select></label
-                >
-              </div>
-              <button class="btn primary">Salvar equipamentos</button>
-            </form>
-            <p><a class="btn" href="equipamentos.html">Testes de impressão e balança</a></p>
-          </section>
-        </div>
-        <div class="layout">
-          <section class="panel">
-            <h2>Identidade do estabelecimento</h2>
-            <form id="business-form">
-              <label class="field">Nome<input name="name" maxlength="80" required /></label>
-              <label class="field">Telefone<input name="phone" maxlength="40" /></label>
-              <label class="field">Endereço<input name="address" maxlength="200" /></label>
-              <label class="field"
-                >Tema<select name="theme">
-                  <option value="orange">Laranja POSPDV</option>
-                  <option value="amber">Âmbar</option>
-                  <option value="terracotta">Terracota</option>
-                </select></label
-              >
-              <img id="business-logo" alt="Logo do estabelecimento" width="84" hidden />
-              <label class="field"
-                >Logo (PNG, JPG ou WebP)<input
-                  name="logo"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-              /></label>
-              <button class="btn" id="remove-logo" type="button">Remover logo</button>
-              <button class="btn primary">Salvar identidade</button>
-            </form>
-          </section>
-          <section class="panel">
-            <h2>Custos variáveis e BI</h2>
-            <form id="analytics-form">
-              <label><input type="checkbox" name="enabled" /> Considerar percentual adicional estimado</label>
-              <label class="field"
-                >Custos variáveis adicionais (%)<input
-                  name="percent"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  value="0"
-              /></label>
-              <p class="muted">
-                Inclua taxas, embalagem e comissões que não estejam no CMV. A engenharia do cardápio aplica
-                este percentual à receita após descontos; é estimativa, não lucro contábil.
-              </p>
-              <button class="btn primary">Salvar critérios</button>
-            </form>
           </section>
         </div>
         <dialog id="setup-dialog">

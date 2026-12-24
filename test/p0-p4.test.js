@@ -13,6 +13,7 @@ import { commercialBreakdown } from '../src/analytics-model.js';
 import { automaticBackup } from '../server/auto-backup.js';
 import { readNativeSnapshot } from '../server/sqlite-integrity.js';
 import { canonicalLabel, phoneKey } from '../server/canonical.js';
+import { applySheet, previewSheet } from '../server/spreadsheets.js';
 
 const at = Date.parse('2026-12-10T15:00:00Z');
 const run = (s, a, d, now = at) => execute(s, a, d, now);
@@ -383,4 +384,58 @@ test('base v4 migra uma vez, guarda cópia anterior e recusa versão mais nova',
   inspect.exec('PRAGMA user_version = 99');
   inspect.close();
   assert.throws(() => createStore(path), /versão mais nova/);
+});
+
+test('planilha atualiza preço de produto com ficha técnica sem exigir quantidade', () => {
+  const s = initial();
+  run(s, 'product.save', { code: 'A', name: 'Lanche', price: 500, stockMode: 'none', create: true });
+  const input = {
+    type: 'products',
+    mode: 'update',
+    headers: ['Código', 'Nome', 'Preço', 'Quantidade', 'Categoria'],
+    rows: [['A', 'Lanche', '7,50', '', 'Lanches']],
+  };
+  const preview = previewSheet(s, input);
+  assert.deepEqual(preview.errors, []);
+  applySheet(s, { ...input, token: preview.token }, 'Teste');
+  assert.equal(s.products[0].price, 750);
+  assert.equal(s.products[0].stockQty, null);
+  assert.equal(s.products[0].category, 'Lanches');
+});
+
+test('terminais da rede recebem todos os arquivos que suas telas importam', () => {
+  const src = new URL('../src/', import.meta.url);
+  const server = readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
+  const set = (name) =>
+    new Set(
+      [
+        ...server
+          .match(new RegExp('const ' + name + ' = new Set\\(\\[([\\s\\S]*?)\\]\\)'))[1]
+          .matchAll(/'([^']+)'/g),
+      ].map((m) => m[1]),
+    );
+  const remote = set('remoteFiles');
+  const lan = new Set([...remote, ...set('cashLanAssets')]);
+  const missing = [];
+  for (const [pages, allowed] of [
+    [['garcom.html', 'cozinha-remota.html'], remote],
+    [['index.html', 'login.html', 'financeiro.html', 'mesas.html', 'comandas.html'], lan],
+  ])
+    for (const page of pages) {
+      const html = readFileSync(new URL(page, src), 'utf8');
+      const queue = [...html.matchAll(/(?:src|href)="([\w./-]+\.(?:js|css))"/g)].map((m) => m[1]);
+      const seen = new Set();
+      while (queue.length) {
+        const file = queue.pop().replace(/^\.\//, '');
+        if (seen.has(file)) continue;
+        seen.add(file);
+        if (!allowed.has('/' + file)) missing.push(page + ' → ' + file);
+        if (file.endsWith('.js') && !file.startsWith('vendor/'))
+          for (const m of readFileSync(new URL(file, src), 'utf8').matchAll(
+            /^(?:import|export) .*?from '\.\/([^']+)'|^} from '\.\/([^']+)'/gm,
+          ))
+            queue.push(m[1] || m[2]);
+      }
+    }
+  assert.deepEqual(missing, []);
 });

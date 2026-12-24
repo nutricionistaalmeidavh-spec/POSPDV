@@ -1,5 +1,6 @@
 import { $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents } from './ui-model.js';
+import { toast } from './toast.js';
 import { installSpreadsheets } from './spreadsheets.js';
 let fotoAtual = '';
 let snapshot,
@@ -9,6 +10,33 @@ function updateQuantityStep() {
   form.elements.stockQty.step = form.elements.saleUnit.value === 'kg' ? '0.001' : '1';
 }
 form.elements.saleUnit.onchange = updateQuantityStep;
+const unit = (p) => (p.saleUnit === 'kg' ? ' kg' : ' un');
+const number = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+const hasRecipe = (p) => !!p && snapshot.recipes?.some((r) => r.code === p.code && r.items.length);
+// O saldo de um produto existente só muda por movimentação: salvar preço ou foto nunca mexe nele.
+function stockFields() {
+  const p = snapshot?.products.find((x) => x.code === editing);
+  const mode = form.elements.stockMode;
+  const derived = hasRecipe(p) || $('components').children.length > 0;
+  if (derived) mode.value = 'none';
+  mode.disabled = derived;
+  const own = mode.value === 'own';
+  const tracked = own && p?.stockQty != null;
+  const input = form.elements.stockQty;
+  $('stock-qty').hidden = !own || tracked;
+  input.disabled = !own || tracked;
+  $('stock-move').hidden = !tracked;
+  const info = $('stock-info');
+  info.hidden = own && !tracked;
+  info.textContent = tracked
+    ? 'Saldo atual: ' + number(p.stockQty) + unit(p)
+    : derived
+      ? hasRecipe(p)
+        ? 'Baixa os ingredientes da ficha técnica a cada venda.'
+        : 'Baixa os produtos do combo a cada venda.'
+      : 'Vende sem limite de quantidade. Se cadastrar uma ficha técnica, os ingredientes serão baixados.';
+}
+form.elements.stockMode.onchange = stockFields;
 form.addEventListener(
   'invalid',
   (e) => {
@@ -75,9 +103,17 @@ function addComponent(c = { code: '', qty: 1 }) {
   row.append(
     select,
     qty,
-    button('Remover', () => row.remove(), 'danger'),
+    button(
+      'Remover',
+      () => {
+        row.remove();
+        stockFields();
+      },
+      'danger',
+    ),
   );
   $('components').append(row);
+  stockFields();
 }
 function edit(p) {
   editing = p?.code || null;
@@ -90,7 +126,15 @@ function edit(p) {
   form.elements.active.value = String(p?.active ?? true);
   form.elements.saleUnit.value = p?.saleUnit || 'un';
   form.elements.shelfLifeDays.value = p?.shelfLifeDays ?? 0;
-  form.elements.stockQty.value = p?.stockQty ?? '';
+  form.elements.stockQty.value = '';
+  form.elements.stockMode.disabled = false;
+  form.elements.stockMode.value = p && p.stockQty == null ? 'none' : 'own';
+  form.elements.category.value = p?.category || '';
+  for (const [id, values] of [
+    ['categories', snapshot.products.map((x) => x.category)],
+    ['stations', ['Chapa', 'Fritura', 'Bebidas', 'Nenhum', ...snapshot.products.map((x) => x.station)]],
+  ])
+    $(id).replaceChildren(...[...new Set(values.filter(Boolean))].map((x) => new Option(x, x)));
   form.elements.variantOf.replaceChildren(
     new Option('Sem produto base', ''),
     ...snapshot.products
@@ -104,6 +148,7 @@ function edit(p) {
   $('components').replaceChildren();
   p?.groups.forEach(addGroup);
   p?.components.forEach(addComponent);
+  stockFields();
   $('advanced').open = false;
   $('editor-title').textContent = p ? 'Editar ' + p.name : 'Novo produto';
   render();
@@ -148,8 +193,11 @@ function render() {
           : 'Produto') +
       ' · ' +
       p.groups.length +
-      ' grupo(s)</span></td><td>' +
+      ' grupo(s)' +
+      (p.stockQty == null ? '' : ' · saldo ' + number(p.stockQty) + unit(p)) +
+      '</span></td><td>' +
       escape(p.station) +
+      (p.category ? '<br><span class="muted">' + escape(p.category) + '</span>' : '') +
       '</td><td>' +
       money(p.price) +
       '</td><td><span class="tag ' +
@@ -188,7 +236,12 @@ form.onsubmit = locked(async (e) => {
   const saved = await act('product.save', {
     code,
     create: !editing,
-    stockQty: Number(v.get('stockQty')),
+    ...(form.elements.stockMode.value === 'none'
+      ? { stockMode: 'none' }
+      : form.elements.stockQty.disabled
+        ? {}
+        : { stockQty: Number(v.get('stockQty')) }),
+    category: v.get('category'),
     name: v.get('name'),
     price: cents(v.get('price')),
     station: v.get('station'),
@@ -205,6 +258,65 @@ form.onsubmit = locked(async (e) => {
   edit(snapshot.products.find((p) => p.code === saved.code));
   feedback(saved.active ? 'Produto disponível no cardápio.' : 'Produto salvo como inativo.');
 });
+const moveLabels = {
+  opening: 'Saldo inicial',
+  sale: 'Venda',
+  cancel: 'Cancelamento',
+  return: 'Devolução',
+  purchase: 'Entrada',
+  waste: 'Perda',
+  adjust: 'Contagem',
+  release: 'Fim do controle',
+};
+async function stockHistory() {
+  const p = snapshot.products.find((x) => x.code === editing);
+  $('stock-title').textContent = 'Estoque de ' + p.name;
+  $('stock-balance').textContent = 'Saldo atual: ' + number(p.stockQty) + unit(p);
+  $('stock-form').elements.qty.step = p.saleUnit === 'kg' ? '0.001' : '1';
+  const r = await fetch('/api/products/movements?code=' + encodeURIComponent(p.code), { cache: 'no-store' });
+  const value = await r.json();
+  if (!r.ok) throw Error(value.error);
+  $('stock-history').innerHTML = value.movements
+    .map(
+      (m) =>
+        '<tr><td>' +
+        new Date(m.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) +
+        '</td><td>' +
+        escape(moveLabels[m.kind] || m.kind) +
+        '</td><td>' +
+        (m.delta > 0 ? '+' : '') +
+        number(m.delta / 1000) +
+        '</td><td>' +
+        number(m.balance / 1000) +
+        '</td><td>' +
+        escape(m.reason) +
+        (m.actor ? '<br><span class="muted">' + escape(m.actor) + '</span>' : '') +
+        '</td></tr>',
+    )
+    .join('');
+}
+$('stock-move').onclick = locked(async () => {
+  $('stock-form').reset();
+  await stockHistory();
+  $('stock-dialog').showModal();
+});
+$('stock-close').onclick = () => $('stock-dialog').close();
+$('stock-form').onsubmit = locked(async (e) => {
+  e.preventDefault();
+  const v = new FormData($('stock-form'));
+  await act('product.stock', {
+    code: editing,
+    kind: v.get('kind'),
+    qty: Number(v.get('qty')),
+    reason: v.get('reason'),
+  });
+  snapshot = await load();
+  $('stock-form').reset();
+  await stockHistory();
+  stockFields();
+  render();
+  toast('Estoque atualizado.');
+});
 $('new').onclick = $('reset-product').onclick = () => edit(null);
 $('add-group').onclick = () => addGroup();
 $('add-component').onclick = () => {
@@ -215,7 +327,7 @@ load()
   .then((s) => {
     snapshot = s;
     $('spreadsheet-open').hidden = s.actor?.role !== 'admin';
-    render();
+    edit(null);
   })
   .catch((e) => feedback(e.message, true));
 

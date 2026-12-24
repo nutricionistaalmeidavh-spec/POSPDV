@@ -18,9 +18,9 @@ import { board, RuleError, execute as executeCommand } from './domain.js';
 import { estimateCost } from './operations.js';
 import { parseTokens, authenticate, waiterState, waiterCommand } from './waiter.js';
 import { createScaleManager } from './peripherals/scale-manager.js';
-import { listPorts, resolveWeightedLabel } from './peripherals/scale.js';
+import { detectScale, listPorts, resolveWeightedLabel } from './peripherals/scale.js';
 import { windowsPrinters } from './peripherals/windows-document.js';
-import { queueWorker } from './peripherals/queue.js';
+import { queueWorker, receiptFor } from './peripherals/queue.js';
 import { scaleExport } from './peripherals/exports.js';
 import { createRealtime } from './realtime.js';
 import { authenticateDevice, deviceState, deviceCommand, publicDevices } from './devices.js';
@@ -143,6 +143,7 @@ const mime = {
   '.svg': 'image/svg+xml',
 };
 const remoteFiles = new Set([
+  '/shell.css',
   '/garcom.html',
   '/garcom.js',
   '/cozinha-remota.html',
@@ -155,6 +156,10 @@ const remoteFiles = new Set([
   '/nexus.css',
   '/realtime.js',
   '/pairing.js',
+  '/platform.js',
+  '/toast.js',
+  '/dialogs.js',
+  '/tabs.js',
 ]);
 // Exposição HTTPS opt-in: apenas frente de caixa e seu financeiro operacional.
 const cashLanPages = new Set([
@@ -176,6 +181,7 @@ const cashLanApi = new Set([
   '/api/hardware/print',
   '/api/hardware/scale/status',
   '/api/hardware/jobs',
+  '/api/hardware/receipt',
 ]);
 const cashLanAssets = new Set([
   '/login.js',
@@ -193,6 +199,9 @@ const cashLanAssets = new Set([
   '/ui-model.js',
   '/realtime.js',
   '/cashier-quick.js',
+  '/cashier-dialogs.js',
+  '/cashier-grid.js',
+  '/receipt-actions.js',
   '/pix.js',
   '/pix-dialog.js',
   '/checkout-model.js',
@@ -534,6 +543,7 @@ function handler(secure = false) {
             '/api/hardware/label',
             '/api/hardware/scale/status',
             '/api/hardware/jobs',
+            '/api/hardware/receipt',
           ].includes(path)
         )
           return json(res, 403, { error: 'Acesso exclusivo do administrador' });
@@ -668,7 +678,9 @@ function handler(secure = false) {
       if (path === '/api/command' && req.method === 'POST') {
         const p = await body(req, 1024 * 1024);
         if (!validCommand(p)) return json(res, 400, { error: 'Comando inválido' });
-        if (['print.claim', 'print.finish', 'print.drawer', 'print.manual'].includes(p.action))
+        if (
+          ['print.claim', 'print.finish', 'print.requeue', 'print.drawer', 'print.manual'].includes(p.action)
+        )
           return json(res, 403, { error: 'Utilize a operação de equipamento' });
         if (user.role !== 'admin' && !cashierAllowed(p.action, user))
           return json(res, 403, { error: 'Operação exclusiva do administrador' });
@@ -921,6 +933,11 @@ function handler(secure = false) {
           printers,
           printer: printers.some((p) => p.active),
           scale: !!s.scalePort,
+          drawer:
+            local &&
+            printers.some((p) => p.active && p.drawer) &&
+            (user.role === 'admin' ||
+              (s.drawerCashier === true && store.read().shifts.some((x) => x.closedAt == null))),
           scaleStatus: scaleManager.status(),
         });
       }
@@ -1001,6 +1018,31 @@ function handler(secure = false) {
             })),
         });
       }
+      if (path === '/api/hardware/scale/detect' && req.method === 'POST') {
+        if (user.role !== 'admin') return json(res, 403, { error: 'Acesso exclusivo do administrador' });
+        await body(req);
+        try {
+          await scaleManager.disconnect();
+          const used = store
+            .read()
+            .printers.filter((p) => p.active && p.transport === 'serial')
+            .map((p) => p.path);
+          const ports = await listPorts();
+          const free = ports.filter((p) => !used.includes(p.path)).length;
+          return json(res, 200, { ports: free, ...(await detectScale({ ports, skip: used })) });
+        } catch (e) {
+          return json(res, 422, { error: e.message });
+        }
+      }
+      if (path === '/api/hardware/receipt' && req.method === 'GET') {
+        const id = url.searchParams.get('id') || '';
+        const s = store.read();
+        const o =
+          user.role === 'admin' ? store.getOrder(id) : cashierState(s, user).orders.find((x) => x.id === id);
+        if (!o) return json(res, 404, { error: 'Comanda não encontrada' });
+        const paper = url.searchParams.get('paper') === '58mm' ? '58mm' : '80mm';
+        return json(res, 200, { text: receiptFor(s, o, paper), paper });
+      }
       if (path === '/api/hardware/drawer' && req.method === 'POST') {
         const p = await body(req),
           s = store.read();
@@ -1022,8 +1064,10 @@ function handler(secure = false) {
           o = s.orders.find((o) => o.id === p?.id);
         if (!o || (user.role !== 'admin' && !cashierState(s, user).orders.some((x) => x.id === o.id)))
           return json(res, 404, { error: 'Comanda não encontrada' });
-        if (user.role !== 'admin' && p.reprint)
-          return json(res, 403, { error: 'Reimpressão exige administrador' });
+        if (user.role !== 'admin' && p.reprint && s.settings.reprintCashier !== true)
+          return json(res, 403, {
+            error: 'A 2ª via exige administrador. Ele pode liberar para o caixa em Equipamentos.',
+          });
         const printer =
           s.printers.find((x) => x.id === p.printerId && x.active && x.purpose === 'receipt') ||
           (!p.printerId ? s.printers.find((x) => x.active && x.purpose === 'receipt') : null);
@@ -1131,7 +1175,10 @@ async function autoConfigurePrinter() {
   if (process.platform !== 'win32' || store.read().printers.some((p) => p.active && p.purpose === 'receipt'))
     return;
   try {
-    const queues = await windowsPrinters();
+    // Impressoras virtuais (PDF, XPS, fax) não contam: sobrando uma, é a do caixa.
+    const queues = (await windowsPrinters()).filter(
+      (q) => !/pdf|xps|onenote|fax|anydesk|teamviewer/i.test(q),
+    );
     if (queues.length !== 1) return;
     store.command('printer.save', {
       name: queues[0],

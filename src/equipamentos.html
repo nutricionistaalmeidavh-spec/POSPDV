@@ -47,7 +47,7 @@
         </header>
         <p id="feedback" role="status" hidden></p>
         <section class="metrics" id="metrics"></section>
-        <div class="layout">
+        <div class="layout" data-tab="Uso diário">
           <section class="panel">
             <h2>Comprovantes e gaveta</h2>
             <p id="printer-status"></p>
@@ -77,8 +77,17 @@
             <pre id="scale-raw" style="white-space: pre-wrap; overflow-wrap: anywhere"></pre>
           </section>
         </div>
-        <section class="panel" data-admin style="margin-top: 14px">
+        <section class="panel" data-admin data-tab="Balança e gaveta">
           <h2>Configuração da balança e gaveta</h2>
+          <div class="group">
+            <b>Encontrar a balança</b>
+            <p id="scale-help">
+              Ligue a balança no computador, deixe um produto no prato e toque no botão. O sistema testa as
+              portas e mostra o peso para você conferir.
+            </p>
+            <button type="button" class="btn primary" id="detect-scale">Encontrar balança</button>
+            <p id="detect-result" role="status"></p>
+          </div>
           <form id="scale-form">
             <div class="formrow">
               <label class="field"
@@ -161,8 +170,11 @@
               ><input type="checkbox" name="drawerCashier" /> Permitir abertura manual pelo caixa com turno
               aberto</label
             ><br /><label
-              ><input type="checkbox" name="drawerAuto" /> Abrir automaticamente após pagamento em dinheiro
-              (perfil de caixa com gaveta e autoimpressão)</label
+              ><input type="checkbox" name="drawerAuto" /> Abrir automaticamente após pagamento em dinheiro e
+              em sangria ou suprimento</label
+            ><br /><label
+              ><input type="checkbox" name="reprintCashier" /> Permitir que o caixa imprima 2ª via do
+              cupom</label
             >
             <div class="actions"><button class="btn primary">Salvar configuração</button></div>
           </form>
@@ -171,7 +183,7 @@
             unidade e estabilidade.
           </p>
         </section>
-        <section class="panel" data-admin style="margin-top: 14px">
+        <section class="panel" data-admin data-tab="Impressoras">
           <h2>Perfis de impressão</h2>
           <form id="printer-form">
             <div class="formrow">
@@ -190,10 +202,10 @@
             </div>
             <div class="formrow">
               <label class="field"
-                >Transporte<select name="transport">
-                  <option value="tcp">Rede TCP/IP</option>
-                  <option value="windows">Fila Windows (USB/rede)</option>
-                  <option value="serial">Serial / COM</option>
+                >Como está ligada<select name="transport">
+                  <option value="windows">USB ou instalada no Windows</option>
+                  <option value="tcp">Rede (endereço IP)</option>
+                  <option value="serial">Serial (porta COM)</option>
                 </select></label
               ><label class="field"
                 >Papel<select name="paper">
@@ -209,7 +221,9 @@
               ><label class="field" data-transport="tcp"
                 >Porta TCP<input name="port" type="number" value="9100" min="1" max="65535" /></label
               ><label class="field" data-transport="windows"
-                >Fila instalada<input name="queue" list="queues" /><datalist id="queues"></datalist></label
+                >Impressora no Windows<input name="queue" list="queues" /><datalist
+                  id="queues"
+                ></datalist></label
               ><label class="field" data-transport="serial">COM<input name="path" list="ports" /></label
               ><label class="field" data-transport="serial"
                 >Baud<select name="baud">
@@ -223,7 +237,7 @@
             </div>
             <button type="button" id="list-queues" class="btn">Detectar impressoras Windows</button>
             <div style="margin: 12px 0">
-              <label><input type="checkbox" name="auto" /> Imprimir automaticamente</label>
+              <label><input type="checkbox" name="auto" checked /> Imprimir automaticamente</label>
               <label><input type="checkbox" name="active" checked /> Ativa</label>
               <label><input type="checkbox" name="drawer" /> Gaveta conectada</label>
             </div>
@@ -247,10 +261,11 @@
             </table>
           </div>
         </section>
-        <section class="panel" style="margin-top: 14px">
+        <section class="panel" data-tab="Fila">
           <h2>Fila de impressão</h2>
           <p class="muted">
-            Envios interrompidos ou com falha ficam indeterminados; confira o equipamento antes de repetir.
+            “Não enviado” quer dizer que nada chegou à impressora: é repetido sozinho e pode ser reenviado sem
+            conferir. “Conferir papel” é quando a conexão caiu no meio do envio.
           </p>
           <div class="listbox">
             <table>
@@ -267,7 +282,7 @@
             </table>
           </div>
         </section>
-        <section class="panel" style="margin-top: 14px">
+        <section class="panel" data-tab="Etiquetas">
           <h2>Etiquetas de produtos</h2>
           <form id="label-form">
             <label class="field">Produto<select id="label-product" required></select></label>

@@ -169,6 +169,9 @@ export function cashierState(s, user) {
   const ids = new Set(orders.map((o) => o.id));
   return {
     products: s.products,
+    recipes: allowedGroup(user, 'catalog')
+      ? s.recipes.map((r) => ({ code: r.code, items: r.items.map((i) => ({ code: i.code })) }))
+      : [],
     tables: s.tables,
     orders,
     tickets: s.tickets.filter((t) => !['delivered', 'cancelled'].includes(t.status) || ids.has(t.orderId)),

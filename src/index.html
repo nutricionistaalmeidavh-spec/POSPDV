@@ -82,25 +82,33 @@
         <button type="button" class="btn" id="quick-product">+ Produto</button>
         <button type="button" class="btn" id="quick-customer">+ Cliente</button>
         <button type="button" class="btn" id="undo-remove" disabled>Desfazer item (Ctrl+Z)</button>
+        <button type="button" class="btn" id="open-drawer" hidden>Abrir gaveta</button>
         <div id="favorite-products" aria-label="Produtos favoritos"></div>
       </div>
       <main class="body">
-        <div class="foto" id="foto">Leia um código para começar</div>
-        <div class="fields">
-          <div class="card product-search-card">
-            <label for="barcode">Buscar produto por nome ou código (F5)</label
-            ><input id="barcode" autocomplete="off" />
-            <div id="product-search-results" class="search-results" role="listbox" hidden></div>
-          </div>
-          <div class="card row">
-            <b>Quantidade</b>
-            <div class="qty">
-              <button id="menos" aria-label="Diminuir">−</button><b id="qtd">1,000</b
-              ><button id="mais" class="fill" aria-label="Aumentar">+</button>
+        <div class="venda">
+          <div class="foto" id="foto">Leia um código para começar</div>
+          <div class="fields">
+            <div class="card product-search-card">
+              <label for="barcode">Buscar produto por nome ou código (F5)</label
+              ><input id="barcode" autocomplete="off" />
+              <div id="product-search-results" class="search-results" role="listbox" hidden></div>
             </div>
+            <div class="card row">
+              <b>Quantidade</b>
+              <div class="qty">
+                <button id="menos" aria-label="Diminuir">−</button><b id="qtd">1,000</b
+                ><button id="mais" class="fill" aria-label="Aumentar">+</button>
+              </div>
+            </div>
+            <div class="card row"><b>Valor Unitário</b><b class="v1" id="unit">0,00</b></div>
+            <div class="card row"><b>Valor Total</b><b class="v2" id="tot">0,00</b></div>
           </div>
-          <div class="card row"><b>Valor Unitário</b><b class="v1" id="unit">0,00</b></div>
-          <div class="card row"><b>Valor Total</b><b class="v2" id="tot">0,00</b></div>
+          <section class="grade" aria-label="Produtos para venda por toque">
+            <div class="grade-tabs" id="grid-sections" role="group" aria-label="Categorias" hidden></div>
+            <div class="tiles" id="grid-products"></div>
+            <button type="button" class="btn" id="grid-more" hidden>Mostrar mais</button>
+          </section>
         </div>
         <section class="cupom">
           <div class="cupom-h">
@@ -141,6 +149,7 @@
         <a class="aberto closed" id="cash-state" href="financeiro.html"
           ><i></i><span id="cash-text">CAIXA FECHADO</span></a
         ><span id="realtime-status" role="status">Conectando…</span
+        ><a id="print-alert" href="equipamentos.html#aba=Fila" hidden></a
         ><span id="cliente-atual">Cliente: Consumidor Final (F6)</span
         ><span id="comanda-atual">Mesa/Comanda: —</span>
         <div class="grow"></div>

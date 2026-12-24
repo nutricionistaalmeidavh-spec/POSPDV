@@ -23,7 +23,8 @@ export function adminView(s, now = Date.now()) {
     movements: tail(s.movements, 2000),
     events: tail(s.events, 300),
     printJobs: s.printJobs.filter(
-      (j, i) => ['pending', 'uncertain', 'printing'].includes(j.status) || i >= s.printJobs.length - 300,
+      (j, i) =>
+        ['pending', 'sending', 'uncertain', 'failed'].includes(j.status) || i >= s.printJobs.length - 300,
     ),
   };
 }

@@ -116,11 +116,11 @@ export function renderLogistics(root, s, refresh) {
               ' · ' +
               b.lot +
               ' · saldo ' +
-              n.qty / 1000 +
+              (n.qty / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) +
               ' · reservado ' +
-              n.reserved / 1000 +
+              (n.reserved / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) +
               ' · livre ' +
-              n.available / 1000 +
+              (n.available / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) +
               ' ' +
               i.unit,
           );

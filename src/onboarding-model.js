@@ -127,6 +127,12 @@ export const guides = [
         'Promoções avançadas',
         'Configure peso mínimo, adicionais cobrados separadamente e prioridade de desempate. Confira a margem estimada.',
       ),
+      step(
+        'configuracoes.html',
+        '.page-tabs',
+        'Configurações por assunto',
+        'Loja, Equipe, Vendas e caixa, Pagamentos, Rede e aparelhos e Backup ficam em abas. A busca procura em todas. Criar cópia de hoje sempre grava os dados do momento.',
+      ),
     ],
   },
   {
@@ -153,6 +159,12 @@ export const guides = [
         '#form button[type="submit"]',
         'Salve no cardápio',
         'Revise os dados e clique em Salvar no cardápio. Confira o resultado na lista antes de concluir.',
+      ),
+      step(
+        'catalogo.html',
+        '#stock-box',
+        'Escolha como controlar o estoque',
+        'Por quantidade: informe o saldo inicial e depois use Movimentar estoque para entradas, perdas e contagem. Com ficha técnica ou combo, a baixa é feita nos ingredientes ou componentes. Mudar preço ou foto não altera o saldo.',
       ),
     ],
   },
@@ -284,6 +296,18 @@ export const guides = [
         'Confira parcelamento manual',
         'Escolha um plano de cartão configurado e confira o valor, a taxa e o número de parcelas antes de concluir.',
       ),
+      step(
+        'index.html',
+        '#grid-products',
+        'Venda por toque',
+        'Toque no produto para lançar. As abas separam por categoria. Adicionais abrem em botões e produtos por quilo leem a balança sozinhos; você também pode digitar o peso.',
+      ),
+      step(
+        'index.html',
+        '[data-k="F11"]',
+        'Cupom e gaveta',
+        'Ao concluir, o aviso mostra se o cupom saiu e oferece 2ª via ou nova tentativa. F11 imprime a última venda. Abrir gaveta aparece aqui quando há gaveta configurada e seu perfil permite.',
+      ),
     ],
   },
   {
@@ -315,6 +339,12 @@ export const guides = [
         '#details',
         'Acompanhe e encerre',
         'Selecione a comanda para transferir itens, dividir por pessoa ou item e receber parcialmente. O turno só fecha após quitar as comandas parcialmente pagas. Administradores podem devolver itens de vendas concluídas com motivo, abatimento de fiado ou estorno manual.',
+      ),
+      step(
+        'comandas.html',
+        '#details',
+        'Imprima a conta ou o cupom',
+        'No detalhe da comanda, Imprimir conta serve para conferência e Imprimir cupom para vendas pagas. Imprimir a conta não impede o cupom final.',
       ),
     ],
   },
@@ -379,6 +409,12 @@ export const guides = [
         'Controle lotes e validade',
         'Informe lote, quantidade e vencimento na entrada; acompanhe os lotes para priorizar o consumo.',
       ),
+      step(
+        'estoque.html',
+        '#search',
+        'Fornecedor cadastrado',
+        'Ao editar um ingrediente, escolha o fornecedor na lista de Compras e fornecedores. Se ele mudar de nome, os ingredientes acompanham.',
+      ),
     ],
   },
   {
@@ -442,6 +478,12 @@ export const guides = [
         'Acompanhe o pedido',
         'Selecione o pedido e acompanhe produção, saída, entrega ou retirada.',
       ),
+      step(
+        'delivery.html',
+        '.page-tabs',
+        'Pedidos, entregadores e clientes',
+        'As abas separam os pedidos do dia dos cadastros. O telefone identifica o cliente: um nome digitado diferente no pedido não altera o cadastro.',
+      ),
     ],
   },
   {
@@ -492,6 +534,12 @@ export const guides = [
         'Consolidado de caixas',
         'Administradores e gerentes conferem os turnos de cada operador. O caixa registra pagamentos apenas em seu turno.',
       ),
+      step(
+        'financeiro.html',
+        '.page-tabs',
+        'Encontre cada área',
+        'Caixa, Contas, Bancos e recorrências, Gorjetas e Planejamento ficam em abas. A tela volta na última aba usada.',
+      ),
     ],
   },
   {
@@ -517,6 +565,18 @@ export const guides = [
         '#label-form',
         'Emita etiquetas',
         'Selecione o produto e confira a configuração da impressora antes de imprimir.',
+      ),
+      step(
+        'equipamentos.html',
+        '#detect-scale',
+        'Encontre a balança',
+        'Deixe um produto no prato e toque em Encontrar balança. Confira se o peso mostrado é igual ao do visor antes de confirmar.',
+      ),
+      step(
+        'equipamentos.html',
+        '#jobs',
+        'Cupons que não saíram',
+        'Não enviado significa que nada chegou à impressora: o sistema tenta de novo sozinho e você pode reenviar. Conferir papel pede uma olhada na impressora antes de repetir.',
       ),
     ],
   },

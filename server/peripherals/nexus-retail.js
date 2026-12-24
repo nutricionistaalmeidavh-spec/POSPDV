@@ -55,7 +55,10 @@ export async function transmitSerial(devicePath, baudRate, bytes) {
   try {
     ({ SerialPort } = await import('serialport'));
   } catch {
-    throw new Error('Driver serial opcional ausente: instale serialport no host para usar USB-serial/COM');
+    throw Object.assign(
+      new Error('Driver serial opcional ausente: instale serialport no host para usar USB-serial/COM'),
+      { notSent: true },
+    );
   }
   const port = new SerialPort({ path: devicePath, baudRate, autoOpen: false });
   await new Promise((resolve, reject) => {
@@ -72,7 +75,7 @@ export async function transmitSerial(devicePath, baudRate, bytes) {
       done(new Error('Tempo de impressão serial excedido'));
     }, 5000);
     port.open((error) => {
-      if (error) return done(error);
+      if (error) return done(Object.assign(error, { notSent: true }));
       port.write(bytes, (error) => {
         if (error) return port.close(() => done(error));
         port.drain((error) => port.close((closeError) => done(error || closeError)));

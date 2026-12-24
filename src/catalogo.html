@@ -94,16 +94,27 @@
                     required
                 /></label>
               </div>
-              <label class="field"
-                >Quantidade disponível (obrigatória)<input
-                  name="stockQty"
-                  type="number"
-                  min="0"
-                  max="100000"
-                  step="1"
-                  required
-                  placeholder="0"
-              /></label>
+              <fieldset id="stock-box" class="stock-box">
+                <legend>Estoque</legend>
+                <label class="field"
+                  >Controle<select name="stockMode">
+                    <option value="own">Por quantidade do produto</option>
+                    <option value="none">Pela ficha técnica ou sem controle</option>
+                  </select></label
+                >
+                <label class="field" id="stock-qty"
+                  >Quantidade disponível (obrigatória)<input
+                    name="stockQty"
+                    type="number"
+                    min="0"
+                    max="100000"
+                    step="1"
+                    required
+                    placeholder="0"
+                /></label>
+                <p id="stock-info" role="status" hidden></p>
+                <button class="btn" type="button" id="stock-move" hidden>Movimentar estoque</button>
+              </fieldset>
               <details id="advanced" class="group">
                 <summary>Configurações avançadas (opcionais)</summary>
                 <div class="formrow">
@@ -119,6 +130,14 @@
                       <option>Nenhum</option>
                     </datalist></label
                   >
+                  <label class="field"
+                    >Categoria no caixa<input
+                      name="category"
+                      list="categories"
+                      maxlength="40"
+                      placeholder="Ex.: Lanches (vazio usa a estação)" />
+                    <datalist id="categories"></datalist
+                  ></label>
                   <label class="field"
                     >Unidade de venda<select name="saleUnit">
                       <option value="un">Unidade</option>
@@ -177,6 +196,50 @@
             </form>
           </section>
         </div>
+        <dialog id="stock-dialog">
+          <form id="stock-form">
+            <h2 id="stock-title">Movimentar estoque</h2>
+            <p id="stock-balance" role="status"></p>
+            <div class="formrow">
+              <label class="field"
+                >O que aconteceu<select name="kind">
+                  <option value="purchase">Entrada (soma)</option>
+                  <option value="waste">Perda ou saída (subtrai)</option>
+                  <option value="adjust">Contagem (define o saldo)</option>
+                </select></label
+              >
+              <label class="field"
+                >Quantidade<input name="qty" type="number" min="0" max="100000" step="1" required
+              /></label>
+            </div>
+            <label class="field"
+              >Motivo<input
+                name="reason"
+                maxlength="500"
+                required
+                placeholder="Ex.: compra, quebra, inventário"
+            /></label>
+            <div class="actions" style="margin-top: 12px">
+              <button class="btn primary">Registrar</button
+              ><button class="btn" type="button" id="stock-close">Fechar</button>
+            </div>
+            <h3>Últimas movimentações</h3>
+            <div class="listbox">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Movimento</th>
+                    <th>Qtd.</th>
+                    <th>Saldo</th>
+                    <th>Motivo</th>
+                  </tr>
+                </thead>
+                <tbody id="stock-history"></tbody>
+              </table>
+            </div>
+          </form>
+        </dialog>
       </main>
     </div>
     <script type="module" src="catalogo.js"></script>
