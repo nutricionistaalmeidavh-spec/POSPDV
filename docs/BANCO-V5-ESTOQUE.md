@@ -24,7 +24,7 @@
 - `products`, `customers`, `stock_movements`: o registro fica em `payload` e as colunas são geradas pelo SQLite a partir dele.
 - `order_items`, `order_payments`: mantidas por gatilhos a cada gravação do pedido, com chave estrangeira para `orders`. O pedido continua sendo a fonte.
 - `photos`: foto por hash do conteúdo, servida em `/foto/<hash>`. O backup JSON leva as fotos dentro dos produtos.
-- Turno fechado usa o resumo gravado no fechamento. `synchronous=FULL` protege a última venda em queda de energia.
+- Turno fechado usa o resumo gravado no fechamento. Pagamento, devolução, cancelamento, caixa, financeiro e compras só confirmam depois de gravados no disco (`synchronous=FULL`); os demais comandos usam `NORMAL`.
 
 ## Identidade
 

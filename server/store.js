@@ -24,7 +24,7 @@ import { collections, ORDER_TRIGGERS, SCHEMA_VERSION, TABLES_SCHEMA } from './st
 const SCHEMA = `
 PRAGMA journal_mode=WAL;
 PRAGMA busy_timeout=5000;
-PRAGMA synchronous=FULL;
+PRAGMA synchronous=NORMAL;
 PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS records (
@@ -77,6 +77,11 @@ function prepareUpgrade(db, path) {
   }
   checkedSnapshot(db, join(folder, 'pre-v' + SCHEMA_VERSION + '-' + randomUUID() + '.sqlite'));
 }
+
+// Dinheiro só é confirmado depois de chegar ao disco: resiste a queda de energia. Os demais comandos (lançar
+// item, mover ticket) usam o modo rápido e são levados ao disco junto com o próximo pagamento.
+const durable = (action) =>
+  ['order.pay', 'order.return', 'order.cancel'].includes(action) || /^(cash|finance|purchase)\./.test(action);
 
 export function createStore(path) {
   const db = new DatabaseSync(path);
@@ -704,7 +709,9 @@ export function createStore(path) {
       }
       dirty = newDirty();
       let begun = false;
+      const safe = durable(action);
       try {
+        if (safe) db.exec('PRAGMA synchronous=FULL');
         db.exec('BEGIN IMMEDIATE');
         begun = true;
         upgrade(proxy);
@@ -730,6 +737,7 @@ export function createStore(path) {
         throw e;
       } finally {
         dirty = null;
+        if (safe) db.exec('PRAGMA synchronous=NORMAL');
       }
     },
     close: () => db.close(),
