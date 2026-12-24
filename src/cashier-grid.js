@@ -41,7 +41,14 @@ export function installGrid({ search, onPick, remember, enabled }) {
     let sections = [];
     try {
       for (let offset = 0; offset < shown; offset += PAGE) {
-        const r = await search({ browse: true, section, offset, limit: PAGE, sections: !offset });
+        const r = await search({
+          browse: true,
+          section,
+          offset,
+          limit: PAGE,
+          sections: !offset,
+          background: true,
+        });
         if (mine !== seq) return;
         if (!offset) sections = r.sections || [];
         products.push(...r.products);

@@ -22,6 +22,7 @@ export async function searchProducts({
   offset = 0,
   section = '',
   sections = false,
+  background = false,
 } = {}) {
   const params = new URLSearchParams({ q, limit: String(limit) });
   if (codes.length) params.set('codes', codes.join(','));
@@ -30,7 +31,7 @@ export async function searchProducts({
   if (section) params.set('section', section);
   if (sections) params.set('sections', '1');
   const r = await fetch('/api/products?' + params, { cache: 'no-store' });
-  if (r.status === 401) {
+  if (r.status === 401 && !background) {
     location.replace('/login.html');
     throw Error('Sessão encerrada');
   }

@@ -172,9 +172,15 @@ const grid = installGrid({
 let devices = {};
 async function loadDevices() {
   try {
-    devices = await hardware();
+    // Consulta de fundo: sessão encerrada aqui não redireciona, quem decide é a próxima ação.
+    const quiet = async (path) => {
+      const r = await fetch('/api/hardware' + path, { cache: 'no-store' });
+      if (!r.ok) throw Error('Equipamentos indisponíveis');
+      return r.json();
+    };
+    devices = await quiet('');
     $('open-drawer').hidden = !devices.drawer;
-    const { jobs } = await hardware('/jobs');
+    const { jobs } = await quiet('/jobs');
     const stuck = jobs.filter(
       (j) => ['failed', 'uncertain'].includes(j.status) && j.orderId && !j.drawerOnly,
     ).length;
