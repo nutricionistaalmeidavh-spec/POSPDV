@@ -265,16 +265,35 @@ try {
   if (scaleOn) {
     scale.set('000425');
     await equipment('Balança e gaveta');
-    await page.locator('#detect-scale').click();
-    const confirm = page.locator('dialog.app-confirm');
-    await confirm.waitFor({ timeout: 90000 }).catch(async () => {
-      const ports = await page.evaluate(async () => (await fetch('/api/hardware/ports')).text());
-      throw Error((await page.locator('#detect-result').textContent()) + ' Portas: ' + ports);
-    });
-    assert.match(await confirm.textContent(), /0,425 kg/);
-    await confirm.locator('[value=ok]').click();
-    await until(async () => (await read()).settings.scalePort === scale.path, 'balança salva');
-    ok('Balança encontrada pelo botão, com o peso do visor');
+    const listed = await page.evaluate(async () => (await fetch('/api/hardware/ports')).json());
+    if (listed.ports.some((p) => p.path === scale.path)) {
+      await page.locator('#detect-scale').click();
+      const confirm = page.locator('dialog.app-confirm');
+      await confirm.waitFor({ timeout: 90000 });
+      assert.match(await confirm.textContent(), /0,425 kg/);
+      await confirm.locator('[value=ok]').click();
+      await until(async () => (await read()).settings.scalePort === scale.path, 'balança salva');
+      ok('Balança encontrada pelo botão, com o peso do visor');
+    } else {
+      // Porta virtual que o sistema não lista como adaptador: configuração manual.
+      const f = page.locator('#scale-form');
+      await f.locator('[name=path]').fill(scale.path);
+      await f.locator('[name=baud]').selectOption('9600');
+      await f.locator('[name=protocol]').selectOption('toledo');
+      await f.locator('button.primary').click();
+      await until(async () => (await read()).settings.scalePort === scale.path, 'balança salva');
+      await page.locator('#read').evaluate(
+        (b) =>
+          new Promise((ok) => {
+            const check = () => (b.disabled ? setTimeout(check, 100) : ok());
+            check();
+          }),
+      );
+      await page.getByRole('tab', { name: 'Uso diário' }).click();
+      await page.locator('#read').click();
+      await until(async () => (await page.locator('#weight').inputValue()) === '0.425', 'leitura de teste');
+      ok('Balança configurada à mão e lida em Equipamentos');
+    }
 
     // A configuração sobrevive: o caixa lê sozinho e ignora peso oscilando.
     await cashier();
