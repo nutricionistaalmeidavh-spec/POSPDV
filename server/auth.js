@@ -157,7 +157,7 @@ const cashierActions = new Set([
   'kds.prioritize',
 ]);
 export const cashierAllowed = (a, user) => {
-  if (!cashierActions.has(a) && a !== 'product.save') return false;
+  if (!cashierActions.has(a) && !permissionGroups.catalog.includes(a)) return false;
   const group = Object.entries(permissionGroups).find(([, actions]) => actions.includes(a))?.[0];
   return !!group && allowedGroup(user, group);
 };

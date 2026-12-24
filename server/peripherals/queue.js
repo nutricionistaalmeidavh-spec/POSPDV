@@ -1,3 +1,4 @@
+import { canonicalLabel, stationsOf } from '../canonical.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError } from '../domain.js';
 import { privatePrinter, receipt, escpos } from '../hardware.js';
@@ -136,7 +137,7 @@ export function printOperation(s, a, p, now) {
       baud: p.baud || 9600,
       paper: p.paper,
       purpose: p.purpose,
-      station: p.station || '',
+      station: p.station ? canonicalLabel(stationsOf(s), p.station) : '',
       auto: p.auto === true,
       active: p.active !== false,
       drawer: p.drawer === true && p.paper !== 'a4-half',

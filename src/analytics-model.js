@@ -28,6 +28,14 @@ export function commercialBreakdown(report) {
     daily.set(key, value);
     heat[new Date(key + 'T12:00:00Z').getUTCDay()][Number(parts.hour)] += sale.total;
   }
+  // A devolução reduz o faturamento do dia em que aconteceu; o mapa de calor mostra só o movimento.
+  for (const r of report.saleReturns || []) {
+    const parts = Object.fromEntries(format.formatToParts(new Date(r.at)).map((p) => [p.type, p.value]));
+    const key = parts.year + '-' + parts.month + '-' + parts.day;
+    const value = daily.get(key) || { date: key, revenue: 0, count: 0, cost: 0 };
+    value.revenue -= r.revenue;
+    daily.set(key, value);
+  }
   const sorted = [...(report.products || [])].sort((a, b) => b.revenue - a.revenue);
   const total = sorted.reduce((n, p) => n + p.revenue, 0);
   let cumulative = 0;

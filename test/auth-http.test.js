@@ -59,7 +59,12 @@ test('first access, local login, cashier permissions and session revocation', as
   );
   assert.equal(product.status, 200);
   const photoState = await (await get('/api/state', admin)).json();
-  assert.equal(photoState.products.find((p) => p.code === 'PHOTO').image, image);
+  const photoPath = photoState.products.find((p) => p.code === 'PHOTO').image;
+  assert.match(photoPath, /^\/foto\/[a-f0-9]{64}$/);
+  assert.equal((await get(photoPath)).status, 401);
+  const photoFile = await get(photoPath, admin);
+  assert.equal(photoFile.headers.get('content-type'), 'image/png');
+  assert.equal(Buffer.from(await photoFile.arrayBuffer()).toString('base64'), 'A'.repeat(80000));
   assert.equal(
     (await post('/api/auth/setup', { name: 'Admin 2', username: 'admin2', password: 'password-admin' }))
       .status,
@@ -89,7 +94,7 @@ test('first access, local login, cashier permissions and session revocation', as
   assert.ok(newProduct.code);
   assert.equal(newProduct.active, true);
   assert.equal(newProduct.stockQty, 5);
-  assert.equal(newProduct.image, photo);
+  assert.match(newProduct.image, /^\/foto\/[a-f0-9]{64}$/);
   assert.equal((await save(cashier, { name: 'Negado', price: 100 })).status, 403);
   const permission = await post(
     '/api/command',

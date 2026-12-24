@@ -15,8 +15,9 @@ export function recentOrders(s, now = Date.now()) {
 export function adminView(s, now = Date.now()) {
   const orders = recentOrders(s, now);
   const ids = new Set(orders.map((o) => o.id));
+  const { productMovements, ...rest } = s;
   return {
-    ...s,
+    ...rest,
     orders,
     tickets: s.tickets.filter((t) => !['delivered', 'cancelled'].includes(t.status) || ids.has(t.orderId)),
     movements: tail(s.movements, 2000),
@@ -27,9 +28,12 @@ export function adminView(s, now = Date.now()) {
   };
 }
 // Resumo dos turnos com pagamentos agregados por SQL (inclui pedidos já fora da memória).
+// Turno fechado usa o resumo gravado no fechamento; só os abertos (e os antigos sem resumo) são somados.
+const frozen = (sh) => sh.closedAt != null && Number.isFinite(sh.summary?.expected);
+export const shiftsToSum = (shifts) => shifts.filter((sh) => !frozen(sh)).map((sh) => sh.id);
 export function shiftSummaries(s, shifts, totals = new Map()) {
   return shifts.map((sh) => ({
     id: sh.id,
-    ...shiftSummary(s, sh, totals.get(sh.id) || { orders: 0, payments: {} }),
+    ...(frozen(sh) ? sh.summary : shiftSummary(s, sh, totals.get(sh.id) || { orders: 0, payments: {} })),
   }));
 }

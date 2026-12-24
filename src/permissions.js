@@ -21,7 +21,7 @@ export const permissionGroups = {
   customers: ['customer.save', 'customer.addressSave', 'customer.addressRemove'],
   delivery: ['delivery.create', 'delivery.details', 'delivery.advance', 'delivery.assign'],
   kitchen: ['kds.advance', 'kds.prioritize'],
-  catalog: ['product.save'],
+  catalog: ['product.save', 'product.stock'],
 };
 export const validPermissions = (v) =>
   Array.isArray(v) && new Set(v).size === v.length && v.every((k) => Object.hasOwn(permissionGroups, k));

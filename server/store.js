@@ -4,23 +4,28 @@ import { migrateLegacyPurchases } from './purchase-migration.js';
 import { initial, execute } from './domain.js';
 import { upgrade } from './operations.js';
 import { backup, validateBackup } from './backup.js';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { textKey } from './canonical.js';
+import { collections, ORDER_TRIGGERS, SCHEMA_VERSION, TABLES_SCHEMA } from './store-tables.js';
 
 // Persistência normalizada:
 // - `meta`: chaves escalares/objetos da raiz do estado (settings, nextOrder, version...).
 // - `orders`: uma linha por pedido (chave = id), com colunas indexadas para busca e restrições de unicidade.
 //   Na memória ficam só os pedidos "quentes" (abertos, do turno aberto, das últimas 48 h ou com
 //   entrega/produção em andamento); o histórico fica apenas no banco e é lido por SQL sob demanda.
-// - `records`: uma linha por registro das demais coleções (produtos, mesas, tickets, movimentos...).
+// - `products`, `customers`, `stock_movements`, `photos`, `order_items` e `order_payments`: tabelas próprias
+//   (ver store-tables.js).
+// - `records`: uma linha por registro das demais coleções (mesas, tickets, contas, configurações...).
 // O estado fica em memória (o servidor local é o único escritor); cada comando grava apenas as
 // linhas que mudaram, dentro de uma transação SQLite. Em caso de erro a memória é restaurada
 // a partir do banco.
 const SCHEMA = `
 PRAGMA journal_mode=WAL;
 PRAGMA busy_timeout=5000;
-PRAGMA synchronous=NORMAL;
+PRAGMA synchronous=FULL;
+PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS records (
   collection TEXT NOT NULL,
@@ -30,14 +35,6 @@ CREATE TABLE IF NOT EXISTS records (
   PRIMARY KEY (collection, idx)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS records_rid ON records(collection, rid);
-CREATE UNIQUE INDEX IF NOT EXISTS products_code ON records(rid) WHERE collection = 'products';
-CREATE INDEX IF NOT EXISTS products_name ON records(json_extract(payload, '$.name') COLLATE NOCASE)
-  WHERE collection = 'products';
-CREATE TABLE IF NOT EXISTS product_search (
-  code TEXT PRIMARY KEY,
-  name_key TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS product_search_name ON product_search(name_key);
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
   number INTEGER NOT NULL UNIQUE,
@@ -60,19 +57,29 @@ CREATE UNIQUE INDEX IF NOT EXISTS orders_open_table ON orders(table_id) WHERE st
 CREATE UNIQUE INDEX IF NOT EXISTS orders_open_card ON orders(card) WHERE status = 'open' AND card IS NOT NULL;
 `;
 
-const ridOf = (x) => (x && typeof x === 'object' ? (x.id ?? x.code ?? null) : null);
 const str = (v) => (v == null ? null : String(v));
-const productNameKey = (v) =>
-  String(v ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('pt-BR');
+
+const versionOf = (db) => db.prepare('PRAGMA user_version').get().user_version;
+// Antes de mudar o esquema de uma base existente, guarda uma cópia íntegra ao lado dela.
+function prepareUpgrade(db, path) {
+  const current = versionOf(db);
+  if (current > SCHEMA_VERSION)
+    throw Error(
+      'Esta base foi atualizada por uma versão mais nova do POSPDV. Instale a versão mais recente para abri-la.',
+    );
+  if (current === SCHEMA_VERSION || !path || path === ':memory:') return;
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1").get()) return;
+  const folder = join(dirname(path), 'recovery-backups');
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  checkedSnapshot(db, join(folder, 'pre-v' + SCHEMA_VERSION + '-' + randomUUID() + '.sqlite'));
+}
 
 export function createStore(path) {
   const db = new DatabaseSync(path);
   try {
     db.exec('PRAGMA busy_timeout=5000');
     checkIntegrity(db);
+    prepareUpgrade(db, path);
   } catch (e) {
     db.close();
     throw e;
@@ -102,6 +109,13 @@ export function createStore(path) {
     }
   }
   db.exec(SCHEMA);
+  if (!db.prepare("SELECT 1 FROM pragma_table_xinfo('orders') WHERE name = 'customer_id'").get())
+    db.exec(
+      "ALTER TABLE orders ADD COLUMN customer_id TEXT GENERATED ALWAYS AS (json_extract(payload, '$.customerId')) VIRTUAL",
+    );
+  db.exec('CREATE INDEX IF NOT EXISTS orders_by_customer ON orders(customer_id, number)');
+  db.exec(TABLES_SCHEMA + ORDER_TRIGGERS);
+  const data = collections(db);
   const q = {
     metaAll: db.prepare('SELECT key, payload FROM meta'),
     metaGet: db.prepare('SELECT payload FROM meta WHERE key = ?'),
@@ -109,21 +123,10 @@ export function createStore(path) {
       'INSERT INTO meta(key,payload) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET payload=excluded.payload',
     ),
     metaDel: db.prepare('DELETE FROM meta WHERE key = ?'),
-    recAll: db.prepare('SELECT collection, idx, payload FROM records ORDER BY collection, idx'),
-    recColl: db.prepare('SELECT idx, payload FROM records WHERE collection = ? ORDER BY idx'),
-    recGet: db.prepare('SELECT payload FROM records WHERE collection = ? AND idx = ?'),
-    recPut: db.prepare(
-      'INSERT INTO records(collection,idx,rid,payload) VALUES(?,?,?,?) ON CONFLICT(collection,idx) DO UPDATE SET rid=excluded.rid, payload=excluded.payload',
-    ),
-    recDelColl: db.prepare('DELETE FROM records WHERE collection = ?'),
-    productSearchDel: db.prepare('DELETE FROM product_search'),
-    productSearchPut: db.prepare(
-      'INSERT INTO product_search(code,name_key) VALUES(?,?) ON CONFLICT(code) DO UPDATE SET name_key=excluded.name_key',
-    ),
     ordAll: db.prepare('SELECT payload FROM orders ORDER BY number'),
     ordGet: db.prepare('SELECT payload FROM orders WHERE id = ?'),
     ordCustomer: db.prepare(
-      "SELECT payload FROM orders WHERE json_extract(payload, '$.customerId') = ? AND number < ? ORDER BY number DESC LIMIT ?",
+      'SELECT payload FROM orders WHERE customer_id = ? AND number < ? ORDER BY number DESC LIMIT ?',
     ),
     ordCount: db.prepare('SELECT COUNT(*) n FROM orders'),
     ordHot: db.prepare(
@@ -134,13 +137,20 @@ export function createStore(path) {
     ),
     ordRange: db.prepare('SELECT payload FROM orders WHERE closed_at >= ? AND closed_at < ? ORDER BY number'),
     ordShiftPay: db.prepare(
-      `SELECT o.shift_id AS shift, json_extract(p.value, '$.method') AS method,
-              SUM(json_extract(p.value, '$.amount')) AS amount
-       FROM orders o, json_each(o.payload, '$.payments') p
-       WHERE o.status IN ('open','paid') AND o.shift_id IS NOT NULL GROUP BY o.shift_id, method`,
+      `SELECT o.shift_id AS shift, p.method AS method, SUM(p.amount) AS amount
+       FROM orders o JOIN order_payments p ON p.order_id = o.id
+       WHERE o.shift_id IN (SELECT value FROM json_each(?)) AND o.status IN ('open','paid')
+       GROUP BY o.shift_id, p.method`,
     ),
     ordShiftCount: db.prepare(
-      "SELECT shift_id AS shift, COUNT(*) n FROM orders WHERE status = 'paid' AND shift_id IS NOT NULL GROUP BY shift_id",
+      `SELECT shift_id AS shift, COUNT(*) n FROM orders
+       WHERE shift_id IN (SELECT value FROM json_each(?)) AND status = 'paid' GROUP BY shift_id`,
+    ),
+    sections: db.prepare(
+      'SELECT section AS name, COUNT(*) AS count FROM products WHERE active = 1 GROUP BY section ORDER BY section COLLATE NOCASE',
+    ),
+    movesOf: db.prepare(
+      "SELECT payload FROM stock_movements WHERE scope = 'product' AND code = ? ORDER BY idx DESC LIMIT ?",
     ),
     ordPut: db.prepare(
       `INSERT INTO orders(id,number,status,channel,table_id,card,customer,shift_id,total,created_at,closed_at,payload)
@@ -164,16 +174,6 @@ export function createStore(path) {
       throw e;
     }
   };
-
-  if (!db.prepare('SELECT 1 FROM product_search LIMIT 1').get()) {
-    tx(() => {
-      q.productSearchDel.run();
-      for (const row of q.recColl.all('products')) {
-        const product = JSON.parse(row.payload);
-        q.productSearchPut.run(String(product.code || ''), productNameKey(product.name));
-      }
-    });
-  }
 
   // Gravação de um registro de pedido (com colunas indexadas).
   const putOrder = (o) => {
@@ -205,22 +205,23 @@ export function createStore(path) {
       arr.forEach((o) => putOrder(o));
       return;
     }
-    q.recDelColl.run(name);
-    if (name === 'products') q.productSearchDel.run();
+    const table = data.of(name);
+    table.clear();
     arr.forEach((x, i) => {
-      q.recPut.run(name, i, str(name === 'products' ? x?.code : ridOf(x)), JSON.stringify(x));
-      if (name === 'products') q.productSearchPut.run(String(x?.code || ''), productNameKey(x?.name));
+      arr[i] = JSON.parse(table.put(i, x));
     });
   };
   const writeAll = (s) => {
     db.exec('DELETE FROM meta; DELETE FROM records; DELETE FROM orders;');
+    for (const name of data.dedicatedNames) data.of(name).clear();
     for (const o of s.orders || []) putOrder(o);
     s = { ...s, orders: [] };
     colls = new Set();
     for (const [k, v] of Object.entries(s)) {
-      if (Array.isArray(v)) writeCollection(k, v);
+      if (Array.isArray(v)) writeCollection(k, [...v]);
       else q.metaPut.run(k, JSON.stringify(v));
     }
+    data.cleanPhotos(true);
   };
 
   // Migração única, em uma transação, de formatos anteriores para as tabelas normalizadas:
@@ -247,6 +248,22 @@ export function createStore(path) {
     }
     writeAll(upgrade(s || initial()));
   });
+  // v5: leva produtos, clientes e movimentações de `records` para as tabelas próprias e gera as linhas
+  // de itens e pagamentos dos pedidos existentes.
+  if (versionOf(db) < SCHEMA_VERSION)
+    tx(() => {
+      for (const name of data.dedicatedNames) {
+        const rows = data.legacy(name);
+        if (!rows.length) continue;
+        const table = data.of(name);
+        for (const r of rows) table.put(r.idx, JSON.parse(r.payload));
+        data.clearLegacy(name);
+      }
+      db.exec('UPDATE orders SET payload = payload');
+      db.exec('DROP INDEX IF EXISTS products_code; DROP INDEX IF EXISTS products_name');
+      db.exec('DROP TABLE IF EXISTS product_search');
+      db.exec('PRAGMA user_version = ' + SCHEMA_VERSION);
+    });
 
   const HOT_MS = 48 * 3600000;
   const openShiftIds = (s) => (s.shifts || []).filter((x) => x.closedAt == null).map((x) => x.id);
@@ -257,12 +274,25 @@ export function createStore(path) {
     colls = new Set(JSON.parse(q.metaGet.get('__collections')?.payload || '[]'));
     for (const name of colls) s[name] = [];
     for (const r of q.metaAll.all()) if (r.key !== '__collections') s[r.key] = JSON.parse(r.payload);
-    for (const r of q.recAll.all()) (s[r.collection] ??= [])[r.idx] = JSON.parse(r.payload);
+    for (const name of colls)
+      if (name !== 'orders')
+        s[name] = data
+          .of(name)
+          .all()
+          .map((r) => JSON.parse(r.payload));
     s.orders = hotOrders(s);
-    return upgrade(s);
+    return s;
   };
   let state = load();
+  const loadedVersion = state.version;
+  upgrade(state);
   tx(() => {
+    // A canonização do estado (upgrade) precisa chegar ao banco, não só à memória.
+    if (loadedVersion !== state.version)
+      for (const [k, v] of Object.entries(state)) {
+        if (!Array.isArray(v)) q.metaPut.run(k, JSON.stringify(v));
+        else if (k !== 'orders') writeCollection(k, v);
+      }
     for (const name of migrateLegacyPurchases(state)) writeCollection(name, state[name]);
   });
 
@@ -412,21 +442,17 @@ export function createStore(path) {
       ensureColl(name);
       const arr = state[name];
       const sorted = [...rows].sort((a, b) => a - b).filter((i) => i < arr.length && arr[i] !== undefined);
-      for (const i of sorted) arr[i] = JSON.parse(JSON.stringify(arr[i]));
       if (name === 'orders') {
-        for (const i of sorted) putOrder(arr[i]);
-      } else
-        for (const i of sorted)
-          q.recPut.run(
-            name,
-            i,
-            str(name === 'products' ? arr[i]?.code : ridOf(arr[i])),
-            JSON.stringify(arr[i]),
-          );
-      if (name === 'products')
-        for (const i of sorted)
-          q.productSearchPut.run(String(arr[i]?.code || ''), productNameKey(arr[i]?.name));
+        for (const i of sorted) {
+          arr[i] = JSON.parse(JSON.stringify(arr[i]));
+          putOrder(arr[i]);
+        }
+      } else {
+        const table = data.of(name);
+        for (const i of sorted) arr[i] = JSON.parse(table.put(i, arr[i]));
+      }
     }
+    data.cleanPhotos();
   };
 
   // Restaura em memória somente o que foi tocado por um comando que falhou.
@@ -441,16 +467,20 @@ export function createStore(path) {
     // Pedidos: volta ao conjunto quente gravado no banco.
     if (dirty.full.has('orders') || dirty.rows.has('orders')) state.orders = hotOrders(state);
     for (const name of dirty.full)
-      if (name !== 'orders') state[name] = q.recColl.all(name).map((r) => JSON.parse(r.payload));
+      if (name !== 'orders')
+        state[name] = data
+          .of(name)
+          .all()
+          .map((r) => JSON.parse(r.payload));
     for (const [name, rows] of dirty.rows) {
       if (dirty.full.has(name) || name === 'orders') continue;
       const arr = state[name];
       for (const i of rows) {
-        const r = q.recGet.get(name, i);
+        const r = data.of(name).get(i);
         if (r) arr[i] = JSON.parse(r.payload);
       }
       // Registros novos (push) que não chegaram ao banco são descartados.
-      const persisted = db.prepare('SELECT COUNT(*) n FROM records WHERE collection = ?').get(name).n;
+      const persisted = data.of(name).count();
       if (arr.length > persisted) arr.length = persisted;
     }
     upgrade(state);
@@ -524,55 +554,47 @@ export function createStore(path) {
 
   // Busca somente os produtos necessários para o caixa. Nunca retorna o catálogo inteiro por acidente.
   const productSearchStmt = new Map();
-  function searchProducts({ q: text = '', codes = [], limit = 20, active = true, browse = false } = {}) {
+  const likeKey = (v) => textKey(v).replace(/[\\%_]/g, (c) => '\\' + c);
+  function searchProducts({
+    q: text = '',
+    codes = [],
+    limit = 20,
+    offset = 0,
+    active = true,
+    browse = false,
+    section = '',
+  } = {}) {
     const cleanCodes = [...new Set((Array.isArray(codes) ? codes : []).filter((v) => typeof v === 'string'))]
       .map((v) => v.trim())
       .filter(Boolean)
       .slice(0, 50);
-    const where = ["collection = 'products'"];
-    const args = [];
-    if (active) where.push("COALESCE(json_extract(payload, '$.active'), 1) = 1");
-    if (cleanCodes.length) {
-      where.push('rid IN (' + cleanCodes.map(() => '?').join(',') + ')');
-      args.push(...cleanCodes);
-    } else {
-      const term = String(text || '')
-        .trim()
-        .slice(0, 80);
-      if (!term && !browse) return [];
-      if (term) {
-        const prefix = productNameKey(term).replace(/[\\%_]/g, (c) => '\\' + c) + '%';
-        where.push("(rid = ? OR rid LIKE ? ESCAPE '\\' OR product_search.name_key LIKE ? ESCAPE '\\')");
-        args.push(term, prefix, prefix);
-      }
-    }
-    const lim = Math.min(Math.max(Number.isSafeInteger(limit) ? limit : 20, 1), 50);
-    const sql =
-      'SELECT records.payload FROM records JOIN product_search ON product_search.code = records.rid WHERE ' +
-      where.join(' AND ') +
-      ' ORDER BY product_search.name_key LIMIT ' +
-      (lim + 1);
-    let st = productSearchStmt.get(sql);
-    if (!st) productSearchStmt.set(sql, (st = db.prepare(sql)));
-    let rows = st.all(...args).map((r) => JSON.parse(r.payload));
-    if (rows.length || !text || cleanCodes.length) return rows.slice(0, lim);
-    const containsSql =
-      'SELECT records.payload FROM records JOIN product_search ON product_search.code = records.rid WHERE ' +
-      [
-        "collection = 'products'",
-        ...(active ? ["COALESCE(json_extract(payload, '$.active'), 1) = 1"] : []),
-      ].join(' AND ') +
-      " AND (rid = ? OR product_search.name_key LIKE ? ESCAPE '\\')" +
-      ' ORDER BY product_search.name_key LIMIT ' +
-      (lim + 1);
-    let contains = productSearchStmt.get(containsSql);
-    if (!contains) productSearchStmt.set(containsSql, (contains = db.prepare(containsSql)));
+    const lim = Math.min(Math.max(Number.isSafeInteger(limit) ? limit : 20, 1), 60);
+    const skip = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
+    const run = (where, args) => {
+      if (active) where = ['active = 1', ...where];
+      const sql =
+        'SELECT payload FROM products' +
+        (where.length ? ' WHERE ' + where.join(' AND ') : '') +
+        ' ORDER BY name_key, code LIMIT ? OFFSET ?';
+      let st = productSearchStmt.get(sql);
+      if (!st) productSearchStmt.set(sql, (st = db.prepare(sql)));
+      return st.all(...args, lim, skip).map((r) => JSON.parse(r.payload));
+    };
+    if (cleanCodes.length) return run(['code IN (' + cleanCodes.map(() => '?').join(',') + ')'], cleanCodes);
+    const scope = section ? ['section = ?'] : [];
+    const args = section ? [String(section)] : [];
     const term = String(text || '')
       .trim()
       .slice(0, 80);
-    const wildcard = '%' + productNameKey(term).replace(/[\\%_]/g, (c) => '\\' + c) + '%';
-    rows = contains.all(term, wildcard).map((r) => JSON.parse(r.payload));
-    return rows.slice(0, lim);
+    if (!term) return browse || section ? run(scope, args) : [];
+    const key = likeKey(term);
+    const byCode = term.replace(/[\\%_]/g, (c) => '\\' + c) + '%';
+    const rows = run(
+      [...scope, "(code = ? OR code LIKE ? ESCAPE '\\' OR name_key LIKE ? ESCAPE '\\')"],
+      [...args, term, byCode, key + '%'],
+    );
+    if (rows.length) return rows;
+    return run([...scope, "name_key LIKE ? ESCAPE '\\'"], [...args, '%' + key + '%']);
   }
 
   // Tira da memória pedidos frios (já gravados): fechados há mais de 48 h, fora do turno aberto e
@@ -599,10 +621,17 @@ export function createStore(path) {
   };
   evict();
   const parse = (r) => JSON.parse(r.payload);
+  const exportBackup = () => {
+    const s = clone();
+    return backup({ ...s, products: s.products.map(data.embedPhoto), orders: q.ordAll.all().map(parse) });
+  };
   return {
     read,
     searchOrders,
     searchProducts,
+    productSections: () => q.sections.all().map((r) => ({ name: r.name, count: r.count })),
+    productMovements: (code, limit = 50) => q.movesOf.all(String(code), limit).map(parse),
+    photo: data.photo,
     customerOrders: (id, before = Number.MAX_SAFE_INTEGER, limit = 50) =>
       q.ordCustomer.all(id, before, limit).map(parse),
     evict,
@@ -614,11 +643,12 @@ export function createStore(path) {
     // Pedidos fechados no intervalo, para relatórios. Inclui 7 dias de margem antes do início para
     // capturar entregas concluídas no período de pedidos pagos antes dele; o relatório filtra exato.
     ordersBetween: (from, to) => q.ordRange.all(from - 7 * 86400000, to).map(parse),
-    // Pagamentos e quantidade de pedidos pagos por turno, agregados em SQL.
-    shiftTotals: () => {
+    // Pagamentos e pedidos pagos dos turnos pedidos (todos, se omitido), agregados em SQL.
+    shiftTotals: (ids = state.shifts.map((x) => x.id)) => {
       const out = new Map();
-      for (const r of q.ordShiftCount.all()) out.set(r.shift, { orders: r.n, payments: {} });
-      for (const r of q.ordShiftPay.all()) {
+      const wanted = JSON.stringify(ids);
+      for (const r of q.ordShiftCount.all(wanted)) out.set(r.shift, { orders: r.n, payments: {} });
+      for (const r of q.ordShiftPay.all(wanted)) {
         const x = out.get(r.shift) || { orders: 0, payments: {} };
         x.payments[r.method] = (x.payments[r.method] || 0) + r.amount;
         out.set(r.shift, x);
@@ -641,12 +671,12 @@ export function createStore(path) {
     revision: () => state.events.length,
     checkIntegrity: () => checkIntegrity(db),
     nativeBackup: (target) => checkedSnapshot(db, target),
-    exportBackup: () => backup({ ...clone(), orders: q.ordAll.all().map(parse) }),
+    exportBackup,
     restoreBackup(value) {
       const next = upgrade(validateBackup(value));
       migrateLegacyPurchases(next);
       const result = tx(() => {
-        const previous = backup({ ...clone(), orders: q.ordAll.all().map(parse) });
+        const previous = exportBackup();
         const recovery = join(dirname(path), 'recovery-' + randomUUID() + '.json');
         writeFileSync(recovery, JSON.stringify(previous), { flag: 'wx', mode: 0o600 });
         writeAll(next);
@@ -679,6 +709,7 @@ export function createStore(path) {
         db.exec('COMMIT');
         begun = false;
         if (++sinceEvict >= 500) evict();
+        if (action === 'product.save') return { ...state.products.find((p) => p.code === result.code) };
         // O resultado devolvido é uma cópia desacoplada do estado vivo.
         return result === undefined ? result : JSON.parse(JSON.stringify(result));
       } catch (e) {

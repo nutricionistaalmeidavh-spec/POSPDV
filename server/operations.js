@@ -4,6 +4,8 @@ import { stockLogistics } from './stock-logistics.js';
 import { customerOperation, rememberAddress } from './customers.js';
 import { purchasing } from './purchases.js';
 import { planBatches, applyBatches, batchOperation } from './peripherals/batches.js';
+import { canonicalLabel, phoneKey, stationsOf } from './canonical.js';
+import { derivedStock, milli, releaseOwnStock } from './product-stock.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
 };
@@ -13,6 +15,37 @@ const find = (a, key, val) => {
   const x = a.find((i) => i[key] === val);
   check(x, 'Registro não encontrado');
   return x;
+};
+export const STATE_VERSION = 5;
+// v5: uma única fonte de estoque por produto, histórico de saldo e grafias canônicas.
+function canonicalize(s, now = Date.now()) {
+  for (const p of s.products) {
+    const station = canonicalLabel(stationsOf(s), p.station);
+    if (station !== p.station) p.station = station;
+    p.category ??= '';
+    if (p.stockQty == null) continue;
+    const balance = milli(p.stockQty);
+    if (balance)
+      s.productMovements.push({
+        id: randomUUID(),
+        code: p.code,
+        kind: 'opening',
+        delta: balance,
+        balance,
+        reason: 'Saldo na atualização do sistema',
+        at: now,
+      });
+    if (derivedStock(s, p)) releaseOwnStock(s, p, 'Estoque controlado pela ficha técnica ou combo', now);
+  }
+  for (const p of s.printers) if (p.station) p.station = canonicalLabel(stationsOf(s), p.station);
+  for (const i of s.ingredients) i.supplierId ??= supplierFor(s, i.supplier)?.id || null;
+}
+const supplierFor = (s, name) => {
+  const label = canonicalLabel(
+    s.suppliers.map((x) => x.name),
+    name,
+  );
+  return label ? s.suppliers.find((x) => x.name === label) : undefined;
 };
 export function upgrade(s) {
   s.ingredients ??= [];
@@ -26,6 +59,7 @@ export function upgrade(s) {
   s.recipes ??= [];
   s.recipeVersions ??= [];
   s.movements ??= [];
+  s.productMovements ??= [];
   s.drivers ??= [];
   s.zones ??= [];
   s.customers ??= [];
@@ -58,7 +92,10 @@ export function upgrade(s) {
   }
   s.printJobs ??= [];
   s.batches ??= [];
-  s.version = 4;
+  if (s.version !== STATE_VERSION) {
+    canonicalize(s);
+    s.version = STATE_VERSION;
+  }
   return s;
 }
 function movement(s, i, kind, delta, reason, now, extra = {}) {
@@ -147,8 +184,11 @@ export function operation(s, a, p, now) {
         cost: old?.cost ?? p.cost,
         qty: old?.qty ?? 0,
         category: text(p.category) ? p.category : 'Geral',
-        supplier: typeof p.supplier === 'string' ? p.supplier.slice(0, 120) : '',
+        supplier: typeof p.supplier === 'string' ? p.supplier.trim().slice(0, 120) : '',
+        supplierId: null,
       };
+      const supplier = supplierFor(s, v.supplier);
+      if (supplier) Object.assign(v, { supplier: supplier.name, supplierId: supplier.id });
       if (old) Object.assign(old, v);
       else s.ingredients.push(v);
       return old || v;
@@ -227,6 +267,8 @@ export function operation(s, a, p, now) {
       };
       if (old) Object.assign(old, v);
       else s.recipes.push(v);
+      if (!optionId && v.items.length)
+        releaseOwnStock(s, prod, 'Estoque passou a ser controlado pela ficha técnica', now);
       return old || v;
     }
     case 'order.requestClose': {
@@ -283,6 +325,8 @@ export function operation(s, a, p, now) {
       check(text(p.customer) && typeof p.phone === 'string' && p.phone.length <= 40, 'Cliente inválido');
       const isDelivery = o.channel === 'Delivery';
       if (isDelivery) check(text(p.address, 300) && text(p.phone, 40), 'Informe endereço e telefone');
+      const phone = phoneKey(p.phone);
+      check(!p.phone.trim() || phone, 'Telefone inválido: informe DDD e número ou deixe em branco');
       const zone = isDelivery && p.zone ? find(s.zones, 'id', p.zone) : null;
       const driver = isDelivery && p.driver ? find(s.drivers, 'id', p.driver) : null;
       check(!driver || driver.active, 'Entregador inativo');
@@ -301,24 +345,15 @@ export function operation(s, a, p, now) {
       };
       total(o);
       o.customerId = null;
-      const customer = s.customers.find(
-        (c) => p.phone && c.phone?.replace(/\D/g, '') === p.phone.replace(/\D/g, ''),
-      );
-      if (p.phone) {
-        const v = {
-          id: customer?.id || randomUUID(),
-          name: p.customer,
-          phone: p.phone,
-          address: isDelivery ? p.address : customer?.address || '',
-        };
-        if (customer) {
-          if (isDelivery) rememberAddress(customer, p.address);
-          Object.assign(customer, v);
-        } else {
-          rememberAddress(v, isDelivery ? p.address : '');
-          s.customers.push(v);
-        }
-        o.customerId = v.id;
+      // O telefone identifica o cliente. O nome digitado vale para o pedido e não renomeia o cadastro.
+      if (phone) {
+        let customer = s.customers.find((c) => phoneKey(c.phone) === phone);
+        if (!customer) {
+          customer = { id: randomUUID(), name: p.customer, phone: p.phone, address: '' };
+          rememberAddress(customer, isDelivery ? p.address : '');
+          s.customers.push(customer);
+        } else if (isDelivery) rememberAddress(customer, p.address);
+        o.customerId = customer.id;
       }
       return o;
     }

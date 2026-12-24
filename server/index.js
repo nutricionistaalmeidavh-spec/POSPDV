@@ -25,7 +25,7 @@ import { scaleExport } from './peripherals/exports.js';
 import { createRealtime } from './realtime.js';
 import { authenticateDevice, deviceState, deviceCommand, publicDevices } from './devices.js';
 import { report } from './finance.js';
-import { adminView, shiftSummaries } from './views.js';
+import { adminView, shiftSummaries, shiftsToSum } from './views.js';
 import { pdf, spreadsheet, selectedSections, serviceReceipt } from './reports.js';
 import { servicePayouts } from './service.js';
 import { readSheet, describeSheet, previewSheet, applySheet, exportSheet } from './spreadsheets.js';
@@ -286,7 +286,13 @@ function reportFor(s, url) {
   const start = Date.parse(from + 'T00:00:00-03:00'),
     end = Date.parse(to + 'T00:00:00-03:00') + 86400000;
   // Pedidos do período vêm do banco (índice por data de fechamento), não da memória.
-  return report({ ...s, orders: start < end ? store.ordersBetween(start, end) : [] }, start, end, from, to);
+  return report(
+    { ...s, orders: start < end ? store.ordersBetween(start, end) : [], orderById: store.getOrder },
+    start,
+    end,
+    from,
+    to,
+  );
 }
 const isJson = (req) => /^application\/json\s*(;|$)/i.test(req.headers['content-type'] || '');
 function handler(secure = false) {
@@ -466,7 +472,13 @@ function handler(secure = false) {
       if (
         !local &&
         !remoteFiles.has(path) &&
-        !(cashLan && (cashLanPages.has(path) || cashLanAssets.has(path) || cashLanApi.has(path)))
+        !(
+          cashLan &&
+          (cashLanPages.has(path) ||
+            cashLanAssets.has(path) ||
+            cashLanApi.has(path) ||
+            path.startsWith('/foto/'))
+        )
       )
         return json(res, 403, { error: 'Área administrativa disponível apenas no caixa local' });
       const user = local
@@ -512,6 +524,7 @@ function handler(secure = false) {
           ![
             '/api/state',
             '/api/products',
+            '/api/products/movements',
             '/api/orders',
             '/api/command',
             '/api/hardware',
@@ -580,6 +593,7 @@ function handler(secure = false) {
               ? cashierState(s, user)
               : { ...adminView(s), devices: publicDevices(s), users: publicUsers(s) };
         const compact = url.searchParams.get('view') === 'pos';
+        const totals = store.shiftTotals(shiftsToSum(user?.role === 'cashier' ? view.shifts : s.shifts));
         const stateView = compact ? (({ products, ...rest }) => rest)(view) : view;
         return json(res, 200, {
           ...stateView,
@@ -587,7 +601,7 @@ function handler(secure = false) {
           multiCash: s.settings?.multiCash === true,
           ...(user.role !== 'cashier'
             ? {
-                allShiftSummaries: shiftSummaries(s, s.shifts, store.shiftTotals()).map((summary) => ({
+                allShiftSummaries: shiftSummaries(s, s.shifts, totals).map((summary) => ({
                   ...summary,
                   terminalId: s.shifts.find((sh) => sh.id === summary.id)?.terminalId || 'legacy',
                   operator: s.shifts.find((sh) => sh.id === summary.id)?.openedBy || '',
@@ -607,7 +621,7 @@ function handler(secure = false) {
             user.role === 'admin'
               ? Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)]))
               : {},
-          shiftSummaries: shiftSummaries(s, view.shifts, store.shiftTotals()).map((summary) =>
+          shiftSummaries: shiftSummaries(s, view.shifts, totals).map((summary) =>
             user.role === 'cashier' &&
             view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
               ? { id: summary.id, blind: true }
@@ -627,8 +641,29 @@ function handler(secure = false) {
             limit: Number(url.searchParams.get('limit') || 20),
             active: url.searchParams.get('active') !== '0',
             browse: url.searchParams.get('browse') === '1',
+            offset: Number(url.searchParams.get('offset') || 0),
+            section: url.searchParams.get('section') || '',
           }),
+          ...(url.searchParams.get('sections') === '1' ? { sections: store.productSections() } : {}),
         });
+      }
+      if (path === '/api/products/movements' && req.method === 'GET') {
+        if (user.role !== 'admin' && !allowedGroup(user, 'catalog'))
+          return json(res, 403, { error: 'Acesso exclusivo de quem edita o cardápio' });
+        return json(res, 200, { movements: store.productMovements(url.searchParams.get('code') || '', 50) });
+      }
+      const photoHash = /^\/foto\/([a-f0-9]{64})$/.exec(path)?.[1];
+      if (photoHash && req.method === 'GET') {
+        const photo = user && store.photo(photoHash);
+        if (!user) return json(res, 401, { error: 'Entre no POSPDV' });
+        if (!photo) return json(res, 404, { error: 'Foto não encontrada' });
+        res.writeHead(200, {
+          'Content-Type': photo.mime,
+          'X-Content-Type-Options': 'nosniff',
+          // O endereço muda quando a foto muda; pode ficar guardada no navegador.
+          'Cache-Control': 'private, max-age=31536000, immutable',
+        });
+        return res.end(Buffer.from(photo.data));
       }
       if (path === '/api/command' && req.method === 'POST') {
         const p = await body(req, 1024 * 1024);
@@ -658,10 +693,12 @@ function handler(secure = false) {
           }
         }
         const result = store.command(p.action, p.data, (s, a, d) => {
+          const moved = s.productMovements.length;
           const out = withCashTerminal(s, user, () =>
             executeCommand(s, a, a === 'finance.servicePayout' ? { ...d, actor: user.name } : d),
           );
           s.events.at(-1).actor = user.name;
+          for (let i = moved; i < s.productMovements.length; i++) s.productMovements[i].actor = user.name;
           if (approvedBy) {
             s.events.at(-1).approvedBy = approvedBy;
             out.approvedBy = approvedBy;
