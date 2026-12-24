@@ -72,5 +72,9 @@
   {
     "files": ["src/garcom.js", "src/kds.js"],
     "reason": "Erros de operação passam a aparecer em aviso que não trava a tela, no lugar da caixa nativa do navegador. Fluxo, permissões e etapas do garçom e da cozinha permanecem iguais."
+  },
+  {
+    "files": ["server/hardware.js"],
+    "reason": "Correção do texto enviado à impressora térmica: ª, º, aspas e traços deixam de sair como interrogação no cupom. Nenhuma tela, permissão ou passo de uso muda."
   }
 ]
