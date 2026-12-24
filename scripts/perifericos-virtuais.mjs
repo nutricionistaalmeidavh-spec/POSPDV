@@ -267,7 +267,10 @@ try {
     await equipment('Balança e gaveta');
     await page.locator('#detect-scale').click();
     const confirm = page.locator('dialog.app-confirm');
-    await confirm.waitFor({ timeout: 90000 });
+    await confirm.waitFor({ timeout: 90000 }).catch(async () => {
+      const ports = await page.evaluate(async () => (await fetch('/api/hardware/ports')).text());
+      throw Error((await page.locator('#detect-result').textContent()) + ' Portas: ' + ports);
+    });
     assert.match(await confirm.textContent(), /0,425 kg/);
     await confirm.locator('[value=ok]').click();
     await until(async () => (await read()).settings.scalePort === scale.path, 'balança salva');

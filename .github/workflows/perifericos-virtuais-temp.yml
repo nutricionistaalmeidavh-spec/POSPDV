@@ -48,12 +48,14 @@ jobs:
             if ($c) { Export-Certificate -Cert $c -FilePath $cert | Out-Null; Import-Certificate -FilePath $cert -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null; $c.Subject }
           }
           Set-Location (Get-ChildItem $root -Recurse -Filter 'setupc.exe' | Select-Object -First 1).DirectoryName
-          $s = Start-Process .\setupc.exe -ArgumentList '--silent','install','0','PortName=COM20','PortName=COM21' -PassThru -NoNewWindow
+          $s = Start-Process .\setupc.exe -ArgumentList '--silent','install','0','PortName=COM#,RealPortName=COM20','PortName=COM#,RealPortName=COM21' -PassThru -NoNewWindow
           if (-not $s.WaitForExit(120000)) { Stop-Process -Id $s.Id -Force; throw 'setupc parou' }
           .\setupc.exe list
           Start-Sleep 5
+          Set-Location $env:GITHUB_WORKSPACE
           $ports = [System.IO.Ports.SerialPort]::GetPortNames()
           $ports
+          node -e "import('serialport').then(async(m)=>console.log(JSON.stringify(await m.SerialPort.list())))"
           if ($ports -contains 'COM20' -and $ports -contains 'COM21') { 'POSPDV_QA_BALANCA=COM20,COM21' >> $env:GITHUB_ENV } else { throw 'Sem portas virtuais' }
       - name: Aplicativo com impressora, gaveta e balança virtuais
         shell: pwsh
