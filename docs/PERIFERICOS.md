@@ -15,3 +15,7 @@ Lotes: entrada com fabricação/validade, custo, quantidade, código interno Cod
 ## Homologação
 
 Testes automatizados simulam protocolo, transporte TCP, fila, concorrência, rastreabilidade e navegador. Testar fisicamente modelo, cabo, driver, caracteres, corte, tamanho, leitura, tara, gaveta e reenvio antes de afirmar compatibilidade comercial. O Windows pode exigir driver do fabricante; não é dependência de serviço pago. Não expor periféricos na internet.
+
+## Homologação com periféricos virtuais
+
+`scripts/perifericos-virtuais.mjs` abre o aplicativo real e simula impressora ESC/POS, gaveta e balança: cupom automático, corte, pulso da gaveta, 2ª via, sangria, impressora desligada e religada, produto por quilo e balança desconectada. No Windows usa uma fila real do spooler e roda em toda release. As portas COM da balança só são simuladas quando `POSPDV_QA_BALANCA` informa um par virtual. Não substitui a conferência com o equipamento físico (cabo, velocidade, modelo da balança e solenoide da gaveta).
