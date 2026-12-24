@@ -46,7 +46,7 @@
         </header>
         <p id="feedback" role="status" hidden></p>
         <section class="metrics" id="metrics"></section>
-        <div class="layout">
+        <div class="layout" data-tab="Pedidos">
           <section class="panel">
             <div class="toolbar">
               <input id="search" aria-label="Buscar pedido" placeholder="Cliente ou número" /><button
@@ -73,7 +73,7 @@
           </section>
           <aside class="panel" id="details"><p class="empty">Selecione um pedido.</p></aside>
         </div>
-        <div class="layout" style="margin-top: 14px">
+        <div class="layout" data-tab="Entregadores e regiões">
           <section class="panel">
             <h2>Entregadores</h2>
             <form id="driver-form">
@@ -99,7 +99,7 @@
             <div id="zones"></div>
           </section>
         </div>
-        <section class="panel" style="margin-top: 14px">
+        <section class="panel" data-tab="Clientes">
           <h2>Clientes cadastrados</h2>
           <div id="customers"></div>
         </section>

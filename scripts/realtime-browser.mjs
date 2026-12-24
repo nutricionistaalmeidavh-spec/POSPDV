@@ -102,7 +102,8 @@ try {
   await command('order.send', { id: o.id });
   await kds.getByText('Tempo real', { exact: true }).waitFor();
   await kds.locator('.c-rec .ped').getByText('2×', { exact: true }).waitFor();
-  assert.ok(await kds.evaluate(() => window.__posSockets.length >= 2));
+  // O estado pode chegar pela contingência HTTP antes de o socket voltar.
+  await kds.waitForFunction(() => window.__posSockets.length >= 2);
   assert.deepEqual(errors, []);
   console.log('Chromium: garçom → mesa → KDS, fechamento, cronômetro sem polling e reconexão aprovados.');
 } finally {

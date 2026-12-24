@@ -1,4 +1,5 @@
 import { preferences } from './platform.js';
+import { reveal } from './tabs.js';
 import { availableGuides, normalizeProgress, progressKey } from './onboarding-model.js';
 
 const page = () => location.pathname.split('/').pop() || 'index.html';
@@ -72,6 +73,7 @@ export async function installOnboarding() {
     const node = document.querySelector(target);
     if (!node) return false;
     if (scroll) {
+      reveal(node);
       for (let parent = node.parentElement; parent; parent = parent.parentElement) {
         if (parent.tagName === 'DETAILS') parent.open = true;
         if (parent.classList.contains('collapse-body') && parent.hidden) {

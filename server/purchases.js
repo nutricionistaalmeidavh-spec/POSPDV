@@ -34,6 +34,7 @@ export function purchasing(s, action, p, now, move) {
     };
     if (old) Object.assign(old, value);
     else s.suppliers.push(value);
+    for (const i of s.ingredients) if (i.supplierId === p.id) i.supplier = value.name;
     return old || value;
   }
   const old = s.purchases.find((v) => v.id === p.id);

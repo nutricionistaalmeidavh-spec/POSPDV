@@ -157,7 +157,7 @@ const cashierActions = new Set([
   'kds.prioritize',
 ]);
 export const cashierAllowed = (a, user) => {
-  if (!cashierActions.has(a) && a !== 'product.save') return false;
+  if (!cashierActions.has(a) && !permissionGroups.catalog.includes(a)) return false;
   const group = Object.entries(permissionGroups).find(([, actions]) => actions.includes(a))?.[0];
   return !!group && allowedGroup(user, group);
 };
@@ -169,6 +169,9 @@ export function cashierState(s, user) {
   const ids = new Set(orders.map((o) => o.id));
   return {
     products: s.products,
+    recipes: allowedGroup(user, 'catalog')
+      ? s.recipes.map((r) => ({ code: r.code, items: r.items.map((i) => ({ code: i.code })) }))
+      : [],
     tables: s.tables,
     orders,
     tickets: s.tickets.filter((t) => !['delivered', 'cancelled'].includes(t.status) || ids.has(t.orderId)),
@@ -245,7 +248,7 @@ export const DEFAULT_CASHIER_DISCOUNT_PCT = 10;
 export function approvalNeeded(s, action, data) {
   if (action === 'cash.close' && s.settings.cashCloseApproval === true)
     return 'Fechamento exige aprovação do administrador';
-  const o = s.orders.find((x) => x.id === data?.id);
+  const o = s.orders.findLast((x) => x.id === data?.id);
   if (!o) return null;
   if (action === 'order.discount') {
     const pct = Number.isFinite(s.settings?.cashierDiscountPct)

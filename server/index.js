@@ -18,14 +18,14 @@ import { board, RuleError, execute as executeCommand } from './domain.js';
 import { estimateCost } from './operations.js';
 import { parseTokens, authenticate, waiterState, waiterCommand } from './waiter.js';
 import { createScaleManager } from './peripherals/scale-manager.js';
-import { listPorts, resolveWeightedLabel } from './peripherals/scale.js';
+import { detectScale, listPorts, resolveWeightedLabel } from './peripherals/scale.js';
 import { windowsPrinters } from './peripherals/windows-document.js';
-import { queueWorker } from './peripherals/queue.js';
+import { queueWorker, receiptFor } from './peripherals/queue.js';
 import { scaleExport } from './peripherals/exports.js';
 import { createRealtime } from './realtime.js';
 import { authenticateDevice, deviceState, deviceCommand, publicDevices } from './devices.js';
 import { report } from './finance.js';
-import { adminView, shiftSummaries } from './views.js';
+import { adminView, shiftSummaries, shiftsToSum } from './views.js';
 import { pdf, spreadsheet, selectedSections, serviceReceipt } from './reports.js';
 import { servicePayouts } from './service.js';
 import { readSheet, describeSheet, previewSheet, applySheet, exportSheet } from './spreadsheets.js';
@@ -143,6 +143,7 @@ const mime = {
   '.svg': 'image/svg+xml',
 };
 const remoteFiles = new Set([
+  '/shell.css',
   '/garcom.html',
   '/garcom.js',
   '/cozinha-remota.html',
@@ -155,6 +156,10 @@ const remoteFiles = new Set([
   '/nexus.css',
   '/realtime.js',
   '/pairing.js',
+  '/platform.js',
+  '/toast.js',
+  '/dialogs.js',
+  '/tabs.js',
 ]);
 // Exposição HTTPS opt-in: apenas frente de caixa e seu financeiro operacional.
 const cashLanPages = new Set([
@@ -176,6 +181,7 @@ const cashLanApi = new Set([
   '/api/hardware/print',
   '/api/hardware/scale/status',
   '/api/hardware/jobs',
+  '/api/hardware/receipt',
 ]);
 const cashLanAssets = new Set([
   '/login.js',
@@ -193,6 +199,9 @@ const cashLanAssets = new Set([
   '/ui-model.js',
   '/realtime.js',
   '/cashier-quick.js',
+  '/cashier-dialogs.js',
+  '/cashier-grid.js',
+  '/receipt-actions.js',
   '/pix.js',
   '/pix-dialog.js',
   '/checkout-model.js',
@@ -286,7 +295,13 @@ function reportFor(s, url) {
   const start = Date.parse(from + 'T00:00:00-03:00'),
     end = Date.parse(to + 'T00:00:00-03:00') + 86400000;
   // Pedidos do período vêm do banco (índice por data de fechamento), não da memória.
-  return report({ ...s, orders: start < end ? store.ordersBetween(start, end) : [] }, start, end, from, to);
+  return report(
+    { ...s, orders: start < end ? store.ordersBetween(start, end) : [], orderById: store.getOrder },
+    start,
+    end,
+    from,
+    to,
+  );
 }
 const isJson = (req) => /^application\/json\s*(;|$)/i.test(req.headers['content-type'] || '');
 function handler(secure = false) {
@@ -466,7 +481,13 @@ function handler(secure = false) {
       if (
         !local &&
         !remoteFiles.has(path) &&
-        !(cashLan && (cashLanPages.has(path) || cashLanAssets.has(path) || cashLanApi.has(path)))
+        !(
+          cashLan &&
+          (cashLanPages.has(path) ||
+            cashLanAssets.has(path) ||
+            cashLanApi.has(path) ||
+            path.startsWith('/foto/'))
+        )
       )
         return json(res, 403, { error: 'Área administrativa disponível apenas no caixa local' });
       const user = local
@@ -512,6 +533,7 @@ function handler(secure = false) {
           ![
             '/api/state',
             '/api/products',
+            '/api/products/movements',
             '/api/orders',
             '/api/command',
             '/api/hardware',
@@ -521,6 +543,7 @@ function handler(secure = false) {
             '/api/hardware/label',
             '/api/hardware/scale/status',
             '/api/hardware/jobs',
+            '/api/hardware/receipt',
           ].includes(path)
         )
           return json(res, 403, { error: 'Acesso exclusivo do administrador' });
@@ -580,6 +603,7 @@ function handler(secure = false) {
               ? cashierState(s, user)
               : { ...adminView(s), devices: publicDevices(s), users: publicUsers(s) };
         const compact = url.searchParams.get('view') === 'pos';
+        const totals = store.shiftTotals(shiftsToSum(user?.role === 'cashier' ? view.shifts : s.shifts));
         const stateView = compact ? (({ products, ...rest }) => rest)(view) : view;
         return json(res, 200, {
           ...stateView,
@@ -587,7 +611,7 @@ function handler(secure = false) {
           multiCash: s.settings?.multiCash === true,
           ...(user.role !== 'cashier'
             ? {
-                allShiftSummaries: shiftSummaries(s, s.shifts, store.shiftTotals()).map((summary) => ({
+                allShiftSummaries: shiftSummaries(s, s.shifts, totals).map((summary) => ({
                   ...summary,
                   terminalId: s.shifts.find((sh) => sh.id === summary.id)?.terminalId || 'legacy',
                   operator: s.shifts.find((sh) => sh.id === summary.id)?.openedBy || '',
@@ -607,7 +631,7 @@ function handler(secure = false) {
             user.role === 'admin'
               ? Object.fromEntries(s.products.map((p) => [p.code, estimateCost(s, p.code)]))
               : {},
-          shiftSummaries: shiftSummaries(s, view.shifts, store.shiftTotals()).map((summary) =>
+          shiftSummaries: shiftSummaries(s, view.shifts, totals).map((summary) =>
             user.role === 'cashier' &&
             view.shifts.some((sh) => sh.id === summary.id && sh.blind && sh.closedAt == null)
               ? { id: summary.id, blind: true }
@@ -627,13 +651,36 @@ function handler(secure = false) {
             limit: Number(url.searchParams.get('limit') || 20),
             active: url.searchParams.get('active') !== '0',
             browse: url.searchParams.get('browse') === '1',
+            offset: Number(url.searchParams.get('offset') || 0),
+            section: url.searchParams.get('section') || '',
           }),
+          ...(url.searchParams.get('sections') === '1' ? { sections: store.productSections() } : {}),
         });
+      }
+      if (path === '/api/products/movements' && req.method === 'GET') {
+        if (user.role !== 'admin' && !allowedGroup(user, 'catalog'))
+          return json(res, 403, { error: 'Acesso exclusivo de quem edita o cardápio' });
+        return json(res, 200, { movements: store.productMovements(url.searchParams.get('code') || '', 50) });
+      }
+      const photoHash = /^\/foto\/([a-f0-9]{64})$/.exec(path)?.[1];
+      if (photoHash && req.method === 'GET') {
+        const photo = user && store.photo(photoHash);
+        if (!user) return json(res, 401, { error: 'Entre no POSPDV' });
+        if (!photo) return json(res, 404, { error: 'Foto não encontrada' });
+        res.writeHead(200, {
+          'Content-Type': photo.mime,
+          'X-Content-Type-Options': 'nosniff',
+          // O endereço muda quando a foto muda; pode ficar guardada no navegador.
+          'Cache-Control': 'private, max-age=31536000, immutable',
+        });
+        return res.end(Buffer.from(photo.data));
       }
       if (path === '/api/command' && req.method === 'POST') {
         const p = await body(req, 1024 * 1024);
         if (!validCommand(p)) return json(res, 400, { error: 'Comando inválido' });
-        if (['print.claim', 'print.finish', 'print.drawer', 'print.manual'].includes(p.action))
+        if (
+          ['print.claim', 'print.finish', 'print.requeue', 'print.drawer', 'print.manual'].includes(p.action)
+        )
           return json(res, 403, { error: 'Utilize a operação de equipamento' });
         if (user.role !== 'admin' && !cashierAllowed(p.action, user))
           return json(res, 403, { error: 'Operação exclusiva do administrador' });
@@ -658,10 +705,12 @@ function handler(secure = false) {
           }
         }
         const result = store.command(p.action, p.data, (s, a, d) => {
+          const moved = s.productMovements.length;
           const out = withCashTerminal(s, user, () =>
             executeCommand(s, a, a === 'finance.servicePayout' ? { ...d, actor: user.name } : d),
           );
           s.events.at(-1).actor = user.name;
+          for (let i = moved; i < s.productMovements.length; i++) s.productMovements[i].actor = user.name;
           if (approvedBy) {
             s.events.at(-1).approvedBy = approvedBy;
             out.approvedBy = approvedBy;
@@ -884,6 +933,11 @@ function handler(secure = false) {
           printers,
           printer: printers.some((p) => p.active),
           scale: !!s.scalePort,
+          drawer:
+            local &&
+            printers.some((p) => p.active && p.drawer) &&
+            (user.role === 'admin' ||
+              (s.drawerCashier === true && store.read().shifts.some((x) => x.closedAt == null))),
           scaleStatus: scaleManager.status(),
         });
       }
@@ -964,6 +1018,31 @@ function handler(secure = false) {
             })),
         });
       }
+      if (path === '/api/hardware/scale/detect' && req.method === 'POST') {
+        if (user.role !== 'admin') return json(res, 403, { error: 'Acesso exclusivo do administrador' });
+        await body(req);
+        try {
+          await scaleManager.disconnect();
+          const used = store
+            .read()
+            .printers.filter((p) => p.active && p.transport === 'serial')
+            .map((p) => p.path);
+          const ports = await listPorts();
+          const free = ports.filter((p) => !used.includes(p.path)).length;
+          return json(res, 200, { ports: free, ...(await detectScale({ ports, skip: used })) });
+        } catch (e) {
+          return json(res, 422, { error: e.message });
+        }
+      }
+      if (path === '/api/hardware/receipt' && req.method === 'GET') {
+        const id = url.searchParams.get('id') || '';
+        const s = store.read();
+        const o =
+          user.role === 'admin' ? store.getOrder(id) : cashierState(s, user).orders.find((x) => x.id === id);
+        if (!o) return json(res, 404, { error: 'Comanda não encontrada' });
+        const paper = url.searchParams.get('paper') === '58mm' ? '58mm' : '80mm';
+        return json(res, 200, { text: receiptFor(s, o, paper), paper });
+      }
       if (path === '/api/hardware/drawer' && req.method === 'POST') {
         const p = await body(req),
           s = store.read();
@@ -985,8 +1064,10 @@ function handler(secure = false) {
           o = s.orders.find((o) => o.id === p?.id);
         if (!o || (user.role !== 'admin' && !cashierState(s, user).orders.some((x) => x.id === o.id)))
           return json(res, 404, { error: 'Comanda não encontrada' });
-        if (user.role !== 'admin' && p.reprint)
-          return json(res, 403, { error: 'Reimpressão exige administrador' });
+        if (user.role !== 'admin' && p.reprint && s.settings.reprintCashier !== true)
+          return json(res, 403, {
+            error: 'A 2ª via exige administrador. Ele pode liberar para o caixa em Equipamentos.',
+          });
         const printer =
           s.printers.find((x) => x.id === p.printerId && x.active && x.purpose === 'receipt') ||
           (!p.printerId ? s.printers.find((x) => x.active && x.purpose === 'receipt') : null);
@@ -1094,7 +1175,10 @@ async function autoConfigurePrinter() {
   if (process.platform !== 'win32' || store.read().printers.some((p) => p.active && p.purpose === 'receipt'))
     return;
   try {
-    const queues = await windowsPrinters();
+    // Impressoras virtuais (PDF, XPS, fax) não contam: sobrando uma, é a do caixa.
+    const queues = (await windowsPrinters()).filter(
+      (q) => !/pdf|xps|onenote|fax|anydesk|teamviewer/i.test(q),
+    );
     if (queues.length !== 1) return;
     store.command('printer.save', {
       name: queues[0],

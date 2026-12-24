@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
+import { phoneKey } from './canonical.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
 };
@@ -22,11 +23,9 @@ export function customerOperation(s, action, p) {
       text(p.name, 120) && typeof p.phone === 'string' && /^[+0-9 ().-]{8,40}$/.test(p.phone),
       'Cliente inválido',
     );
-    const digits = p.phone.replace(/\D/g, '');
+    const phone = phoneKey(p.phone);
     check(
-      digits.length >= 8 &&
-        digits.length <= 15 &&
-        !s.customers.some((x) => x.id !== p.id && x.phone?.replace(/\D/g, '') === digits),
+      phone && !s.customers.some((x) => x.id !== p.id && phoneKey(x.phone) === phone),
       'Telefone inválido ou já cadastrado',
     );
     check(!p.id || c, 'Cliente não encontrado');

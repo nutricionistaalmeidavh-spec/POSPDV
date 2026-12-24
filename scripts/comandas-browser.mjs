@@ -96,6 +96,7 @@ try {
   assert.equal(serviceOrder.serviceFee, 120);
   await command('order.pay', { id: serviceOrder.id, payments: [{ method: 'cash', amount: 1320 }] });
   await page.goto(base + '/financeiro.html');
+  await page.getByRole('tab', { name: 'Gorjetas' }).click();
   await page.locator('#service-balances', { hasText: 'Ana' }).waitFor();
   await page.locator('#service-balances').getByRole('button', { name: 'Repassar' }).click();
   await page.locator('#service-payout-form input[name="reason"]').fill('Teste de repasse');

@@ -106,6 +106,31 @@ export async function listPorts() {
     productId,
   }));
 }
+// Combinações usuais das balanças de balcão, da mais comum para a menos comum.
+const CANDIDATES = [
+  ['toledo', 9600],
+  ['toledo', 4800],
+  ['toledo', 2400],
+  ['stream', 9600],
+  ['stream', 4800],
+  ['filizola', 9600],
+  ['request', 9600],
+];
+// Procura a balança nas portas livres. O operador confirma o peso lido antes de salvar.
+export async function detectScale({ ports, skip = [], capture = captureScale }) {
+  for (const { path } of ports.filter((p) => validateSerialDevicePath(p.path) && !skip.includes(p.path)))
+    for (const [protocol, baud] of CANDIDATES) {
+      const config = { path, protocol, baud, divisor: 1000, dataBits: 8, stopBits: 1, parity: 'none' };
+      try {
+        const { grams } = await capture({ ...config, timeout: 1200 });
+        return { found: true, grams, config };
+      } catch (e) {
+        // Porta ocupada ou sem permissão não muda trocando o protocolo.
+        if (/access|denied|busy|open|cannot|negado|em uso/i.test(e.message)) break;
+      }
+    }
+  return { found: false };
+}
 const locks = new Set();
 export async function captureScale(
   {

@@ -2,6 +2,7 @@ import { paymentLabels, itemBalances, checkout } from './checkout-model.js';
 import { money } from './api.js';
 import { cents } from './ui-model.js';
 import { confirmPix } from './pix-dialog.js';
+import { confirmDialog } from './dialogs.js';
 
 const localDate = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -150,7 +151,12 @@ export async function advancedPayment(order, state) {
         const { req, result: computed } = v;
         if (!(await confirmPix(state.settings?.pix, { ...order, total: computed.total }, computed.payments)))
           return;
-        if (!confirm('Concluir a venda de ' + money(computed.total) + '? Confirme os valores recebidos.'))
+        if (
+          !(await confirmDialog(
+            'Concluir a venda de ' + money(computed.total) + '? Confirme os valores recebidos.',
+            { title: 'Receber', ok: 'Recebido, concluir' },
+          ))
+        )
           return;
         result = {
           ...req,

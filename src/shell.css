@@ -1,6 +1,6 @@
 /* Shell unificado POSPDV Pro — mesma direção visual do PDV (cabeçalho escuro, destaque laranja) */
 .shell .brand {
-  background: #1c1c1c;
+  background: #222222;
   color: #fff;
   flex-direction: row;
   align-items: center;
@@ -18,7 +18,7 @@
   color: #f26b1d;
 }
 .shell .topbar {
-  background: #1c1c1c;
+  background: #222222;
   color: #fff;
   border-bottom: 1px solid #333;
 }
@@ -36,8 +36,8 @@
   background: linear-gradient(100deg, #f26b1d 70%, #ff8a3d);
 }
 .btn.primary {
-  background: #f26b1d;
-  border-color: #f26b1d;
+  background: #c64b00;
+  border-color: #c64b00;
 }
 .shell {
   min-height: 100vh;
@@ -117,7 +117,7 @@ table:has(tbody#moves:empty)::after {
   flex-shrink: 0;
   border-radius: 10px;
   border: 1px dashed #ccc;
-  background: #f4f4f4 center/cover no-repeat;
+  background: #eeeeee center/cover no-repeat;
   display: flex;
   align-items: center;
   justify-content: center;

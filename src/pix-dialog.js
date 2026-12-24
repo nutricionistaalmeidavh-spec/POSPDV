@@ -4,7 +4,9 @@ import { buildPixPayload, pixPaymentCents } from './pix.js';
 import { money } from './api.js';
 
 export async function confirmPix(config, order, payments) {
-  const amount = pixPaymentCents(order.total, payments);
+  // O recebimento pode ser só parte da comanda; o servidor confere o valor com o saldo.
+  const received = payments.reduce((n, p) => n + p.amount, 0);
+  const amount = pixPaymentCents(received, payments);
   if (!amount || !config) return true;
   const payload = buildPixPayload(config, amount, 'POS' + order.number);
   const qr = qrcode(0, 'M');

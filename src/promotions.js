@@ -7,14 +7,16 @@ const sum = (a) => a.reduce((n, x) => n + x, 0);
 
 // Otimização exata por componentes de kits que compartilham produtos; faixas nos itens restantes.
 // Não há consumo duplo: um item participa de uma regra de cada vez.
+const clock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Sao_Paulo',
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
 export function activePromotions(rules, now) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Sao_Paulo',
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(now));
+  if (!rules.length) return [];
+  const parts = clock.formatToParts(new Date(now));
   const get = (key) => parts.find((p) => p.type === key)?.value;
   const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
   const time = get('hour') + ':' + get('minute');

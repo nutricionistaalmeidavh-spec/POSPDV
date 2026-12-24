@@ -4,7 +4,11 @@ import { confirmPix } from './pix-dialog.js';
 import { advancedPayment } from './checkout-ui.js';
 import { startLive } from './realtime.js';
 import { state, command, money, escape, searchOrders, searchProducts } from './api.js';
-import { promptDialog } from './dialogs.js';
+import { confirmDialog, promptDialog } from './dialogs.js';
+import { askWeight, chooseMethod, chooseOptions, pickProduct } from './cashier-dialogs.js';
+import { installGrid } from './cashier-grid.js';
+import { toast } from './toast.js';
+import { afterSale, hardware, openDrawer, printReceipt } from './receipt-actions.js';
 const $ = (id) => document.getElementById(id);
 let caixaAberto = false,
   data,
@@ -16,29 +20,6 @@ let caixaAberto = false,
   busy = false,
   productSearchTimer = null;
 const productCache = new Map();
-async function saleNotice(orderId) {
-  try {
-    const [hardwareResponse, jobsResponse] = await Promise.all([
-      fetch('/api/hardware', { cache: 'no-store' }),
-      fetch('/api/hardware/jobs', { cache: 'no-store' }),
-    ]);
-    if (!hardwareResponse.ok || !jobsResponse.ok) return 'Venda concluída.';
-    const hardware = await hardwareResponse.json();
-    const jobs = (await jobsResponse.json()).jobs || [];
-    const job = jobs.find((item) => item.orderId === orderId);
-    if (job) {
-      const label =
-        job.status === 'uncertain' ? 'A impressão precisa ser conferida' : 'Cupom enviado para a fila';
-      return (
-        'Venda concluída. ' + label + (job.printerName ? ' da impressora ' + job.printerName + '.' : '.')
-      );
-    }
-    if (!hardware.printer) return 'Venda concluída. Nenhuma impressora de caixa foi encontrada.';
-    return 'Venda concluída. O cupom será processado pela impressora configurada.';
-  } catch {
-    return 'Venda concluída. Não foi possível consultar o status da impressão.';
-  }
-}
 const fmt = (n) => (n / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const qfmt = (n) =>
   n.toLocaleString('pt-BR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 3, maximumFractionDigits: 3 });
@@ -177,6 +158,37 @@ function render() {
       (order.table ? ' • ' + (data?.tables.find((t) => t.id === order.table)?.name || 'Mesa') : '')
     : 'Mesa/Comanda: —';
 }
+const grid = installGrid({
+  search: searchProducts,
+  onPick: async (p) => {
+    await run(() => add(p.code, p));
+    // Devolve o foco ao leitor de código; em tela de toque isso abriria o teclado à toa.
+    if (matchMedia('(pointer: fine)').matches && !document.querySelector('dialog[open]'))
+      $('barcode').focus();
+  },
+  remember: (p) => productCache.set(p.code, p),
+  enabled: () => caixaAberto,
+});
+let devices = {};
+async function loadDevices() {
+  try {
+    // Consulta de fundo: sessão encerrada aqui não redireciona, quem decide é a próxima ação.
+    const quiet = async (path) => {
+      const r = await fetch('/api/hardware' + path, { cache: 'no-store' });
+      if (!r.ok) throw Error('Equipamentos indisponíveis');
+      return r.json();
+    };
+    devices = await quiet('');
+    $('open-drawer').hidden = !devices.drawer;
+    const { jobs } = await quiet('/jobs');
+    const stuck = jobs.filter(
+      (j) => ['failed', 'uncertain'].includes(j.status) && j.orderId && !j.drawerOnly,
+    ).length;
+    const el = $('print-alert');
+    el.hidden = !stuck;
+    el.textContent = stuck === 1 ? '1 cupom não impresso' : stuck + ' cupons não impressos';
+  } catch {}
+}
 async function refresh() {
   data = await state({ compact: true });
   lastPrintableOrderId ||= data.orders
@@ -186,6 +198,8 @@ async function refresh() {
   order = data.orders.find((o) => o.id === saved && o.status === 'open') || null;
   render();
   void loadFavorites();
+  void loadDevices();
+  void grid.refresh();
 }
 async function ensure() {
   if (!order) {
@@ -194,6 +208,20 @@ async function ensure() {
   }
   return order;
 }
+const acceptsService = () =>
+  confirmDialog('O cliente aceita a taxa de serviço de ' + money(order.serviceFee) + '?', {
+    title: 'Taxa de serviço',
+    ok: 'Aceita',
+    cancel: 'Não aceita',
+  });
+async function finish(orderId) {
+  lastPrintableOrderId = orderId;
+  sessionStorage.removeItem('pospdv-order');
+  last = null;
+  selected = null;
+  // Sem esperar: o caixa já pode atender o próximo cliente enquanto o cupom sai.
+  void afterSale(orderId, { admin: data?.actor?.role === 'admin' });
+}
 async function run(fn) {
   if (busy || !data) return;
   busy = true;
@@ -201,11 +229,12 @@ async function run(fn) {
     await fn();
     await refresh();
   } catch (e) {
-    alert(e.message);
+    toast(e.message, { error: true });
   } finally {
     busy = false;
   }
 }
+const readScale = async () => (await hardware('/weight', {})).weight;
 async function add(code, knownProduct = null) {
   if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de vender.');
   let p = knownProduct || productCache.get(code.trim()),
@@ -226,40 +255,12 @@ async function add(code, knownProduct = null) {
   if (!p) p = (await findProducts(code.trim(), 1))[0];
   if (!p) throw Error('Produto não encontrado: ' + code);
   productCache.set(p.code, p);
-  const options = [];
-  for (const g of p.groups) {
-    const list = g.options.map((a, i) => i + 1 + '. ' + a.name + ' (' + money(a.price) + ')').join('\n');
-    const val = await promptDialog(
-      g.name + ' — escolha ' + g.min + ' a ' + g.max + ' (números separados por vírgula)\n' + list,
-      '',
-    );
-    if (val === null) return;
-    const indices = val.trim() ? val.split(',').map((x) => Number(x.trim()) - 1) : [];
-    if (indices.some((i) => !Number.isInteger(i) || !g.options[i])) throw Error('Adicional inválido');
-    options.push(...indices.map((i) => g.options[i].id));
-  }
+  const options = p.groups.length ? await chooseOptions(p) : [];
+  if (!options) return;
   let quantity = weightedQty ?? qty;
   if (p.saleUnit === 'kg' && !label) {
-    const raw = await promptDialog(
-      'Peso líquido em kg (ex.: 0,425). Digite ou utilize leitor teclado. Para ler serial configurada, digite SERIAL:',
-    );
-    if (raw === null) return;
-    if (raw.trim().toUpperCase() === 'SERIAL') {
-      const res = await fetch('/api/hardware/weight', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      });
-      const result = await res.json();
-      if (!res.ok) throw Error(result.error);
-      quantity = result.weight;
-    } else
-      quantity = Number(
-        raw
-          .trim()
-          .replace(/\s*kg$/i, '')
-          .replace(',', '.'),
-      );
+    quantity = await askWeight(p, readScale, { auto: devices.scale });
+    if (quantity === null) return;
   }
   const o = await ensure();
   order = await command('order.add', {
@@ -301,20 +302,19 @@ async function undoRemove() {
   await command('order.undoRemove', { id: order.id, itemId: order.lastRemovedId });
 }
 $('undo-remove').onclick = () => run(undoRemove);
+$('open-drawer').onclick = () => openDrawer().catch((e) => toast(e.message, { error: true }));
 const actions = {
   F5: () => $('barcode').focus(),
   F2: async () => {
-    const query = await promptDialog('Buscar produto por nome ou código:', $('barcode').value);
-    if (query === null) return;
-    const products = await findProducts(query, 50);
-    if (!products.length) {
-      alert('Catálogo vazio. Cadastre produtos no módulo de cadastro (contrato em docs/P0-P4.md).');
-      return;
-    }
-    const c = await promptDialog(
-      products.map((p) => p.code + ' — ' + p.name + ' — ' + money(p.price)).join('\n') + '\nCódigo:',
+    const typed = $('barcode').value;
+    const p = await pickProduct(
+      async (q) => (q ? findProducts(q, 50) : (await searchProducts({ browse: true, limit: 50 })).products),
+      typed,
     );
-    if (c) await add(c);
+    if (!p) return;
+    $('barcode').value = '';
+    showProductResults([]);
+    await add(p.code, p);
   },
   F6: async () => {
     const c = await promptDialog('Nome do cliente:', order?.customer || '');
@@ -336,51 +336,38 @@ const actions = {
   },
   F8: async () => {
     if (!order) return;
-    if (confirm('Enviar os itens pendentes à cozinha?')) await command('order.send', { id: order.id });
+    if (!order.items.some((i) => !i.sent)) return toast('Todos os itens já foram enviados.');
+    if (await confirmDialog('Enviar os itens pendentes à cozinha?', { ok: 'Enviar' })) {
+      await command('order.send', { id: order.id });
+      toast('Itens enviados à cozinha.');
+    }
   },
   F9: async () => {
     if (!caixaAberto) throw Error('Caixa fechado. Abra o turno no Financeiro antes de finalizar a venda.');
     if (!order?.items.length) return;
-    if (
-      !order.payments.length &&
-      order.serviceEnabled &&
-      order.serviceFee &&
-      !confirm('Cliente aceita a taxa de serviço de ' + money(order.serviceFee) + '?')
-    ) {
+    if (!order.payments.length && order.serviceEnabled && order.serviceFee && !(await acceptsService())) {
       await command('order.service', { id: order.id, enabled: false });
       await refresh();
     }
     if (order.payments.length) {
-      const raw = await promptDialog('Pagamento do saldo restante: dinheiro, Pix, crédito ou débito', '');
-      if (!raw?.trim()) return;
       const remaining = order.total - order.payments.reduce((n, p) => n + p.amount, 0);
-      const payments = [{ method: raw.trim(), amount: remaining }];
+      const method = await chooseMethod(remaining);
+      if (!method) return;
+      const payments = [{ method, amount: remaining }];
       if (!(await confirmPix(data.settings?.pix, order, payments))) return;
-      if (!confirm('Registrar pagamento manual de ' + money(remaining) + '?')) return;
+      if (!(await confirmDialog('Registrar o recebimento de ' + money(remaining) + '?', { ok: 'Registrar' })))
+        return;
       await command('order.pay', { id: order.id, payments });
-      lastPrintableOrderId = order.id;
-      sessionStorage.removeItem('pospdv-order');
-      last = null;
-      selected = null;
-      alert(await saleNotice(order.id));
-      return;
+      return finish(order.id);
     }
     const checkout = await advancedPayment(order, data);
     if (!checkout) return;
     await command('order.pay', { id: order.id, checkout });
-    lastPrintableOrderId = order.id;
-    sessionStorage.removeItem('pospdv-order');
-    last = null;
-    selected = null;
-    alert(await saleNotice(order.id));
+    await finish(order.id);
   },
   F10: async () => {
     if (!caixaAberto || !order?.items.length) throw Error('Abra o caixa e adicione itens');
-    if (
-      order.serviceEnabled &&
-      order.serviceFee &&
-      !confirm('Cliente aceita a taxa de serviço de ' + money(order.serviceFee) + '?')
-    ) {
+    if (order.serviceEnabled && order.serviceFee && !(await acceptsService())) {
       await command('order.service', { id: order.id, enabled: false });
       await refresh();
     }
@@ -388,33 +375,12 @@ const actions = {
     const checkout = await advancedPayment(order, data);
     if (!checkout) return;
     await command('order.pay', { id: order.id, checkout });
-    lastPrintableOrderId = order.id;
-    sessionStorage.removeItem('pospdv-order');
-    last = null;
-    selected = null;
-    alert(await saleNotice(order.id));
+    await finish(order.id);
   },
   F11: async () => {
     const orderId = order?.id || lastPrintableOrderId;
     if (!orderId) throw Error('Não há venda disponível para imprimir');
-    const response = await fetch('/api/hardware/print', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: orderId }),
-    });
-    if (response.status === 401) {
-      location.replace('/login.html');
-      return;
-    }
-    const result = await response.json();
-    if (!response.ok) throw Error(result.error || 'Não foi possível imprimir o cupom');
-    if (['uncertain', 'resolved'].includes(result.status))
-      throw Error('A impressão anterior precisa de conferência na tela Equipamentos antes de ser reenviada.');
-    alert(
-      result.status === 'sent'
-        ? 'Este cupom já foi enviado para a impressora.'
-        : 'Cupom colocado na fila de impressão.',
-    );
+    void printReceipt(orderId);
   },
   Delete: async () => {
     if (order && selected) await command('order.remove', { id: order.id, itemId: selected });
@@ -424,7 +390,14 @@ const actions = {
     if (!order) return;
     const reason = await promptDialog('Motivo do cancelamento:');
     if (reason?.trim()) {
-      await command('order.cancel', { id: order.id, reason });
+      const cancelled = await command('order.cancel', { id: order.id, reason });
+      const names = (rows) => rows.map((x) => qfmt(x.qty) + '× ' + x.name).join(', ');
+      const stock = cancelled.cancelStock;
+      toast(
+        'Venda cancelada.' +
+          (stock?.returned.length ? ' Voltou ao estoque: ' + names(stock.returned) + '.' : '') +
+          (stock?.lost.length ? ' Registrado como perda: ' + names(stock.lost) + '.' : ''),
+      );
       sessionStorage.removeItem('pospdv-order');
       last = null;
       selected = null;
@@ -443,7 +416,7 @@ $('barcode').addEventListener('input', () => {
       showProductResults(await findProducts(query));
     } catch (error) {
       showProductResults([]);
-      alert(error.message);
+      toast(error.message, { error: true });
     }
   }, 120);
 });
@@ -459,7 +432,7 @@ $('barcode').addEventListener('keydown', async (e) => {
       if (exact || products.length === 1) run(() => add((exact || products[0]).code, exact || products[0]));
       else showProductResults(products);
     } catch (error) {
-      alert(error.message);
+      toast(error.message, { error: true });
     }
   }
 });
@@ -606,7 +579,7 @@ startLive({
 $('barcode').focus();
 
 document.querySelector('.btn-sair').onclick = async () => {
-  if (!confirm('Encerrar sessão?')) return;
+  if (!(await confirmDialog('Encerrar sessão?', { ok: 'Sair' }))) return;
   const s = await (await fetch('/api/auth/status')).json();
   if (s.required) {
     await fetch('/api/auth/logout', {

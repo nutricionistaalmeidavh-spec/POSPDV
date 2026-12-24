@@ -2,13 +2,13 @@
 
 O roadmap original terminava em P5. Esta extensão foi definida para aprofundar a cobertura dos incidentes e fechar lacunas de QA, sem alterar o modelo comercial. Base: PR #33, branch qa/customer-regressions-p0-p5, commit a5367fd4de7bfe44bd3c86378463161b910e3be8.
 
-| Fase | Escopo | Evidência |
-| --- | --- | --- |
-| P6 | Recuperação transacional e falha de gravação | Teste SQLite real com RAISE(ROLLBACK), estado antes/depois, nova venda e quick_check. Não equivale a disco físico cheio. |
-| P7 | Auditoria de pagamento e autoria | Reenvio mantém paidBy original e usa evento order.pay.replay; evento original continua único. |
-| P8 | Concorrência e conciliação | Oito reenvios concorrentes por outro usuário em HTTP autenticado; exportação de 601 vendas em XLSX e virada do dia em São Paulo. |
-| P9 | Integridade da distribuição | Rejeição de redirecionamento externo e checksum ambíguo, limpeza do download. Não executa upgrade entre duas releases reais. |
-| P10 | QA permanente e evidência independente | Extração de nome, preço e código por página PDF via Poppler; checkout Electron por controles reais; inclusão no comando test:customer e no CI. |
+| Fase | Escopo                                       | Evidência                                                                                                                                      |
+| ---- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| P6   | Recuperação transacional e falha de gravação | Teste SQLite real com RAISE(ROLLBACK), estado antes/depois, nova venda e quick_check. Não equivale a disco físico cheio.                       |
+| P7   | Auditoria de pagamento e autoria             | Reenvio mantém paidBy original e usa evento order.pay.replay; evento original continua único.                                                  |
+| P8   | Concorrência e conciliação                   | Oito reenvios concorrentes por outro usuário em HTTP autenticado; exportação de 601 vendas em XLSX e virada do dia em São Paulo.               |
+| P9   | Integridade da distribuição                  | Rejeição de redirecionamento externo e checksum ambíguo, limpeza do download. Não executa upgrade entre duas releases reais.                   |
+| P10  | QA permanente e evidência independente       | Extração de nome, preço e código por página PDF via Poppler; checkout Electron por controles reais; inclusão no comando test:customer e no CI. |
 
 ## Validação e pendências
 

@@ -134,7 +134,11 @@
                   value="0"
               /></label>
             </div>
-            <label class="field">Fornecedor<input name="supplier" maxlength="120" /></label>
+            <label class="field"
+              >Fornecedor<input name="supplier" maxlength="120" list="suppliers" /><datalist
+                id="suppliers"
+              ></datalist
+            ></label>
             <div class="actions" style="margin-top: 14px">
               <button class="btn primary">Salvar ingrediente</button
               ><button type="button" class="btn" id="ingredient-close">Cancelar</button>

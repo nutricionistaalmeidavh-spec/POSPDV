@@ -54,6 +54,7 @@ try {
   page.on('dialog', (d) => d.accept());
 
   await page.goto(base + '/configuracoes.html');
+  await page.getByRole('tab', { name: 'Vendas e caixa' }).click();
   await page.locator('#promotion-list', { hasText: 'Nenhuma promoção' }).waitFor();
   await page.locator('#promotion-new').click();
   const promo = page.locator('#promotion-form');
@@ -71,6 +72,7 @@ try {
   await promo.locator('[name="price"]').fill('12');
   await promo.getByRole('button', { name: 'Salvar promoção' }).click();
   await page.locator('#promotion-list', { hasText: 'Lanche e suco' }).waitFor();
+  await page.getByRole('tab', { name: 'Pagamentos' }).click();
   await page.locator('[name="creditBps"]').fill('5');
   await page.locator('#payment-fees-form').getByRole('button', { name: 'Salvar taxas de cartão' }).click();
   await page.locator('#feedback', { hasText: 'Taxas salvas' }).waitFor();
@@ -92,6 +94,7 @@ try {
   await payment.locator('[data-item] select').nth(0).selectOption('credit');
   await payment.locator('[data-item] select').nth(1).selectOption('fiado');
   await payment.locator('[data-submit]').click();
+  await page.locator('dialog.app-confirm [value=ok]').click();
   await payment.waitFor({ state: 'hidden' });
   await page.waitForFunction(() => !sessionStorage.getItem('pospdv-order'));
   let state = await read();
@@ -106,6 +109,7 @@ try {
   assert.equal(state.accounts.find((a) => a.orderId === paid.id).amount, paid.deferredAmount);
 
   await page.goto(base + '/financeiro.html');
+  await page.getByRole('tab', { name: 'Contas' }).click();
   await page.locator('#new-account').click();
   const form = page.locator('#account-form');
   await form.locator('[name="name"]').fill('Energia variável');

@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypt
 import { execute, board, RuleError } from './domain.js';
 import { waiterCommand, waiterState } from './waiter.js';
 import { privatePrinter } from './hardware.js';
+import { printOperation } from './peripherals/queue.js';
 import { serviceModes } from './service.js';
 import { normalizePixConfig } from '../src/pix.js';
 import { normalizeFees } from '../src/checkout-model.js';
@@ -172,6 +173,27 @@ export function deviceOperation(s, a, p, now) {
       scalePort: p.scalePort,
       scaleBaud: p.scaleBaud,
     };
+    // O IP informado aqui precisa valer de verdade: cria ou atualiza a impressora do caixa.
+    if (p.printerIp) {
+      const known = s.printers.find((x) => x.transport === 'tcp' && x.host === p.printerIp);
+      const current =
+        known || s.printers.find((x) => x.active && x.purpose === 'receipt' && x.transport === 'tcp');
+      if (current) Object.assign(current, { host: p.printerIp, port: p.printerPort });
+      else if (!s.printers.some((x) => x.active && x.purpose === 'receipt'))
+        printOperation(
+          s,
+          'printer.save',
+          {
+            name: 'Impressora do caixa',
+            transport: 'tcp',
+            host: p.printerIp,
+            port: p.printerPort,
+            paper: '80mm',
+            purpose: 'receipt',
+          },
+          now,
+        );
+    }
     return s.settings;
   }
   if (a === 'settings.multiCash') {
@@ -236,6 +258,7 @@ export function deviceOperation(s, a, p, now) {
       drawerOff: p.drawerOff,
       drawerCashier: p.drawerCashier === true,
       drawerAuto: p.drawerAuto === true,
+      reprintCashier: p.reprintCashier === true,
     };
     return s.settings;
   }

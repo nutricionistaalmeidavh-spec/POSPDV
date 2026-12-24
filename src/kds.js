@@ -1,4 +1,5 @@
 import { startLive } from './realtime.js';
+import { toast } from './toast.js';
 import { state, command, escape } from './api.js';
 import { paginate } from './kds-model.js';
 const $ = (id) => document.getElementById(id);
@@ -166,7 +167,7 @@ $('board').addEventListener('click', async (e) => {
       expected: b.dataset.expected,
     });
   } catch (err) {
-    alert(err.message);
+    toast(err.message, { error: true });
   } finally {
     busy = false;
     refresh().catch(() => {});

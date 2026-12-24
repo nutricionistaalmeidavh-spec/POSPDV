@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync, chmodSync, rmSync, renameSync, lstatSync } from 'node:fs';
 import { backup, validateBackup } from './backup.js';
 import { randomUUID } from 'node:crypto';
+import { SCHEMA_VERSION } from './store-tables.js';
 
 export function checkIntegrity(db) {
   const rows = db.prepare('PRAGMA quick_check').all();
@@ -45,6 +46,8 @@ export function readNativeSnapshot(path) {
   try {
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON');
     checkIntegrity(db);
+    if (db.prepare('PRAGMA user_version').get().user_version > SCHEMA_VERSION)
+      throw Error('Cópia criada por uma versão mais nova do POSPDV');
     const keys = db
       .prepare("SELECT name FROM sqlite_master WHERE type='table'")
       .all()
@@ -67,6 +70,24 @@ export function readNativeSnapshot(path) {
       if (!Array.isArray(s[r.collection]) || r.collection === 'orders' || s[r.collection].length !== r.idx)
         throw Error('Registro fora da coleção');
       s[r.collection].push(JSON.parse(r.payload));
+    }
+    if (keys.includes('products') && keys.includes('photos')) {
+      const rows = (sql) =>
+        db
+          .prepare(sql)
+          .all()
+          .map((r) => JSON.parse(r.payload));
+      s.products = rows('SELECT payload FROM products ORDER BY idx').map((p) => {
+        if (!p.image?.startsWith('/foto/')) return p;
+        const f = db.prepare('SELECT mime, data FROM photos WHERE hash = ?').get(p.image.slice(6));
+        return {
+          ...p,
+          image: f ? 'data:' + f.mime + ';base64,' + Buffer.from(f.data).toString('base64') : '',
+        };
+      });
+      s.customers = rows('SELECT payload FROM customers ORDER BY idx');
+      s.movements = rows("SELECT payload FROM stock_movements WHERE scope='ingredient' ORDER BY idx");
+      s.productMovements = rows("SELECT payload FROM stock_movements WHERE scope='product' ORDER BY idx");
     }
     s.orders = db
       .prepare('SELECT payload FROM orders ORDER BY number')

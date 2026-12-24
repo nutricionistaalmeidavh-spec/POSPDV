@@ -3,7 +3,8 @@ import { permissionGroups } from './permissions.js';
 import { installPromotions } from './promotion-ui.js';
 import qrcode from './vendor/qrcode-generator.min.js';
 import { $, load, act, feedback, button, locked, escape } from './ui.js';
-import { promptDialog } from './dialogs.js';
+import { confirmDialog, promptDialog } from './dialogs.js';
+import { reveal } from './tabs.js';
 async function json(path, data) {
   const r = await fetch(
     path,
@@ -359,6 +360,7 @@ let setupStep = 0,
 const setup = $('setup-dialog');
 function openSection(id) {
   const form = $(id);
+  reveal(form);
   const panel = form.closest('.collapsible-panel');
   if (panel?.querySelector('.collapse-body')?.hidden) panel.querySelector('.collapse-toggle').click();
   form.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -533,7 +535,11 @@ async function backupHistory() {
           )
             return;
           await json('/api/restore/native', { name, checksum: preview.checksum, confirm: 'RESTAURAR' });
-          alert('Cópia restaurada. A base anterior foi preservada. Entre novamente.');
+          await confirmDialog('Cópia restaurada. A base anterior foi preservada. Entre novamente.', {
+            title: 'Restauração concluída',
+            ok: 'Entrar novamente',
+            cancel: 'Fechar',
+          });
           location.replace('/login.html');
         }),
         'danger',
@@ -802,7 +808,11 @@ $('auto-backup-form').onsubmit = locked(async (e) => {
 $('backup-now').onclick = locked(async () => {
   await json('/api/backup/automatic', {});
   await backupHistory();
-  feedback('Histórico atualizado.');
+  feedback(
+    'Cópia de hoje criada com os dados de ' +
+      new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) +
+      '. A cópia anterior de hoje foi substituída.',
+  );
 });
 extraSettings().catch((e) => feedback(e.message, true));
 

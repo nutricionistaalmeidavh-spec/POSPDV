@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
 import { reverseCommission } from './commissions.js';
 import { returnPreview } from '../src/returns-model.js';
+import { MAX_MILLI, milli, moveProduct, tracksOwn } from './product-stock.js';
 
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
@@ -52,7 +53,8 @@ export function returnSale(s, p, now, finance) {
     const i = o.items.find((x) => x.id === l.itemId);
     const product = s.products.find((x) => x.code === i.code);
     check(
-      product?.stockQty != null &&
+      product &&
+        tracksOwn(s, product) &&
         !i.recipeKnown &&
         !(i.consumption || []).length &&
         !(i.components || []).length,
@@ -63,7 +65,7 @@ export function returnSale(s, p, now, finance) {
     else stock.push({ product, qty: l.qtyMilli });
   }
   for (const { product, qty } of stock)
-    check(Math.round(product.stockQty * 1000) + qty <= 100000000, 'Saldo de produto fora do limite');
+    check(milli(product.stockQty) + qty <= MAX_MILLI, 'Saldo de produto fora do limite');
   const date = day(now);
   let refundAccountId = null;
   if (refund) {
@@ -108,7 +110,11 @@ export function returnSale(s, p, now, finance) {
     a.returnOffset = already + reduce;
     serviceReduction += reduce;
   }
-  for (const { product, qty } of stock) product.stockQty = (Math.round(product.stockQty * 1000) + qty) / 1000;
+  for (const { product, qty } of stock)
+    moveProduct(s, product, 'return', qty, 'Devolução da comanda #' + o.number, now, {
+      orderId: o.id,
+      returnId: p.returnId,
+    });
   const commissionReduction = reverseCommission(s, o, preview.revenue);
   const record = {
     commissionReduction,
@@ -116,6 +122,7 @@ export function returnSale(s, p, now, finance) {
     id: p.returnId,
     orderId: o.id,
     orderNumber: o.number,
+    channel: o.channel,
     method: p.method,
     at: now,
     creditOffset,

@@ -66,3 +66,30 @@ export function promptDialog(message, initial = '', options = {}) {
     });
   });
 }
+
+// Confirmação dentro do sistema. Enter confirma, Esc volta.
+export function confirmDialog(message, { title = 'Confirmar', ok = 'Confirmar', cancel = 'Voltar' } = {}) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'app-prompt app-confirm';
+  dialog.innerHTML =
+    '<form method="dialog"><h2></h2><p class="app-prompt-message"></p><div class="actions">' +
+    '<button value="cancel" class="btn"></button><button value="ok" class="btn primary" autofocus></button></div></form>';
+  dialog.querySelector('h2').textContent = title;
+  dialog.querySelector('p').textContent = message;
+  dialog.querySelector('[value=cancel]').textContent = cancel;
+  dialog.querySelector('[value=ok]').textContent = ok;
+  document.body.append(dialog);
+  return new Promise((resolve) => {
+    dialog.addEventListener(
+      'close',
+      () => {
+        const accepted = dialog.returnValue === 'ok';
+        dialog.remove();
+        resolve(accepted);
+      },
+      { once: true },
+    );
+    dialog.showModal();
+    dialog.querySelector('[value=ok]').focus();
+  });
+}

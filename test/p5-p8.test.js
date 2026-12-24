@@ -63,7 +63,7 @@ test('delivery fee included in checkout and workflow cannot jump', () => {
   cmd(s, 'delivery.details', {
     id: o.id,
     customer: 'Ana',
-    phone: '123',
+    phone: '16999990000',
     address: 'Rua A, 1',
     zone: 'Z',
     driver: 'D',

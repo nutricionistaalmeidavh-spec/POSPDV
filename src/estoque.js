@@ -148,6 +148,9 @@ function editor(i) {
   editCode = i?.code || null;
   const f = $('ingredient-form');
   f.reset();
+  $('suppliers').replaceChildren(
+    ...snapshot.suppliers.filter((x) => x.active).map((x) => new Option(x.name, x.name)),
+  );
   for (const k of ['code', 'name', 'category', 'supplier', 'unit']) if (i) f.elements[k].value = i[k];
   f.elements.code.readOnly = !!i;
   f.elements.unit.disabled = !!i;

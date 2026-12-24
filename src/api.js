@@ -1,3 +1,5 @@
+import { toast } from './toast.js';
+
 export async function state({ compact = false } = {}) {
   const r = await fetch('/api/state' + (compact ? '?view=pos' : ''), { cache: 'no-store' });
   if (r.status === 401) {
@@ -12,12 +14,24 @@ export async function state({ compact = false } = {}) {
   if (!r.ok) throw Error(value.error || 'Servidor local indisponível');
   return value;
 }
-export async function searchProducts({ q = '', codes = [], limit = 20, browse = false } = {}) {
+export async function searchProducts({
+  q = '',
+  codes = [],
+  limit = 20,
+  browse = false,
+  offset = 0,
+  section = '',
+  sections = false,
+  background = false,
+} = {}) {
   const params = new URLSearchParams({ q, limit: String(limit) });
   if (codes.length) params.set('codes', codes.join(','));
   if (browse) params.set('browse', '1');
+  if (offset) params.set('offset', String(offset));
+  if (section) params.set('section', section);
+  if (sections) params.set('sections', '1');
   const r = await fetch('/api/products?' + params, { cache: 'no-store' });
-  if (r.status === 401) {
+  if (r.status === 401 && !background) {
     location.replace('/login.html');
     throw Error('Sessão encerrada');
   }
@@ -76,7 +90,7 @@ export async function command(action, data = {}) {
       throw Error('Ative sua licença');
     }
     if (r.status === 403 && v.approval) {
-      if (data.approval) alert(v.error);
+      if (data.approval) toast(v.error, { error: true });
       const approval = await askApproval(v.error);
       if (!approval) throw Error('Operação não aprovada');
       data = { ...data, approval };

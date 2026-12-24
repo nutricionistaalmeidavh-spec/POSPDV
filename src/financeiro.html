@@ -48,8 +48,8 @@
         </header>
         <p id="feedback" role="status" hidden></p>
         <section class="metrics" id="metrics"></section>
-        <div class="layout">
-          <section class="panel">
+        <div>
+          <section class="panel" data-tab="Caixa">
             <h2>Caixa atual</h2>
             <div id="shift"></div>
             <div class="actions" id="shift-actions"></div>
@@ -71,7 +71,7 @@
             <h3>Movimentações</h3>
             <div id="moves"></div>
           </section>
-          <section class="panel">
+          <section class="panel" data-tab="Contas">
             <h2>Contas a pagar e receber</h2>
             <div class="toolbar">
               <select id="filter" aria-label="Tipo">
@@ -96,8 +96,8 @@
             <div id="account-detail"></div>
           </section>
         </div>
-        <section class="panel" id="finance-advanced" hidden></section>
-        <section class="panel" id="service-panel" hidden>
+        <section class="panel" id="finance-advanced" data-tab="Bancos e recorrências" hidden></section>
+        <section class="panel" id="service-panel" data-tab="Gorjetas" hidden>
           <h2>Gorjetas e repasses</h2>
           <p class="muted">
             Valores recebidos, repassados e a repassar. Repasses em dinheiro movimentam o caixa.
@@ -130,7 +130,7 @@
             </div>
           </form>
         </dialog>
-        <section class="panel" id="finance-planning" hidden>
+        <section class="panel" id="finance-planning" data-tab="Planejamento" hidden>
           <h2>Planejamento financeiro</h2>
           <div class="formrow">
             <label class="field">Buscar conta<input id="account-search" type="search" /></label>
@@ -157,7 +157,7 @@
           <h3>Kanban de contas</h3>
           <div id="finance-board" class="finance-board"></div>
         </section>
-        <section class="panel" id="cash-consolidated" hidden></section>
+        <section class="panel" id="cash-consolidated" data-tab="Caixa" hidden></section>
         <dialog id="cash-dialog">
           <form id="cash-form">
             <h2 id="cash-title"></h2>

@@ -13,6 +13,7 @@ const schemas = {
     ['stockQty', 'Quantidade (obrigatória)', ['quantidade', 'estoque', 'saldo']],
     ['saleUnit', 'Unidade de venda', ['unidade']],
     ['station', 'Estação de preparo', ['estacao', 'setor']],
+    ['category', 'Categoria', ['categoria no caixa']],
   ],
   ingredients: [
     ['code', 'Código (obrigatório)', ['sku', 'codigo']],
@@ -212,10 +213,16 @@ function payload(type, row, previous) {
       ...(code || previous ? { code: code || previous.code } : {}),
       name,
       price: number(row.price, 2, 'Preço'),
-      stockQty:
-        number(row.stockQty, saleUnit === 'kg' ? 3 : 0, 'Quantidade') / (saleUnit === 'kg' ? 1000 : 1),
+      // Produto com ficha técnica ou sem controle continua sem quantidade própria.
+      ...(value(row.stockQty)
+        ? {
+            stockQty:
+              number(row.stockQty, saleUnit === 'kg' ? 3 : 0, 'Quantidade') / (saleUnit === 'kg' ? 1000 : 1),
+          }
+        : { stockMode: 'none' }),
       saleUnit,
       ...(value(row.station) ? { station: value(row.station) } : {}),
+      ...(value(row.category) ? { category: value(row.category) } : {}),
       create: !previous,
     };
   }
@@ -285,6 +292,7 @@ export function previewSheet(s, input) {
   simulation.products = copy(s.products);
   simulation.ingredients = copy(s.ingredients);
   simulation.batches = copy(s.batches);
+  simulation.recipes = copy(s.recipes);
   const seen = new Set();
   const errors = [],
     plan = [],
@@ -294,13 +302,13 @@ export function previewSheet(s, input) {
     const line = index + 2;
     try {
       const row = Object.fromEntries(mapped.map(([key, col]) => [key, cells[col]]));
-      for (const key of required[type])
-        if (!value(row[key]))
-          fail(schema(type).find(([field]) => field === key)[1] + ': preenchimento obrigatório');
       const code = value(row.code);
       const matches = byName.get(normal(row.name)) || [];
-      if (!code && matches.length > 1) fail('Nome ambíguo; informe o código');
       const previous = code ? byCode.get(code) : matches[0];
+      for (const key of required[type])
+        if (!value(row[key]) && !(key === 'stockQty' && previous && previous.stockQty == null))
+          fail(schema(type).find(([field]) => field === key)[1] + ': preenchimento obrigatório');
+      if (!code && matches.length > 1) fail('Nome ambíguo; informe o código');
       if (mode === 'update' && !previous) fail('Registro não encontrado para atualização');
       if (mode === 'create' && previous) fail('Registro já cadastrado; use Atualizar existentes');
       const keys = [code || previous?.code ? 'code:' + (code || previous.code) : 'name:' + normal(row.name)];

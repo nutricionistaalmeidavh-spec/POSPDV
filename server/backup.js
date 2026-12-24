@@ -41,7 +41,7 @@ export function validateBackup(b) {
   );
   const s = b.state;
   assert(
-    [3, 4].includes(s.version) &&
+    [3, 4, 5].includes(s.version) &&
       num(s.nextOrder) &&
       s.nextOrder >= 1 &&
       arrays.every((k) => Array.isArray(s[k])) &&
@@ -282,7 +282,14 @@ export function validateBackup(b) {
     ),
     'Credenciais inválidas',
   );
-  if (s.version === 4) {
+  if (s.productMovements !== undefined)
+    assert(
+      Array.isArray(s.productMovements) &&
+        unique(s.productMovements, 'id') &&
+        s.productMovements.every((m) => Number.isSafeInteger(m.delta) && num(m.balance)),
+      'Movimentações de produto inválidas',
+    );
+  if (s.version >= 4) {
     assert(
       ['printers', 'printJobs', 'batches'].every((k) => Array.isArray(s[k])),
       'Periféricos inválidos',
@@ -310,7 +317,7 @@ export function validateBackup(b) {
     assert(
       s.printJobs.every(
         (j) =>
-          ['pending', 'sending', 'sent', 'uncertain', 'resolved'].includes(j.status) &&
+          ['pending', 'sending', 'sent', 'uncertain', 'failed', 'resolved'].includes(j.status) &&
           j.printer &&
           typeof j.text === 'string',
       ),

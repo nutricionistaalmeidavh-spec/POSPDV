@@ -9,8 +9,18 @@ import { checkout, itemBalances } from '../src/checkout-model.js';
 import { promotionDiscounts, activePromotions } from '../src/promotions.js';
 import { deviceOperation } from './devices.js';
 import { userOperation } from './auth.js';
-import { enqueueTicket, enqueueReceipt, printOperation } from './peripherals/queue.js';
+import { enqueueDrawer, enqueueTicket, enqueueReceipt, printOperation } from './peripherals/queue.js';
 import { resolveWeightedLabel } from './peripherals/scale.js';
+import { canonicalLabel, categoriesOf, phoneKey, stationsOf } from './canonical.js';
+import {
+  cancelProductStock,
+  derivedStock,
+  milli,
+  moveProduct,
+  productStock,
+  releaseOwnStock,
+  tracksOwn,
+} from './product-stock.js';
 export class RuleError extends Error {}
 const ok = (v, m) => {
   if (!v) throw new RuleError(m);
@@ -19,7 +29,8 @@ const int = (v, min = 0, max = 100000000) => Number.isSafeInteger(v) && v >= min
 const txt = (v, max = 120) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 const id = () => randomUUID();
 const find = (a, k, v) => {
-  const x = a.find((i) => i[k] === v);
+  // Identificadores são únicos e quase sempre se procura algo recente, que fica no fim da lista.
+  const x = a.findLast((i) => i[k] === v);
   ok(x, 'Registro não encontrado');
   return x;
 };
@@ -63,21 +74,26 @@ function clearUndo(s, o) {
 function dispatch(s, o, now) {
   clearUndo(s, o);
   const totals = new Map();
+  const lines = [];
   for (const item of o.items.filter((i) => !i.sent)) {
     const codes = [{ code: item.code, qty: item.qty }];
     for (const c of item.components || []) {
       if (c.code) codes.push({ code: c.code, qty: c.qty * item.qty });
     }
+    item.stock = [];
     for (const c of codes) {
       const p = s.products.find((x) => x.code === c.code);
-      if (p?.stockQty != null) totals.set(p, (totals.get(p) || 0) + Math.round(c.qty * 1000));
+      if (!p || !tracksOwn(s, p)) continue;
+      const qty = milli(c.qty);
+      totals.set(p, (totals.get(p) || 0) + qty);
+      item.stock.push({ code: p.code, qty });
+      lines.push({ p, qty, itemId: item.id });
     }
   }
-  for (const [p, qty] of totals) {
-    ok(Math.round(p.stockQty * 1000) >= qty, 'Quantidade insuficiente: ' + p.name);
-  }
+  for (const [p, qty] of totals) ok(milli(p.stockQty) >= qty, 'Quantidade insuficiente: ' + p.name);
   useStock(s, o, now);
-  for (const [p, qty] of totals) p.stockQty = (Math.round(p.stockQty * 1000) - qty) / 1000;
+  for (const { p, qty, itemId } of lines)
+    moveProduct(s, p, 'sale', -qty, 'Comanda #' + o.number, now, { orderId: o.id, itemId });
   const groups = new Map();
   for (const i of o.items.filter((i) => !i.sent)) {
     const lines = i.components.length
@@ -114,6 +130,12 @@ function dispatch(s, o, now) {
     enqueueTicket(s, ticket, now);
   }
 }
+// Sangria e suprimento mexem no dinheiro: a gaveta abre junto, se a abertura automática estiver ligada.
+function cashDrawer(s, action, out, now) {
+  if (action === 'cash.move')
+    enqueueDrawer(s, now, out.kind === 'withdrawal' ? 'Sangria' : 'Suprimento', { cashMoveId: out.id });
+  return out;
+}
 export function board(s, now = Date.now(), limit = 360000) {
   const orders = new Map(
     s.orders.filter((o) => o.status === 'open' || o.status === 'paid').map((o) => [o.id, o]),
@@ -139,7 +161,8 @@ export function board(s, now = Date.now(), limit = 360000) {
 export function execute(s, action, p = {}, now = Date.now()) {
   upgrade(s);
   let out;
-  const paying = s.orders.find((o) => o.id === p.id && o.status === 'open' && o.payments.length);
+  const target = p.id ? s.orders.findLast((o) => o.id === p.id) : null;
+  const paying = target?.status === 'open' && target.payments.length;
   if (
     paying &&
     action.startsWith('order.') &&
@@ -155,8 +178,17 @@ export function execute(s, action, p = {}, now = Date.now()) {
       ok(txt(code, 50) && !code.includes('::'), 'Código inválido (até 50 caracteres, sem ::)');
       const previous = s.products.find((x) => x.code === code);
       ok(!p.create || !previous, 'Código já cadastrado. Use Editar.');
-      ok(p.stockQty !== null && (!p.create || p.stockQty !== undefined), 'Informe a quantidade disponível');
-      const stockQty = p.stockQty === undefined ? (previous?.stockQty ?? null) : p.stockQty;
+      // 'none' = sem quantidade própria (ficha técnica, combo ou item que não precisa de controle).
+      const untracked = p.stockMode === 'none' || (p.components ?? previous?.components ?? []).length > 0;
+      ok(
+        untracked || (p.stockQty !== null && (!p.create || p.stockQty !== undefined)),
+        'Informe a quantidade disponível',
+      );
+      const stockQty = untracked
+        ? null
+        : p.stockQty === undefined
+          ? (previous?.stockQty ?? null)
+          : p.stockQty;
       ok(
         stockQty === null ||
           (Number.isFinite(stockQty) &&
@@ -166,8 +198,11 @@ export function execute(s, action, p = {}, now = Date.now()) {
         'Quantidade inválida (de 0 a 100.000, até três casas decimais)',
       );
       ok(p.station == null || typeof p.station === 'string', 'Estação de preparo inválida');
-      const station = p.station?.trim() || previous?.station || 'Chapa';
+      const station = canonicalLabel(stationsOf(s), p.station?.trim() || previous?.station || 'Chapa');
       ok(txt(station, 40), 'Setor inválido');
+      ok(p.category == null || typeof p.category === 'string', 'Categoria inválida');
+      const category = canonicalLabel(categoriesOf(s), p.category ?? previous?.category ?? '');
+      ok(category.length <= 40, 'Categoria inválida (até 40 caracteres)');
       const groups = p.groups ?? previous?.groups ?? [],
         components = p.components ?? previous?.components ?? [];
       const saleUnit = p.saleUnit || previous?.saleUnit || 'un';
@@ -216,6 +251,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const image = p.image === undefined ? previous?.image || '' : p.image;
       ok(
         image === '' ||
+          image === previous?.image ||
           (typeof image === 'string' &&
             image.length <= 400000 &&
             /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)),
@@ -250,10 +286,11 @@ export function execute(s, action, p = {}, now = Date.now()) {
         shelfLifeDays,
         image,
         code,
-        stockQty,
+        stockQty: previous?.stockQty ?? null,
         name: p.name.trim(),
         price: p.price,
         station,
+        category,
         groups,
         components,
         saleUnit,
@@ -262,7 +299,20 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const i = s.products.findIndex((x) => x.code === v.code);
       if (i < 0) s.products.push(v);
       else s.products[i] = v;
-      out = v;
+      out = s.products.find((x) => x.code === code);
+      if (stockQty === null || derivedStock(s, out))
+        releaseOwnStock(s, out, 'Deixou de usar quantidade própria', now);
+      else {
+        const delta = milli(stockQty) - milli(out.stockQty || 0);
+        const first = out.stockQty == null;
+        if (first) out.stockQty = 0;
+        if (delta)
+          moveProduct(s, out, first ? 'opening' : 'adjust', delta, first ? 'Saldo inicial' : 'Cadastro', now);
+      }
+      break;
+    }
+    case 'product.stock': {
+      out = productStock(s, p, now);
       break;
     }
     case 'table.save': {
@@ -514,9 +564,9 @@ export function execute(s, action, p = {}, now = Date.now()) {
         if (p.phone != null && p.phone !== '') {
           ok(!o.delivery && txt(name), 'Informe o nome do cliente');
           ok(typeof p.phone === 'string' && /^[+0-9 ().-]{8,40}$/.test(p.phone), 'Telefone inválido');
-          const phone = p.phone.replace(/\D/g, '');
-          ok(phone.length >= 8 && phone.length <= 15, 'Telefone inválido');
-          const previous = s.customers.find((v) => v.phone?.replace(/\D/g, '') === phone);
+          const phone = phoneKey(p.phone);
+          ok(phone, 'Telefone inválido');
+          const previous = s.customers.find((v) => phoneKey(v.phone) === phone);
           ok(!previous || previous.name === name, 'Telefone já cadastrado; selecione o cliente existente');
           const customer = previous || { id: id(), name, phone, address: '' };
           if (!previous) s.customers.push(customer);
@@ -760,6 +810,8 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const o = open(s, p.id);
       ok(txt(p.reason, 500), 'Informe o motivo');
       clearUndo(s, o);
+      const stock = cancelProductStock(s, o, now);
+      if (stock.returned.length || stock.lost.length) o.cancelStock = stock;
       o.status = 'cancelled';
       o.cancelledAt = now;
       o.reason = p.reason;
@@ -854,7 +906,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
           : action.startsWith('user.')
             ? userOperation(s, action, p, now)
             : action.startsWith('cash.') || action.startsWith('finance.')
-              ? finance(s, action, p, now)
+              ? cashDrawer(s, action, finance(s, action, p, now), now)
               : action.startsWith('device.') || action.startsWith('settings.')
                 ? deviceOperation(s, action, p, now)
                 : operation(s, action, p, now);

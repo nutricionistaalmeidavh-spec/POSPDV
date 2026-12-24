@@ -13,38 +13,77 @@ export function parseWeight(raw) {
   if (n <= 0 || n > 1000) throw Error('Peso fora do limite');
   return n;
 }
-export function receipt(o) {
-  const line = '------------------------------------------';
-  const itemLines = (o.items || []).flatMap((i) => [
-    safe(i.name),
-    String(i.qty) + (i.saleUnit === 'kg' ? ' kg' : ' un') + ' x R$ ' + brl(i.price) + ' = R$ ' + brl(i.total),
-    ...(i.options || []).map((v) => '  + ' + safe(v)),
-    ...(i.notes ? ['  Obs.: ' + safe(i.notes)] : []),
-  ]);
+const METHODS = {
+  cash: 'Dinheiro',
+  pix: 'Pix',
+  credit: 'Crédito',
+  debit: 'Débito',
+  other: 'Outro',
+  fiado: 'Fiado',
+};
+export const columnsOf = (paper) => (paper === '58mm' ? 32 : 42);
+// Comprovante montado na largura do papel: valor sempre alinhado à direita e texto quebrado por palavra.
+export function receipt(o, { business = {}, table = '', cols = 42, copy = false } = {}) {
+  const rule = '-'.repeat(cols);
+  const fold = (text, width = cols) => {
+    const out = [];
+    let line = '';
+    for (const word of safe(text).split(/\s+/)) {
+      let rest = word;
+      if (line && line.length + 1 + rest.length > width) {
+        out.push(line);
+        line = '';
+      }
+      while (rest.length > width) {
+        out.push(rest.slice(0, width));
+        rest = rest.slice(width);
+      }
+      line = line ? line + ' ' + rest : rest;
+    }
+    return line ? [...out, line] : out;
+  };
+  const center = (text) => fold(text).map((l) => ' '.repeat(Math.floor((cols - l.length) / 2)) + l);
+  const pair = (label, value) => {
+    const room = cols - value.length - 1;
+    const lines = fold(label, room);
+    const last = lines.pop() || '';
+    return [...lines, last.padEnd(cols - value.length) + value];
+  };
+  const amount = (label, cents, sign = '') => pair(label, sign + 'R$ ' + brl(cents));
+  const at = o.paidAt || o.createdAt;
+  const number = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
   return [
-    '==========================================',
-    '                 POSPDV',
-    '           COMPROVANTE NÃO FISCAL',
-    '==========================================',
-    'Comanda #' + o.number + '                         ' + (o.status === 'paid' ? 'PAGO' : 'EM ABERTO'),
-    ...(o.waiter ? ['Garçom: ' + safe(o.waiter)] : []),
-    line,
-    ...itemLines,
-    line,
-    'Subtotal                         R$ ' + brl(o.subtotal),
-    'Desconto                        -R$ ' + brl(o.discount),
-    ...(o.promotionDiscount ? ['Promoções                      -R$ ' + brl(o.promotionDiscount)] : []),
-    ...(o.delivery?.fee ? ['Entrega                         R$ ' + brl(o.delivery.fee)] : []),
-    ...(o.serviceFee ? ['Taxa de serviço                  R$ ' + brl(o.serviceFee)] : []),
+    ...center(business.name || 'POSPDV'),
+    ...(business.address ? center(business.address) : []),
+    ...(business.phone ? center('Tel. ' + business.phone) : []),
+    ...center('COMPROVANTE NÃO FISCAL'),
+    ...(copy ? center('2ª VIA') : []),
+    rule,
+    ...pair('Comanda #' + o.number, o.status === 'paid' ? 'PAGO' : 'EM ABERTO'),
+    ...(at ? [new Date(at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })] : []),
+    ...(table || o.card ? fold([table, o.card ? 'Comanda ' + o.card : ''].filter(Boolean).join(' / ')) : []),
+    ...(o.customer ? fold('Cliente: ' + o.customer) : []),
+    ...(o.waiter ? fold('Garçom: ' + o.waiter) : []),
+    rule,
+    ...(o.items || []).flatMap((i) => [
+      ...fold(i.name),
+      ...amount('  ' + number(i.qty) + (i.saleUnit === 'kg' ? ' kg' : ' un') + ' x ' + brl(i.price), i.total),
+      ...(i.options || []).flatMap((v) => fold('  + ' + safe(v))),
+      ...(i.notes ? fold('  Obs.: ' + i.notes) : []),
+    ]),
+    rule,
+    ...amount('Subtotal', o.subtotal),
+    ...(o.discount ? amount('Desconto', o.discount, '-') : []),
+    ...(o.promotionDiscount ? amount('Promoções', o.promotionDiscount, '-') : []),
+    ...(o.delivery?.fee ? amount('Entrega', o.delivery.fee) : []),
+    ...(o.serviceFee ? amount('Taxa de serviço', o.serviceFee) : []),
     ...(o.cardPlan ? ['Crédito: ' + o.cardPlan.installments + 'x'] : []),
-    ...(o.passedFees ? ['Taxas/juros                      R$ ' + brl(o.passedFees)] : []),
-    line,
-    'TOTAL                            R$ ' + brl(o.total),
-    ...(o.payments || []).map(
-      (p) => safe(p.method).toUpperCase() + '                           R$ ' + brl(p.amount),
-    ),
-    '==========================================',
-    '        Obrigado pela preferência!',
+    ...(o.passedFees ? amount('Taxas/juros', o.passedFees) : []),
+    ...amount('TOTAL', o.total),
+    ...((o.payments || []).length ? [rule] : []),
+    ...(o.payments || []).flatMap((p) => amount(METHODS[p.method] || safe(p.method), p.amount)),
+    rule,
+    ...center('Obrigado pela preferência!'),
     '',
   ].join('\n');
 }

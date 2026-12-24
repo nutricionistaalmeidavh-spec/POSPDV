@@ -292,6 +292,7 @@ export function finance(s, a, p, now) {
   }
 }
 const sum = (a, fn) => a.reduce((n, x) => n + fn(x), 0);
+const waiterKey = (id, name) => id || 'nome:' + name;
 export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo') {
   check(
     Number.isFinite(from) &&
@@ -361,6 +362,8 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       settlements.filter((x) => x.kind === 'payable'),
       (x) => x.amount,
     );
+  // Devoluções entram no dia em que foram feitas e abatem produto, canal e ticket, como na receita.
+  const orderOf = (r) => s.orders.find((o) => o.id === r.orderId) || s.orderById?.(r.orderId) || null;
   const map = new Map(),
     channels = {},
     hours = Array(24).fill(0),
@@ -373,10 +376,11 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     channels[o.channel] = (channels[o.channel] || 0) + net;
     hours[Number(hourFormat.format(new Date(o.paidAt)))] += net;
     if (o.waiter) {
-      const w = waiters.get(o.waiter) || { name: o.waiter, items: 0, revenue: 0 };
+      const key = waiterKey(o.waiterId, o.waiter);
+      const w = waiters.get(key) || { id: o.waiterId || null, name: o.waiter, items: 0, revenue: 0 };
       w.orders = (w.orders || 0) + 1;
       w.serviceFees = (w.serviceFees || 0) + (o.serviceFee || 0);
-      waiters.set(o.waiter, w);
+      waiters.set(key, w);
     }
     for (const p of o.payments) payments[p.method] += p.amount;
     let allocated = 0;
@@ -397,11 +401,37 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       if (i.costKnown !== true) x.missingCost++;
       map.set(i.code, x);
       if (i.actor) {
-        const w = waiters.get(i.actor) || { name: i.actor, items: 0, revenue: 0 };
+        const key = waiterKey(i.waiterId, i.actor);
+        const w = waiters.get(key) || { id: i.waiterId || null, name: i.actor, items: 0, revenue: 0 };
         w.items += i.qty;
         w.revenue += i.total;
-        waiters.set(i.actor, w);
+        waiters.set(key, w);
       }
+    }
+  }
+  for (const r of saleReturns) {
+    const origin = orderOf(r);
+    const channel = r.channel || origin?.channel || 'Balcão';
+    channels[channel] = (channels[channel] || 0) - r.revenue;
+    for (const l of r.lines) {
+      const item = origin?.items.find((i) => i.id === l.itemId);
+      const x = map.get(l.code) || {
+        code: l.code,
+        name: l.name,
+        qty: 0,
+        revenue: 0,
+        netRevenue: 0,
+        cost: 0,
+        missingCost: 0,
+        saleUnit: item?.saleUnit || 'un',
+      };
+      const gross = item ? Math.round((item.total * l.qtyMilli) / Math.round(item.qty * 1000)) : l.revenue;
+      x.qty = Math.round((x.qty - l.qty) * 1000) / 1000;
+      x.revenue -= gross;
+      x.netRevenue -= l.revenue;
+      x.returnedQty = Math.round(((x.returnedQty || 0) + l.qty) * 1000) / 1000;
+      x.returnedRevenue = (x.returnedRevenue || 0) + l.revenue;
+      map.set(l.code, x);
     }
   }
   for (const o of s.orders.filter(
@@ -476,7 +506,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     cashIn,
     cashOut,
     orders: paid.length,
-    ticket: paid.length ? Math.round(revenue / paid.length) : 0,
+    ticket: paid.length ? Math.round((revenue - returnedRevenue) / paid.length) : 0,
     variableBps: s.settings?.variableBps ?? null,
     business: s.settings?.business || {},
     products: [...map.values()].sort((a, b) => b.revenue - a.revenue),
