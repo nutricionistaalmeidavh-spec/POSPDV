@@ -39,14 +39,16 @@ jobs:
           $exe = (Get-ChildItem $dir -Recurse -Filter '*x64*.exe' | Select-Object -First 1).FullName
           $sig = Get-AuthenticodeSignature $exe
           $sig | Format-List Status, SignerCertificate
-          $env:CNC_INSTALL_CNCA0_CNCB0_PORTS = 'NO'
-          $env:CNC_INSTALL_COMX_COMX_PORTS = 'NO'
-          $p = Start-Process $exe -ArgumentList '/S' -PassThru
-          if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; throw 'Instalação do com0com parou' }
-          $root = 'C:\Program Files (x86)\com0com'
-          if (-not (Test-Path $root)) { $root = 'C:\Program Files\com0com' }
-          Set-Location $root
-          $s = Start-Process .\setupc.exe -ArgumentList '--silent','install','PortName=COM20','PortName=COM21' -PassThru -NoNewWindow
+          $root = Join-Path $env:RUNNER_TEMP 'c0c'
+          7z x $exe "-o$root" -y | Out-Null
+          Get-ChildItem $root -Recurse -File | Select-Object FullName
+          $cert = Join-Path $env:RUNNER_TEMP 'pub.cer'
+          foreach ($f in Get-ChildItem $root -Recurse -Include '*.cat','*.sys') {
+            $c = (Get-AuthenticodeSignature $f.FullName).SignerCertificate
+            if ($c) { Export-Certificate -Cert $c -FilePath $cert | Out-Null; Import-Certificate -FilePath $cert -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null; $c.Subject }
+          }
+          Set-Location (Get-ChildItem $root -Recurse -Filter 'setupc.exe' | Select-Object -First 1).DirectoryName
+          $s = Start-Process .\setupc.exe -ArgumentList '--silent','install','0','PortName=COM20','PortName=COM21' -PassThru -NoNewWindow
           if (-not $s.WaitForExit(120000)) { Stop-Process -Id $s.Id -Force; throw 'setupc parou' }
           .\setupc.exe list
           Start-Sleep 5
