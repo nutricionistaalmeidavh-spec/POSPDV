@@ -88,8 +88,14 @@ export function receipt(o, { business = {}, table = '', cols = 42, copy = false 
   ].join('\n');
 }
 export function escpos(text) {
+  // A térmica só recebe ASCII: acento sai sem o sinal, ª/º viram a/o e aspas ou traços viram os simples.
   const clean = String(text)
-    .normalize('NFD')
+    .replace(/[“”„]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/[–—−]/g, '-')
+    .replace(/[•·]/g, '*')
+    .normalize('NFKD')
+    .replace(/\u2044/g, '/')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\x20-\x7e\n]/g, '?');
   return Buffer.concat([

@@ -23,6 +23,20 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run test:customer:electron
+      - name: Impressora e gaveta virtuais pela fila do Windows
+        shell: pwsh
+        env:
+          POSPDV_QA_FILA: Caixa Virtual
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Service Spooler -StartupType Automatic
+          Start-Service Spooler
+          Add-PrinterDriver -Name 'Generic / Text Only'
+          Add-PrinterPort -Name 'POSPDV_QA' -PrinterHostAddress '127.0.0.1' -PortNumber 9100
+          Add-Printer -Name $env:POSPDV_QA_FILA -DriverName 'Generic / Text Only' -PortName 'POSPDV_QA'
+          node scripts/perifericos-virtuais.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Periféricos virtuais: exit $LASTEXITCODE" }
+          Remove-Printer -Name $env:POSPDV_QA_FILA
       - name: Install Chromium for tagged releases
         if: startsWith(github.ref, 'refs/tags/v')
         run: npx playwright install chromium
