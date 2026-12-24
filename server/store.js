@@ -4,7 +4,7 @@ import { migrateLegacyPurchases } from './purchase-migration.js';
 import { initial, execute } from './domain.js';
 import { upgrade } from './operations.js';
 import { backup, validateBackup } from './backup.js';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { textKey } from './canonical.js';
@@ -70,7 +70,11 @@ function prepareUpgrade(db, path) {
   if (current === SCHEMA_VERSION || !path || path === ':memory:') return;
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1").get()) return;
   const folder = join(dirname(path), 'recovery-backups');
-  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  try {
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+  } catch (e) {
+    if (e?.code !== 'EEXIST' || !statSync(folder).isDirectory()) throw e;
+  }
   checkedSnapshot(db, join(folder, 'pre-v' + SCHEMA_VERSION + '-' + randomUUID() + '.sqlite'));
 }
 

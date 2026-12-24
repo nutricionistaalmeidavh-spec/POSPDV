@@ -32,8 +32,17 @@ const ledger = (s, code) =>
   s.productMovements.filter((m) => m.code === code).reduce((n, m) => n + m.delta, 0) / 1000;
 const temp = (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'pospdv-v5-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // No Windows o banco precisa ser fechado antes de a pasta ser apagada.
+  t.after(() => {
+    for (const x of (opened.get(t) || []).reverse()) x.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
   return dir;
+};
+const opened = new WeakMap();
+const track = (t, x) => {
+  opened.set(t, [...(opened.get(t) || []), x]);
+  return x;
 };
 function sell(s, code, n, action = 'order.send') {
   const o = run(s, 'order.open', {});
@@ -237,7 +246,7 @@ test('garçons com o mesmo nome aparecem separados no relatório', () => {
 test('cópia pedida pelo usuário reflete o momento e o dia segue São Paulo', (t) => {
   const dir = temp(t);
   const store = createStore(join(dir, 'pos.sqlite'));
-  t.after(() => store.close());
+  track(t, store);
   store.command('product.save', { code: 'A', name: 'Antes', price: 1 });
   const night = new Date('2026-12-24T21:30:00-03:00');
   assert.equal(automaticBackup(store, dir, night).day, '2026-12-24');
@@ -255,13 +264,13 @@ test('foto fica fora do cadastro, sem repetição, e volta inteira no backup', (
   const dir = temp(t);
   const path = join(dir, 'pos.sqlite');
   const store = createStore(path);
-  t.after(() => store.close());
+  track(t, store);
   const image = 'data:image/png;base64,' + Buffer.from('foto de teste').toString('base64');
   const a = store.command('product.save', { code: 'A', name: 'A', price: 1, image });
   store.command('product.save', { code: 'B', name: 'B', price: 1, image });
   assert.match(a.image, /^\/foto\/[a-f0-9]{64}$/);
   const db = new DatabaseSync(path);
-  t.after(() => db.close());
+  track(t, db);
   const count = () => db.prepare('SELECT COUNT(*) n FROM photos').get().n;
   assert.equal(count(), 1);
   store.command('product.save', { code: 'A', name: 'A2', price: 1, image: a.image });
@@ -281,7 +290,7 @@ test('itens e pagamentos do pedido acompanham cada gravação', (t) => {
   const dir = temp(t);
   const path = join(dir, 'pos.sqlite');
   const store = createStore(path);
-  t.after(() => store.close());
+  track(t, store);
   store.command('cash.open', { opening: 0 });
   store.command('product.save', { code: 'A', name: 'A', price: 500, station: 'Nenhum', category: 'Bebidas' });
   const o = store.command('order.open', {});
@@ -290,7 +299,7 @@ test('itens e pagamentos do pedido acompanham cada gravação', (t) => {
   store.command('order.remove', { id: o.id, itemId: extra.items[1].id });
   store.command('order.pay', { id: o.id, payments: [{ method: 'cash', amount: 1000 }] });
   const db = new DatabaseSync(path);
-  t.after(() => db.close());
+  track(t, db);
   assert.deepEqual(
     db
       .prepare('SELECT product_code, qty, total, sent FROM order_items')
@@ -310,7 +319,7 @@ test('itens e pagamentos do pedido acompanham cada gravação', (t) => {
 
 test('turno fechado usa o resumo gravado no fechamento', (t) => {
   const store = createStore(join(temp(t), 'pos.sqlite'));
-  t.after(() => store.close());
+  track(t, store);
   store.command('cash.open', { opening: 100 });
   store.command('cash.close', { counted: 100 });
   store.command('cash.open', { opening: 200 });
