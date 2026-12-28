@@ -6,6 +6,7 @@ import { printOperation } from './peripherals/queue.js';
 import { serviceModes } from './service.js';
 import { normalizePixConfig } from '../src/pix.js';
 import { normalizeFees } from '../src/checkout-model.js';
+import { validCreditDay } from '../src/customer-account.js';
 import { normalizePromotions } from '../src/promotions.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
@@ -130,6 +131,11 @@ export function deviceOperation(s, a, p, now) {
     check(serviceModes.includes(serviceMode), 'Rateio inválido');
     s.settings = { ...s.settings, serviceBps: p.serviceBps, serviceMode };
     return { serviceBps: p.serviceBps, serviceMode };
+  }
+  if (a === 'settings.creditDay') {
+    check(p.creditDay === null || validCreditDay(p.creditDay), 'Informe um dia de vencimento de 1 a 28');
+    s.settings = { ...s.settings, creditDay: p.creditDay };
+    return { creditDay: p.creditDay };
   }
   if (a === 'settings.analytics') {
     check(

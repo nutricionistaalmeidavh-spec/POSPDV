@@ -158,7 +158,7 @@ try {
   await page.locator('#credit-customers').getByRole('button', { name: 'Ver conta' }).click();
   if (process.env.QA_SHOT)
     await page.screenshot({ path: process.env.QA_SHOT + '-conta.png', fullPage: true });
-  await page.locator('#credit-detail').getByRole('button', { name: 'Receber', exact: true }).click();
+  await page.locator('#credit-detail').getByRole('button', { name: 'Receber tudo ou parte' }).click();
   if (process.env.QA_SHOT) await page.screenshot({ path: process.env.QA_SHOT + '-receber.png' });
   await page.getByRole('button', { name: 'Confirmar recebimento' }).click();
   await page.locator('#feedback', { hasText: 'Conta quitada' }).waitFor();
@@ -167,27 +167,38 @@ try {
   assert.equal(credits.length, 2);
   assert.ok(credits.every((a) => a.settlements.reduce((n, x) => n + x.amount, 0) === a.amount));
 
-  // O checkout sugere o dia fixo do cliente no mês seguinte.
+  // Dia padrão da loja: vale para cliente sem dia próprio; o do cliente tem prioridade.
+  await page.locator('#credit-default-form [name="creditDay"]').fill('10');
+  await page.getByRole('button', { name: 'Salvar padrão' }).click();
+  await page.locator('#feedback', { hasText: 'vencem no dia 10' }).waitFor();
+  if (process.env.QA_SHOT)
+    await page.screenshot({ path: process.env.QA_SHOT + '-padrao.png', fullPage: true });
+  const other = await cmd('customer.save', { name: 'Sem dia próprio', phone: '16988888888' });
   const third = await cmd('order.open', {});
   await cmd('order.add', { id: third.id, code: 'B', qty: 1 });
   await cmd('order.customer', { id: third.id, customerId });
-  const due = await page.evaluate(
-    async ({ id }) => {
+  const [due, defaultDue] = await page.evaluate(
+    async ({ id, other }) => {
       const { advancedPayment } = await import('/checkout-ui.js');
       const s = await (await fetch('/api/state')).json();
       advancedPayment(
         s.orders.find((o) => o.id === id),
         s,
       );
-      return document.querySelector('.advanced-checkout [name="creditDue"]').value;
+      const form = document.querySelector('.advanced-checkout form').elements;
+      const own = form.creditDue.value;
+      form.customerId.value = other;
+      form.customerId.dispatchEvent(new Event('change', { bubbles: true }));
+      return [own, form.creditDue.value];
     },
-    { id: third.id },
+    { id: third.id, other: other.id },
   );
   const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' })
     .format(new Date())
     .split('-')
     .map(Number);
   assert.equal(due, new Date(Date.UTC(y, m, 5)).toISOString().slice(0, 10));
+  assert.equal(defaultDue, new Date(Date.UTC(y, m, 10)).toISOString().slice(0, 10));
   assert.deepEqual(errors, []);
   console.log(
     'Chromium Plus: promoções, fiado, conta do cliente, rateio, cartão e recorrência personalizada aprovados.',

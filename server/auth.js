@@ -189,6 +189,7 @@ export function cashierState(s, user) {
       business: s.settings?.business || {},
       pix: s.settings?.pix || null,
       paymentFees: s.settings?.paymentFees || {},
+      creditDay: s.settings?.creditDay || null,
     },
   };
 }

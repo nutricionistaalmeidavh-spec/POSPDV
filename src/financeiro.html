@@ -100,6 +100,18 @@
           <h2>Fiado por cliente</h2>
           <p class="muted">Veja o total acumulado de cada cliente e receba várias vendas de uma vez.</p>
           <div id="credit-metrics" class="metrics"></div>
+          <form id="credit-default-form" class="formrow">
+            <label class="field"
+              >Dia de vencimento padrão da loja (1 a 28)<input
+                name="creditDay"
+                type="number"
+                min="1"
+                max="28"
+                step="1"
+                placeholder="Sem dia padrão"
+            /></label>
+            <div class="actions"><button class="btn">Salvar padrão</button></div>
+          </form>
           <label class="field"
             >Buscar cliente por nome ou telefone<input id="credit-search" type="search"
           /></label>
@@ -146,7 +158,8 @@
         <section class="panel" id="service-panel" data-tab="Gorjetas" hidden>
           <h2>Gorjetas e repasses</h2>
           <p class="muted">
-            Valores recebidos, repassados e a repassar. Repasses em dinheiro movimentam o caixa.
+            Valores cobrados, repassados e a repassar. A taxa lançada no fiado é liberada quando o cliente
+            paga. Repasses em dinheiro movimentam o caixa.
           </p>
           <div id="service-metrics" class="metrics"></div>
           <div id="service-balances"></div>

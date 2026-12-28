@@ -1,5 +1,6 @@
 import { preferences } from './platform.js';
 import { renderAdvancedFinance } from './finance-advanced-ui.js';
+import { heldService } from './customer-account.js';
 import { installCustomerAccounts } from './customer-account-ui.js';
 import { installRecurrence } from './recurrence-ui.js';
 import { accountBalance, filterAccounts, financeBuckets, projectedFlow } from './finance-board.js';
@@ -178,13 +179,22 @@ function downloadReceipt(p) {
 }
 function renderService() {
   const accounts = snapshot.accounts.filter((a) => a.category === 'service' && a.service && !a.cancelled);
+  const held = heldService(snapshot.accounts);
   const balances = new Map();
   const payouts = new Map();
   for (const a of accounts) {
     const id = a.service.recipientId;
-    const row = balances.get(id) || { id, name: a.service.recipient, accrued: 0, pending: 0, paid: 0 };
+    const row = balances.get(id) || {
+      id,
+      name: a.service.recipient,
+      accrued: 0,
+      pending: 0,
+      paid: 0,
+      held: 0,
+    };
     row.accrued += a.amount;
-    row.pending += balance(a);
+    row.pending += balance(a) - (held.get(a.id) || 0);
+    row.held += held.get(a.id) || 0;
     row.paid += a.amount - balance(a);
     balances.set(id, row);
     for (const x of a.settlements) {
@@ -197,15 +207,22 @@ function renderService() {
   }
   const rows = [...balances.values()];
   $('service-metrics').innerHTML =
-    metric('Arrecadado', money(rows.reduce((n, x) => n + x.accrued, 0))) +
+    metric('Cobrado', money(rows.reduce((n, x) => n + x.accrued, 0))) +
     metric('Repassado', money(rows.reduce((n, x) => n + x.paid, 0))) +
-    metric('A repassar', money(rows.reduce((n, x) => n + x.pending, 0)));
+    metric('A repassar', money(rows.reduce((n, x) => n + x.pending, 0))) +
+    metric('Aguardando fiado', money(rows.reduce((n, x) => n + x.held, 0)));
   $('service-balances').replaceChildren();
   for (const row of rows) {
     const div = document.createElement('div');
     div.className = 'detail-line';
     const label = document.createElement('span');
-    label.textContent = row.name + ' · Repassado: ' + money(row.paid) + ' · Saldo: ' + money(row.pending);
+    label.textContent =
+      row.name +
+      ' · Repassado: ' +
+      money(row.paid) +
+      ' · Saldo: ' +
+      money(row.pending) +
+      (row.held ? ' · Aguardando fiado: ' + money(row.held) : '');
     const pay = button('Repassar', () => {
       serviceRecipient = row;
       serviceRequest = crypto.randomUUID();

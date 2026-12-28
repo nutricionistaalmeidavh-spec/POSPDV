@@ -18,7 +18,8 @@ export function rows(r) {
       net,
     ]),
     ['Taxas de entrega', r.delivery],
-    ['Taxa de serviço recebida (fora da receita)', r.serviceFees || 0],
+    ['Taxa de serviço cobrada (fora da receita)', r.serviceFees || 0],
+    ['Taxa de serviço lançada no fiado', r.serviceDeferred || 0],
     ['Taxa de serviço repassada', r.servicePaid || 0],
     ['Outras receitas (por competência)', r.otherIncome],
     ['CMV apurado', -r.cmv],
@@ -143,9 +144,15 @@ function datasets(r) {
     {
       id: 'service',
       name: 'Gorjetas — saldos acumulados',
-      headers: ['Recebedor', 'Arrecadado', 'Repassado', 'A repassar'],
-      data: (r.serviceBalances || []).map((x) => [x.name, x.accrued / 100, x.paid / 100, x.pending / 100]),
-      money: [2, 3, 4],
+      headers: ['Recebedor', 'Cobrado', 'Repassado', 'A repassar', 'Aguardando fiado'],
+      data: (r.serviceBalances || []).map((x) => [
+        x.name,
+        x.accrued / 100,
+        x.paid / 100,
+        x.pending / 100,
+        (x.held || 0) / 100,
+      ]),
+      money: [2, 3, 4, 5],
     },
     {
       id: 'payouts',

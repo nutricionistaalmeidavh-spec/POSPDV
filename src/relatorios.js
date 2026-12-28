@@ -161,9 +161,17 @@ async function refresh() {
       .join('') || '<p class="empty">Sem itens atribuídos.</p>';
   $('waiters').insertAdjacentHTML(
     'beforeend',
-    line('Taxas recebidas no período', money(r.serviceFees || 0)) +
+    line('Taxas cobradas no período', money(r.serviceFees || 0)) +
+      line('Taxas lançadas no fiado', money(r.serviceDeferred || 0)) +
       line('Repasses no período', money(r.servicePaid || 0)) +
-      (r.serviceBalances || []).map((x) => line(x.name + ' — saldo acumulado', money(x.pending))).join(''),
+      (r.serviceBalances || [])
+        .map((x) =>
+          line(
+            x.name + ' — saldo acumulado',
+            money(x.pending) + (x.held ? ' · ' + money(x.held) + ' aguardando fiado' : ''),
+          ),
+        )
+        .join(''),
   );
   renderAnalytics(r);
   renderMenu(r);

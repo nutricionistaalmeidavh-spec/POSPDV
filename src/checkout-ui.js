@@ -1,6 +1,6 @@
 import { paymentLabels, itemBalances, checkout } from './checkout-model.js';
 import { money } from './api.js';
-import { nextCreditDue } from './customer-account.js';
+import { creditDayFor, nextCreditDue } from './customer-account.js';
 import { cents } from './ui-model.js';
 import { confirmPix } from './pix-dialog.js';
 import { confirmDialog } from './dialogs.js';
@@ -40,12 +40,19 @@ export async function advancedPayment(order, state) {
     'Comanda #' + order.number + ' · Total antes das taxas de pagamento: ' + money(order.total);
   f.customerId.add(new Option('Selecione o cliente', ''));
   for (const c of state.customers || []) f.customerId.add(new Option(c.name + ' · ' + (c.phone || ''), c.id));
+  if (order.serviceFee) {
+    const note = document.createElement('p');
+    note.className = 'muted';
+    note.textContent =
+      'A taxa de serviço pode entrar no fiado. O repasse ao garçom é liberado quando o cliente pagar.';
+    credit.append(note);
+  }
   f.customerId.value = order.customerId || '';
   if (order.delivery) f.customerId.disabled = true;
-  // Cliente com dia fixo já recebe o vencimento do mês seguinte; o operador ainda pode alterar.
+  // Com dia fixo (do cliente ou da loja), sugere o vencimento no mês seguinte; o operador ainda pode alterar.
   const suggestDue = () => {
     const customer = (state.customers || []).find((c) => c.id === f.customerId.value);
-    f.creditDue.value = nextCreditDue(localDate(), customer?.creditDay);
+    f.creditDue.value = nextCreditDue(localDate(), creditDayFor(customer, state.settings));
   };
   suggestDue();
   f.customerId.onchange = suggestDue;

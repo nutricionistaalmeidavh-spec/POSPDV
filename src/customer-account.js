@@ -1,4 +1,6 @@
 // Conta do cliente: agrupa as vendas fiado (contas `sale_credit`) por cliente cadastrado.
+import { allocateCents } from './checkout-model.js';
+
 export const MAX_CREDIT_DAY = 28;
 export const validCreditDay = (v) => Number.isInteger(v) && v >= 1 && v <= MAX_CREDIT_DAY;
 
@@ -12,6 +14,31 @@ export function nextCreditDue(today, creditDay) {
   if (!validCreditDay(creditDay)) return today;
   const [year, month] = today.split('-').map(Number);
   return new Date(Date.UTC(year, month, creditDay)).toISOString().slice(0, 10);
+}
+
+// O dia do cliente vale mais que o padrão da loja.
+export const creditDayFor = (customer, settings) => customer?.creditDay || settings?.creditDay || null;
+
+// Taxa de serviço lançada no fiado só pode ser repassada depois que o cliente paga.
+// Cada recebimento cobre a taxa primeiro; a parte ainda não paga fica retida, rateada entre os garçons.
+export const unpaidService = (credit) => Math.max(0, (credit.serviceDeferred || 0) - paidOf(credit));
+export function heldService(accounts) {
+  const held = new Map();
+  for (const credit of accounts) {
+    if (credit.category !== 'sale_credit' || credit.cancelled || !unpaidService(credit)) continue;
+    const services = accounts.filter(
+      (a) => a.category === 'service' && !a.cancelled && a.service?.orderId === credit.orderId,
+    );
+    const amounts = services.map((a) => a.amount);
+    const total = Math.min(
+      unpaidService(credit),
+      amounts.reduce((n, v) => n + v, 0),
+    );
+    if (total <= 0) continue;
+    const shares = allocateCents(amounts, total);
+    services.forEach((a, i) => held.set(a.id, Math.min(shares[i], outstanding(a))));
+  }
+  return held;
 }
 
 export function openCredits(accounts, customerId) {

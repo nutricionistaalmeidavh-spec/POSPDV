@@ -288,7 +288,7 @@ export const guides = [
         'index.html',
         '[data-k="F10"]',
         'Pagamento avançado',
-        'O checkout permite dividir por valor ou produto, usar fiado com cliente cadastrado (o vencimento segue o dia fixo do cliente, quando definido) e conferir taxas de cartão antes de receber.',
+        'O checkout permite dividir por valor ou produto, usar fiado com cliente cadastrado (o vencimento segue o dia do cliente ou o padrão da loja, e a taxa de serviço pode entrar no fiado) e conferir taxas de cartão antes de receber.',
       ),
       step(
         'index.html',
@@ -508,7 +508,7 @@ export const guides = [
         'financeiro.html',
         '#service-balances',
         'Confira gorjetas e repasses',
-        'Revise os saldos por recebedor. Registre um repasse apenas após efetuar o pagamento real; os repasses em dinheiro reduzem o caixa.',
+        'Revise os saldos por recebedor. Registre um repasse apenas após efetuar o pagamento real; os repasses em dinheiro reduzem o caixa. A taxa lançada no fiado aparece em Aguardando fiado até o cliente pagar.',
       ),
       step(
         'financeiro.html',
@@ -544,7 +544,7 @@ export const guides = [
         'financeiro.html',
         '#credit-search',
         'Cobre o fiado do mês',
-        'Em Fiado por cliente, busque o cliente, confira o total e o extrato e defina o dia fixo de vencimento. Use Receber para quitar várias vendas de uma vez, somente após o pagamento real.',
+        'Em Fiado por cliente, busque o cliente, confira o total e o extrato e defina o dia de vencimento padrão da loja ou de um cliente. Use Receber tudo ou parte para quitar várias vendas de uma vez, somente após o pagamento real.',
       ),
     ],
   },
@@ -614,7 +614,7 @@ export const guides = [
         'relatorios.html',
         '#waiters',
         'Confira as gorjetas',
-        'Compare as taxas recebidas e os repasses no período. O saldo acumulado é separado da receita de vendas; exporte as seções de gorjetas e repasses.',
+        'Compare as taxas cobradas, as lançadas no fiado e os repasses no período. O saldo acumulado é separado da receita de vendas; exporte as seções de gorjetas e repasses.',
       ),
       step(
         'relatorios.html',

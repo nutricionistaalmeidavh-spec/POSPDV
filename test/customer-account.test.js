@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execute, initial } from '../server/domain.js';
-import { shiftSummary } from '../server/finance.js';
-import { cashierAllowed } from '../server/auth.js';
-import { customerBalances, customerStatement, nextCreditDue } from '../src/customer-account.js';
+import { report, shiftSummary } from '../server/finance.js';
+import { cashierAllowed, cashierState } from '../server/auth.js';
+import { serviceBalances } from '../server/service.js';
+import { waiterCommand } from '../server/waiter.js';
+import { creditDayFor, customerBalances, customerStatement, nextCreditDue } from '../src/customer-account.js';
 
 const now = Date.parse('2026-12-10T15:00:00Z');
 const today = '2026-12-10';
@@ -117,4 +119,109 @@ test('dia fixo é validado, sobrevive à edição do cliente e é restrito ao ad
   assert.equal('creditDay' in s.customers[0], false);
   for (const action of ['customer.creditDay', 'finance.settleCustomer'])
     assert.equal(cashierAllowed(action, { role: 'cashier' }), false);
+});
+
+function sellWithService(s, upfront = 0) {
+  execute(s, 'settings.service', { serviceBps: 1000 });
+  const o = waiterCommand(s, 'order.open', { card: '7' }, 'Bruno', now);
+  waiterCommand(s, 'order.add', { id: o.id, code: 'A', qty: 2 }, 'Bruno', now);
+  execute(s, 'order.customer', { id: o.id, customer: 'Ana', phone: '16999999999' });
+  assert.equal(o.total, 2200);
+  execute(
+    s,
+    'order.pay',
+    {
+      id: o.id,
+      checkout: {
+        rows: [
+          ...(upfront ? [{ method: 'pix', amount: upfront }] : []),
+          { method: 'fiado', amount: 2200 - upfront },
+        ],
+        customerId: o.customerId,
+        creditDue: '2027-01-05',
+        expectedTotal: 2200,
+        expectedFeeTotal: 0,
+        expectedBase: 2200,
+      },
+    },
+    now,
+  );
+  return o;
+}
+const tips = (s) => serviceBalances(s.accounts)[0];
+const payout = (s, amount) =>
+  execute(
+    s,
+    'finance.servicePayout',
+    { recipientId: tips(s).id, amount, method: 'pix', reason: 'Repasse' },
+    now + 2,
+  );
+
+test('taxa de serviço no fiado só é repassada depois que o cliente paga', () => {
+  const s = setup();
+  const o = sellWithService(s);
+  assert.equal(o.serviceDeferred, 200);
+  assert.deepEqual([tips(s).pending, tips(s).held], [0, 200]);
+  assert.throws(() => payout(s, 1), /liberada quando o cliente paga/);
+  settle(s, o.customerId, 150, 2200);
+  assert.deepEqual([tips(s).pending, tips(s).held], [150, 50]);
+  assert.throws(() => payout(s, 151), /acima do saldo/);
+  settle(s, o.customerId, 2050, 2050, { requestId: uuid(2) });
+  payout(s, 200);
+  assert.deepEqual([tips(s).pending, tips(s).held, tips(s).paid], [0, 0, 200]);
+  const r = report(s, now - 1, now + 1000, today, today);
+  assert.deepEqual([r.revenue, r.serviceFees, r.serviceDeferred, r.cashIn], [2000, 200, 200, 2200]);
+});
+
+test('pagamento na hora cobre a taxa primeiro', () => {
+  const a = setup();
+  assert.equal(sellWithService(a, 200).serviceDeferred, undefined);
+  assert.deepEqual([tips(a).pending, tips(a).held], [200, 0]);
+  const b = setup();
+  assert.equal(sellWithService(b, 50).serviceDeferred, 150);
+  assert.deepEqual([tips(b).pending, tips(b).held], [50, 150]);
+});
+
+for (const [title, paid, refund] of [
+  ['sem pagamento não devolve dinheiro', 0, 0],
+  ['com pagamento parcial devolve só o que foi pago', 150, 150],
+])
+  test('devolução de fiado com taxa ' + title, () => {
+    const s = setup();
+    const o = sellWithService(s);
+    if (paid) settle(s, o.customerId, paid, 2200);
+    const half = (n) =>
+      execute(
+        s,
+        'order.return',
+        {
+          id: o.id,
+          returnId: uuid(n),
+          lines: [{ itemId: o.items[0].id, qty: 1, restock: false }],
+          method: 'pix',
+          reason: 'Devolução',
+          settleNow: false,
+          expectedAmount: 1100,
+        },
+        now + n,
+      );
+    half(11);
+    half(12);
+    assert.equal(
+      s.saleReturns.reduce((n, r) => n + r.refund, 0),
+      refund,
+    );
+    assert.equal(customerStatement(s.accounts, o.customerId, today).balance, 0);
+    assert.deepEqual([tips(s).pending, tips(s).held], [0, 0]);
+  });
+
+test('dia padrão da loja vale para quem não tem dia próprio', () => {
+  const s = setup();
+  assert.throws(() => execute(s, 'settings.creditDay', { creditDay: 31 }), /1 a 28/);
+  execute(s, 'settings.creditDay', { creditDay: 10 });
+  assert.equal(creditDayFor({}, s.settings), 10);
+  assert.equal(creditDayFor({ creditDay: 5 }, s.settings), 5);
+  assert.equal(creditDayFor(undefined, {}), null);
+  assert.equal(cashierState(s, { role: 'cashier' }).settings.creditDay, 10);
+  assert.equal(cashierAllowed('settings.creditDay', { role: 'cashier' }), false);
 });

@@ -20,6 +20,8 @@ export function installCustomerAccounts({ snapshot, refresh, today }) {
       metric('Fiado em aberto', money(all.reduce((n, c) => n + c.balance, 0)), true) +
       metric('Vencido', money(all.reduce((n, c) => n + c.overdue, 0))) +
       metric('Clientes devendo', String(all.length));
+    const day = $('credit-default-form').elements.creditDay;
+    if (document.activeElement !== day) day.value = state.settings?.creditDay || '';
     const body = $('credit-customers');
     body.replaceChildren();
     for (const c of rows.slice(0, VISIBLE)) {
@@ -81,11 +83,11 @@ export function installCustomerAccounts({ snapshot, refresh, today }) {
     form.className = 'formrow';
     form.id = 'credit-day-form';
     form.innerHTML =
-      '<label class="field">Dia fixo de vencimento (1 a ' +
+      '<label class="field">Dia de vencimento deste cliente (1 a ' +
       MAX_CREDIT_DAY +
       ')<input name="creditDay" type="number" min="1" max="' +
       MAX_CREDIT_DAY +
-      '" step="1" placeholder="Sem dia fixo" /></label>' +
+      '" step="1" placeholder="Usar o padrão da loja" /></label>' +
       '<div class="actions"><button class="btn">Salvar dia</button></div>';
     form.elements.creditDay.value = customer.creditDay || '';
     form.onsubmit = locked(async () => {
@@ -96,7 +98,7 @@ export function installCustomerAccounts({ snapshot, refresh, today }) {
       feedback(
         value
           ? 'Novas vendas fiado deste cliente vencem no dia ' + value + ' do mês seguinte.'
-          : 'Dia fixo de vencimento removido.',
+          : 'Dia próprio removido. Vale o padrão da loja.',
       );
     });
     root.append(title, metrics, form);
@@ -104,7 +106,7 @@ export function installCustomerAccounts({ snapshot, refresh, today }) {
     if (view.balance) {
       const actions = document.createElement('div');
       actions.className = 'actions';
-      actions.append(button('Receber', () => openReceive(customer, view), 'success'));
+      actions.append(button('Receber tudo ou parte', () => openReceive(customer, view), 'success'));
       root.append(actions);
     }
     root.append(
@@ -190,6 +192,16 @@ export function installCustomerAccounts({ snapshot, refresh, today }) {
         money(result.amount) +
         ' registrado. ' +
         (result.balance ? 'Restam ' + money(result.balance) + '.' : 'Conta quitada.'),
+    );
+  });
+  $('credit-default-form').onsubmit = locked(async (e) => {
+    const value = new FormData(e.target).get('creditDay');
+    await act('settings.creditDay', { creditDay: value ? Number(value) : null });
+    await refresh();
+    feedback(
+      value
+        ? 'Novas vendas fiado vencem no dia ' + value + ' do mês seguinte, salvo cliente com dia próprio.'
+        : 'Dia padrão removido. O vencimento volta a ser sugerido para hoje.',
     );
   });
   $('credit-search').oninput = render;
