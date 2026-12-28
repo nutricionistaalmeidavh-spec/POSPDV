@@ -288,7 +288,7 @@ export const guides = [
         'index.html',
         '[data-k="F10"]',
         'Pagamento avançado',
-        'O checkout permite dividir por valor ou produto, usar fiado com cliente cadastrado e conferir taxas de cartão antes de receber.',
+        'O checkout permite dividir por valor ou produto, usar fiado com cliente cadastrado (o vencimento segue o dia fixo do cliente, quando definido) e conferir taxas de cartão antes de receber.',
       ),
       step(
         'index.html',
@@ -538,7 +538,13 @@ export const guides = [
         'financeiro.html',
         '.page-tabs',
         'Encontre cada área',
-        'Caixa, Contas, Bancos e recorrências, Gorjetas e Planejamento ficam em abas. A tela volta na última aba usada.',
+        'Caixa, Contas, Fiado por cliente, Bancos e recorrências, Gorjetas e Planejamento ficam em abas. A tela volta na última aba usada.',
+      ),
+      step(
+        'financeiro.html',
+        '#credit-search',
+        'Cobre o fiado do mês',
+        'Em Fiado por cliente, busque o cliente, confira o total e o extrato e defina o dia fixo de vencimento. Use Receber para quitar várias vendas de uma vez, somente após o pagamento real.',
       ),
     ],
   },

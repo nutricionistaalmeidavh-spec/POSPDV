@@ -1,5 +1,6 @@
 import { paymentLabels, itemBalances, checkout } from './checkout-model.js';
 import { money } from './api.js';
+import { nextCreditDue } from './customer-account.js';
 import { cents } from './ui-model.js';
 import { confirmPix } from './pix-dialog.js';
 import { confirmDialog } from './dialogs.js';
@@ -41,7 +42,13 @@ export async function advancedPayment(order, state) {
   for (const c of state.customers || []) f.customerId.add(new Option(c.name + ' · ' + (c.phone || ''), c.id));
   f.customerId.value = order.customerId || '';
   if (order.delivery) f.customerId.disabled = true;
-  f.creditDue.value = localDate();
+  // Cliente com dia fixo já recebe o vencimento do mês seguinte; o operador ainda pode alterar.
+  const suggestDue = () => {
+    const customer = (state.customers || []).find((c) => c.id === f.customerId.value);
+    f.creditDue.value = nextCreditDue(localDate(), customer?.creditDay);
+  };
+  suggestDue();
+  f.customerId.onchange = suggestDue;
   f.creditDue.min = localDate();
 
   function row(item, amount = 0) {

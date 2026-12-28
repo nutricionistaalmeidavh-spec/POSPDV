@@ -12,3 +12,8 @@
   text-align: left;
   margin-bottom: 6px;
 }
+#credit-form .field,
+#customer-accounts .field,
+#credit-detail > .actions {
+  margin-bottom: 14px;
+}

@@ -1,5 +1,6 @@
 import { preferences } from './platform.js';
 import { renderAdvancedFinance } from './finance-advanced-ui.js';
+import { installCustomerAccounts } from './customer-account-ui.js';
 import { installRecurrence } from './recurrence-ui.js';
 import { accountBalance, filterAccounts, financeBuckets, projectedFlow } from './finance-board.js';
 import { livePage, $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
@@ -23,6 +24,11 @@ const localDate = () =>
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
+const renderCustomerAccounts = installCustomerAccounts({
+  snapshot: () => snapshot,
+  refresh,
+  today: localDate,
+});
 async function refresh() {
   snapshot = await load();
   render();
@@ -35,6 +41,8 @@ function render() {
   if (!cashier) renderService();
   $('finance-planning').hidden = cashier;
   if (!cashier) renderPlanning();
+  $('customer-accounts').hidden = cashier;
+  if (!cashier) renderCustomerAccounts();
   $('finance-advanced').hidden = cashier;
   if (!cashier) renderAdvancedFinance($('finance-advanced'), snapshot, refresh);
   const open = snapshot.shifts.find((x) =>
