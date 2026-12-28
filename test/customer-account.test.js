@@ -225,3 +225,40 @@ test('dia padrão da loja vale para quem não tem dia próprio', () => {
   assert.equal(cashierState(s, { role: 'cashier' }).settings.creditDay, 10);
   assert.equal(cashierAllowed('settings.creditDay', { role: 'cashier' }), false);
 });
+
+test('lojista pode repassar a taxa do fiado já na venda, sem mudar vendas antigas', () => {
+  const s = setup();
+  sellWithService(s);
+  assert.throws(
+    () => execute(s, 'settings.service', { serviceBps: 1000, serviceCreditPayout: 'x' }),
+    /Regra de repasse inválida/,
+  );
+  execute(s, 'settings.service', { serviceBps: 1000, serviceCreditPayout: 'sale' });
+  // Salvar só o percentual não desfaz a escolha.
+  execute(s, 'settings.service', { serviceBps: 1000 });
+  assert.equal(s.settings.serviceCreditPayout, 'sale');
+  assert.deepEqual([tips(s).pending, tips(s).held], [0, 200]);
+  const o = sellWithService(s);
+  assert.deepEqual([tips(s).pending, tips(s).held], [200, 200]);
+  payout(s, 200);
+  assert.throws(() => payout(s, 1), /acima do saldo/);
+  execute(s, 'settings.service', { serviceBps: 1000, serviceCreditPayout: 'received' });
+  assert.deepEqual([tips(s).pending, tips(s).held], [0, 200]);
+  // Taxa adiantada e devolvida: abate a dívida do cliente e o adiantamento vira perda da loja.
+  execute(
+    s,
+    'order.return',
+    {
+      id: o.id,
+      returnId: uuid(20),
+      lines: [{ itemId: o.items[0].id, qty: 2, restock: false }],
+      method: 'pix',
+      reason: 'Devolução',
+      settleNow: false,
+      expectedAmount: 2200,
+    },
+    now + 3,
+  );
+  assert.equal(s.saleReturns[0].refund, 0);
+  assert.equal(report(s, now - 1, now + 1000, today, today).serviceLoss, 200);
+});

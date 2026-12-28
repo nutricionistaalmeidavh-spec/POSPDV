@@ -25,7 +25,13 @@ export const unpaidService = (credit) => Math.max(0, (credit.serviceDeferred || 
 export function heldService(accounts) {
   const held = new Map();
   for (const credit of accounts) {
-    if (credit.category !== 'sale_credit' || credit.cancelled || !unpaidService(credit)) continue;
+    if (
+      credit.category !== 'sale_credit' ||
+      credit.cancelled ||
+      credit.serviceAdvance ||
+      !unpaidService(credit)
+    )
+      continue;
     const services = accounts.filter(
       (a) => a.category === 'service' && !a.cancelled && a.service?.orderId === credit.orderId,
     );

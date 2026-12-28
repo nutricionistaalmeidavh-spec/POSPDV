@@ -190,6 +190,7 @@ export function cashierState(s, user) {
       pix: s.settings?.pix || null,
       paymentFees: s.settings?.paymentFees || {},
       creditDay: s.settings?.creditDay || null,
+      serviceCreditPayout: s.settings?.serviceCreditPayout || 'received',
     },
   };
 }

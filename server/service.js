@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
 import { heldService } from '../src/customer-account.js';
 
+// Taxa em venda fiado: repassar quando o cliente paga ou já na venda (a loja adianta).
+export const serviceCreditPayouts = ['received', 'sale'];
 export const serviceModes = ['individual', 'proportional', 'collective'];
 const check = (v, m) => {
   if (!v) throw new RuleError(m);

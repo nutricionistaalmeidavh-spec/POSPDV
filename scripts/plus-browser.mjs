@@ -199,6 +199,15 @@ try {
     .map(Number);
   assert.equal(due, new Date(Date.UTC(y, m, 5)).toISOString().slice(0, 10));
   assert.equal(defaultDue, new Date(Date.UTC(y, m, 10)).toISOString().slice(0, 10));
+  await page.goto(base + '/configuracoes.html');
+  await page.getByRole('tab', { name: 'Equipe' }).click();
+  await page.locator('#service-form [name="serviceCreditPayout"]').selectOption('sale');
+  await page.locator('#service-form [name="servicePercent"]').fill('10');
+  if (process.env.QA_SHOT)
+    await page.locator('#service-form').screenshot({ path: process.env.QA_SHOT + '-taxa.png' });
+  await page.getByRole('button', { name: 'Salvar taxa' }).click();
+  await page.locator('#feedback', { hasText: 'Taxa de serviço salva' }).waitFor();
+  assert.equal((await read()).settings.serviceCreditPayout, 'sale');
   assert.deepEqual(errors, []);
   console.log(
     'Chromium Plus: promoções, fiado, conta do cliente, rateio, cartão e recorrência personalizada aprovados.',

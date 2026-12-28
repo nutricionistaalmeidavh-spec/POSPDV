@@ -71,7 +71,7 @@ export const guides = [
         'configuracoes.html',
         '#service-form',
         'Configure a taxa de serviço',
-        'Informe 10% ou outro percentual, ou zero para desativar. Escolha o rateio individual, proporcional ou coletivo conforme a política do estabelecimento. Vale para novos vínculos.',
+        'Informe 10% ou outro percentual, ou zero para desativar. Escolha o rateio individual, proporcional ou coletivo conforme a política do estabelecimento. Defina também se a taxa de vendas fiado é repassada quando o cliente pagar ou já na venda. Vale para novas vendas.',
       ),
       step(
         'configuracoes.html',
@@ -508,7 +508,7 @@ export const guides = [
         'financeiro.html',
         '#service-balances',
         'Confira gorjetas e repasses',
-        'Revise os saldos por recebedor. Registre um repasse apenas após efetuar o pagamento real; os repasses em dinheiro reduzem o caixa. A taxa lançada no fiado aparece em Aguardando fiado até o cliente pagar.',
+        'Revise os saldos por recebedor. Registre um repasse apenas após efetuar o pagamento real; os repasses em dinheiro reduzem o caixa. A taxa lançada no fiado aparece em Aguardando fiado até o cliente pagar, salvo se a loja repassar já na venda.',
       ),
       step(
         'financeiro.html',

@@ -44,7 +44,8 @@ export async function advancedPayment(order, state) {
     const note = document.createElement('p');
     note.className = 'muted';
     note.textContent =
-      'A taxa de serviço pode entrar no fiado. O repasse ao garçom é liberado quando o cliente pagar.';
+      'A taxa de serviço pode entrar no fiado. O repasse ao garçom é liberado ' +
+      (state.settings?.serviceCreditPayout === 'sale' ? 'já na venda.' : 'quando o cliente pagar.');
     credit.append(note);
   }
   f.customerId.value = order.customerId || '';

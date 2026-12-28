@@ -793,7 +793,10 @@ export function execute(s, action, p = {}, now = Date.now()) {
           cancelled: false,
           orderId: o.id,
           customerId: customer.id,
-          ...(serviceDeferred ? { serviceDeferred } : {}),
+          // A regra fica gravada na venda: mudar a opção depois não altera repasses antigos.
+          ...(serviceDeferred
+            ? { serviceDeferred, serviceAdvance: s.settings.serviceCreditPayout === 'sale' }
+            : {}),
         };
         s.accounts.push(account);
         o.creditAccountId = account.id;

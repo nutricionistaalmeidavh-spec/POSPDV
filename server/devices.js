@@ -3,7 +3,7 @@ import { execute, board, RuleError } from './domain.js';
 import { waiterCommand, waiterState } from './waiter.js';
 import { privatePrinter } from './hardware.js';
 import { printOperation } from './peripherals/queue.js';
-import { serviceModes } from './service.js';
+import { serviceCreditPayouts, serviceModes } from './service.js';
 import { normalizePixConfig } from '../src/pix.js';
 import { normalizeFees } from '../src/checkout-model.js';
 import { validCreditDay } from '../src/customer-account.js';
@@ -129,8 +129,10 @@ export function deviceOperation(s, a, p, now) {
     );
     const serviceMode = p.serviceMode ?? s.settings.serviceMode ?? 'individual';
     check(serviceModes.includes(serviceMode), 'Rateio inválido');
-    s.settings = { ...s.settings, serviceBps: p.serviceBps, serviceMode };
-    return { serviceBps: p.serviceBps, serviceMode };
+    const serviceCreditPayout = p.serviceCreditPayout ?? s.settings.serviceCreditPayout ?? 'received';
+    check(serviceCreditPayouts.includes(serviceCreditPayout), 'Regra de repasse inválida');
+    s.settings = { ...s.settings, serviceBps: p.serviceBps, serviceMode, serviceCreditPayout };
+    return { serviceBps: p.serviceBps, serviceMode, serviceCreditPayout };
   }
   if (a === 'settings.creditDay') {
     check(p.creditDay === null || validCreditDay(p.creditDay), 'Informe um dia de vencimento de 1 a 28');
