@@ -209,6 +209,8 @@ const cashLanAssets = new Set([
   '/financeiro.js',
   '/finance-board.js',
   '/finance-advanced-ui.js',
+  '/customer-account.js',
+  '/customer-account-ui.js',
   '/ofx.js',
   '/recurrence-ui.js',
   '/mesas.js',

@@ -96,11 +96,70 @@
             <div id="account-detail"></div>
           </section>
         </div>
+        <section class="panel" id="customer-accounts" data-tab="Fiado por cliente" hidden>
+          <h2>Fiado por cliente</h2>
+          <p class="muted">Veja o total acumulado de cada cliente e receba várias vendas de uma vez.</p>
+          <div id="credit-metrics" class="metrics"></div>
+          <form id="credit-default-form" class="formrow">
+            <label class="field"
+              >Dia de vencimento padrão da loja (1 a 28)<input
+                name="creditDay"
+                type="number"
+                min="1"
+                max="28"
+                step="1"
+                placeholder="Sem dia padrão"
+            /></label>
+            <div class="actions"><button class="btn">Salvar padrão</button></div>
+          </form>
+          <label class="field"
+            >Buscar cliente por nome ou telefone<input id="credit-search" type="search"
+          /></label>
+          <div class="listbox">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Vendas</th>
+                  <th>Vencido</th>
+                  <th>Em aberto</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody id="credit-customers"></tbody>
+            </table>
+          </div>
+          <p id="credit-empty" class="empty" hidden></p>
+          <div id="credit-detail"></div>
+        </section>
+        <dialog id="credit-dialog">
+          <form id="credit-form">
+            <h2 id="credit-title"></h2>
+            <p id="credit-info"></p>
+            <label class="field"
+              >Valor recebido (R$)<input name="amount" type="number" min=".01" step=".01" required
+            /></label>
+            <label class="field"
+              >Forma de recebimento<select name="method">
+                <option value="pix">Pix</option>
+                <option value="cash">Dinheiro</option>
+                <option value="credit">Crédito</option>
+                <option value="debit">Débito</option>
+                <option value="other">Outro</option>
+              </select></label
+            >
+            <div class="actions">
+              <button class="btn success">Confirmar recebimento</button>
+              <button type="button" class="btn" data-close="credit-dialog">Cancelar</button>
+            </div>
+          </form>
+        </dialog>
         <section class="panel" id="finance-advanced" data-tab="Bancos e recorrências" hidden></section>
         <section class="panel" id="service-panel" data-tab="Gorjetas" hidden>
           <h2>Gorjetas e repasses</h2>
           <p class="muted">
-            Valores recebidos, repassados e a repassar. Repasses em dinheiro movimentam o caixa.
+            Valores cobrados, repassados e a repassar. A taxa lançada no fiado segue a regra de repasse
+            definida em Configurações. Repasses em dinheiro movimentam o caixa.
           </p>
           <div id="service-metrics" class="metrics"></div>
           <div id="service-balances"></div>

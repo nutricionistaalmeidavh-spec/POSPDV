@@ -167,11 +167,18 @@
                     <option value="proportional">Proporcional aos itens lançados</option>
                     <option value="collective">Igual entre garçons ativos</option>
                   </select></label
+                ><label class="field"
+                  >Repasse da taxa no fiado<select name="serviceCreditPayout">
+                    <option value="received">Quando o cliente pagar</option>
+                    <option value="sale">Já na venda</option>
+                  </select></label
                 >
                 <button class="btn">Salvar taxa</button>
               </div>
               <p class="muted">
-                Use 10% ou o percentual desejado. Zero desativa. Cobrança facultativa ao cliente.
+                Use 10% ou o percentual desejado. Zero desativa. Cobrança facultativa ao cliente. Repassar já
+                na venda significa que a loja adianta a taxa do fiado ao garçom. A regra vale para novas
+                vendas.
               </p>
             </form>
             <form id="cashier-form" style="margin-top: 18px">

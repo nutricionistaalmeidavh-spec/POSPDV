@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
 import { phoneKey } from './canonical.js';
+import { validCreditDay } from '../src/customer-account.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
 };
@@ -35,6 +36,12 @@ export function customerOperation(s, action, p) {
     return v;
   }
   check(c, 'Cliente não encontrado');
+  if (action === 'customer.creditDay') {
+    check(p.creditDay === null || validCreditDay(p.creditDay), 'Informe um dia de vencimento de 1 a 28');
+    if (p.creditDay === null) delete c.creditDay;
+    else c.creditDay = p.creditDay;
+    return c;
+  }
   if (action === 'customer.addressSave') {
     check(text(p.label, 60) && text(p.address, 500), 'Endereço inválido');
     c.addresses = addressesOf(c).map((x) => ({ ...x }));

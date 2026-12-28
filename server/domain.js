@@ -738,7 +738,9 @@ export function execute(s, action, p = {}, now = Date.now()) {
         ok(!result.deferred && p.payments.length <= 20, 'Use o pagamento avançado para venda fiado');
       }
       const shift = requireShift(s);
-      let customer, due;
+      let customer,
+        due,
+        serviceDeferred = 0;
       if (result.deferred) {
         customer = find(s.customers, 'id', advanced.customerId || o.customerId);
         ok(!o.delivery || o.customerId === customer.id, 'Cliente deve corresponder ao delivery');
@@ -752,10 +754,8 @@ export function execute(s, action, p = {}, now = Date.now()) {
             due >= day,
           'Informe um vencimento válido para o fiado',
         );
-        ok(
-          o.total - result.deferred >= (o.serviceFee || 0),
-          'Receba a taxa de serviço antes de registrar fiado',
-        );
+        // O que foi pago na hora cobre a taxa primeiro; só o restante dela vai para o fiado.
+        serviceDeferred = Math.max(0, (o.serviceFee || 0) - (o.total - result.deferred));
       }
       dispatch(s, o, now);
       o.shiftId = shift.id;
@@ -773,6 +773,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       o.feeTotal = result.feeTotal;
       o.passedFees = result.passedFees;
       o.deferredAmount = result.deferred;
+      if (serviceDeferred) o.serviceDeferred = serviceDeferred;
       o.status = 'paid';
       o.paidAt = now;
       if (request) o.paymentRequests = [...(o.paymentRequests || []), { id: request, signature, at: now }];
@@ -792,6 +793,10 @@ export function execute(s, action, p = {}, now = Date.now()) {
           cancelled: false,
           orderId: o.id,
           customerId: customer.id,
+          // A regra fica gravada na venda: mudar a opção depois não altera repasses antigos.
+          ...(serviceDeferred
+            ? { serviceDeferred, serviceAdvance: s.settings.serviceCreditPayout === 'sale' }
+            : {}),
         };
         s.accounts.push(account);
         o.creditAccountId = account.id;

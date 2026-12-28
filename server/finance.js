@@ -5,6 +5,7 @@ import { advancedFinance } from './finance-advanced.js';
 import { addMonths } from './recurrence.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
+import { allocateCredit, openCredits } from '../src/customer-account.js';
 import { payoutService, serviceBalances, servicePayouts } from './service.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
@@ -272,6 +273,45 @@ export function finance(s, a, p, now) {
       });
       return v;
     }
+    case 'finance.settleCustomer': {
+      const customer = s.customers.find((c) => c.id === p.customerId);
+      check(customer, 'Cliente não encontrado');
+      check(typeof p.requestId === 'string' && /^[a-f0-9-]{36}$/.test(p.requestId), 'Identificador inválido');
+      check(amount(p.amount) && methods.includes(p.method), 'Recebimento inválido');
+      const open = () =>
+        openCredits(s.accounts, customer.id).reduce(
+          (n, a) => n + a.amount - a.settlements.reduce((t, x) => t + x.amount, 0),
+          0,
+        );
+      const previous = s.accounts.flatMap((a) =>
+        a.settlements
+          .filter((x) => x.batchId === p.requestId)
+          .map((x) => ({ ...x, customerId: a.customerId })),
+      );
+      if (previous.length) {
+        check(
+          previous.every((x) => x.customerId === customer.id && x.method === p.method) &&
+            previous.reduce((n, x) => n + x.amount, 0) === p.amount,
+          'Reenvio divergente de recebimento',
+        );
+        return { id: p.requestId, amount: p.amount, sales: previous.length, balance: open() };
+      }
+      const before = open();
+      check(p.expectedBalance === before, 'Saldo do cliente mudou; confira novamente o recebimento');
+      check(p.amount <= before, 'Recebimento acima do saldo do cliente');
+      const sh = p.method === 'cash' ? requireShift(s) : currentShift(s);
+      const { parts } = allocateCredit(s.accounts, customer.id, p.amount);
+      for (const part of parts)
+        part.account.settlements.push({
+          id: randomUUID(),
+          batchId: p.requestId,
+          at: now,
+          amount: part.amount,
+          method: p.method,
+          shiftId: sh?.id || null,
+        });
+      return { id: p.requestId, amount: p.amount, sales: parts.length, balance: before - p.amount };
+    }
     case 'finance.cancel': {
       const v = s.accounts.find((x) => x.id === p.id);
       check(
@@ -325,6 +365,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     passedFees = sum(paid, (o) => o.passedFees || 0),
     absorbedFees = feeTotal - passedFees,
     deferred = sum(paid, (o) => o.deferredAmount || 0),
+    serviceDeferred = sum(paid, (o) => o.serviceDeferred || 0),
     gross = sum(paid, (o) => o.subtotal),
     discounts = sum(paid, (o) => o.discount + (o.promotionDiscount || 0)),
     promotionDiscounts = sum(paid, (o) => o.promotionDiscount || 0),
@@ -479,6 +520,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     absorbedFees,
     deferred,
     serviceFees,
+    serviceDeferred,
     servicePaid: sum(servicePayouts(s.accounts, from, to), (x) => x.amount),
     serviceBalances: serviceBalances(s.accounts),
     servicePayouts: servicePayouts(s.accounts, from, to),

@@ -1,3 +1,4 @@
+import { unpaidService } from '../src/customer-account.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
 import { reverseCommission } from './commissions.js';
@@ -46,7 +47,9 @@ export function returnSale(s, p, now, finance) {
   }
   check(p.expectedAmount === preview.amount, 'Valor alterado; confira a devolução');
   const credit = o.creditAccountId && s.accounts.find((a) => a.id === o.creditAccountId && !a.cancelled);
-  const creditOffset = Math.min(preview.revenue, credit ? balance(credit) : 0);
+  // Taxa de serviço ainda não paga pelo cliente é abatida do fiado, não devolvida em dinheiro.
+  const serviceOffset = credit ? Math.min(unpaidService(credit), preview.serviceFee) : 0;
+  const creditOffset = Math.min(preview.revenue + serviceOffset, credit ? balance(credit) : 0);
   const refund = preview.amount - creditOffset;
   const stock = [];
   for (const l of preview.lines.filter((x) => x.restock)) {
@@ -90,6 +93,8 @@ export function returnSale(s, p, now, finance) {
   if (creditOffset) {
     credit.amount -= creditOffset;
     credit.returnOffset = (credit.returnOffset || 0) + creditOffset;
+    if (serviceOffset)
+      credit.serviceDeferred -= Math.min(serviceOffset, Math.max(0, creditOffset - preview.revenue));
   }
   const priorService = sum(o.returns || [], (x) => x.serviceFee);
   const serviceAccounts = s.accounts.filter(

@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
+import { heldService } from '../src/customer-account.js';
 
+// Taxa em venda fiado: repassar quando o cliente paga ou já na venda (a loja adianta).
+export const serviceCreditPayouts = ['received', 'sale'];
 export const serviceModes = ['individual', 'proportional', 'collective'];
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
@@ -63,11 +66,14 @@ export function allocateService(s, o, now) {
 
 export function serviceBalances(accounts) {
   const rows = new Map();
+  const held = heldService(accounts);
   for (const a of accounts.filter((x) => x.category === 'service' && !x.cancelled && x.service)) {
     const { recipientId: id, recipient: name } = a.service;
-    const row = rows.get(id) || { id, name, accrued: 0, paid: 0, pending: 0 };
+    const row = rows.get(id) || { id, name, accrued: 0, paid: 0, pending: 0, held: 0 };
     row.accrued += a.amount;
-    row.pending += balance(a);
+    const retained = held.get(a.id) || 0;
+    row.pending += balance(a) - retained;
+    row.held += retained;
     row.paid += a.amount - balance(a);
     rows.set(id, row);
   }
@@ -122,17 +128,22 @@ export function payoutService(s, p, now, shift, expected) {
       return previous;
     }
   }
+  const held = heldService(s.accounts);
+  const available = (a) => balance(a) - (held.get(a.id) || 0);
   const accounts = s.accounts
     .filter((a) => a.category === 'service' && !a.cancelled && a.service?.recipientId === p.recipientId)
-    .filter((a) => balance(a) > 0)
+    .filter((a) => available(a) > 0)
     .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
-  check(sum(accounts, balance) >= p.amount, 'Repasse acima do saldo disponível');
+  check(
+    sum(accounts, available) >= p.amount,
+    'Repasse acima do saldo disponível; a taxa de vendas fiado é liberada quando o cliente paga',
+  );
   if (p.method === 'cash')
     check(shift && expected >= p.amount, 'Caixa fechado ou saldo em dinheiro insuficiente');
   const id = p.requestId || randomUUID();
   let remaining = p.amount;
   for (const a of accounts) {
-    const amount = Math.min(remaining, balance(a));
+    const amount = Math.min(remaining, available(a));
     if (!amount) break;
     a.settlements.push({
       id: randomUUID(),

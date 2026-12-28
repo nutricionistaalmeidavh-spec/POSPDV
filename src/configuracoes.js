@@ -195,12 +195,14 @@ async function cashierLimit() {
   $('cashier-form').elements.cashierDiscountPct.value = s?.settings?.cashierDiscountPct ?? 10;
   $('service-form').elements.servicePercent.value = (s?.settings?.serviceBps ?? 0) / 100;
   $('service-form').elements.serviceMode.value = s?.settings?.serviceMode || 'individual';
+  $('service-form').elements.serviceCreditPayout.value = s?.settings?.serviceCreditPayout || 'received';
 }
 $('service-form').onsubmit = locked(async (e) => {
   const f = new FormData(e.target);
   await act('settings.service', {
     serviceBps: Math.round(Number(f.get('servicePercent')) * 100),
     serviceMode: f.get('serviceMode'),
+    serviceCreditPayout: f.get('serviceCreditPayout'),
   });
   await cashierLimit();
   feedback('Taxa de serviço salva.');
