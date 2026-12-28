@@ -24,6 +24,12 @@ export const creditDayFor = (customer, settings) => customer?.creditDay || setti
 export const unpaidService = (credit) => Math.max(0, (credit.serviceDeferred || 0) - paidOf(credit));
 export function heldService(accounts) {
   const held = new Map();
+  const byOrder = new Map();
+  for (const a of accounts) {
+    if (a.category !== 'service' || a.cancelled || !a.service) continue;
+    if (!byOrder.has(a.service.orderId)) byOrder.set(a.service.orderId, []);
+    byOrder.get(a.service.orderId).push(a);
+  }
   for (const credit of accounts) {
     if (
       credit.category !== 'sale_credit' ||
@@ -32,9 +38,7 @@ export function heldService(accounts) {
       !unpaidService(credit)
     )
       continue;
-    const services = accounts.filter(
-      (a) => a.category === 'service' && !a.cancelled && a.service?.orderId === credit.orderId,
-    );
+    const services = byOrder.get(credit.orderId) || [];
     const amounts = services.map((a) => a.amount);
     const total = Math.min(
       unpaidService(credit),
