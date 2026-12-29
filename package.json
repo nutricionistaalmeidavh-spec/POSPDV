@@ -21,15 +21,15 @@
     "test:customer:electron": "node scripts/customer-regressions-electron.mjs"
   },
   "dependencies": {
-    "ws": "8.23.1",
-    "node-forge": "1.4.4",
     "exceljs": "4.4.0",
-    "pdfkit": "0.17.2"
+    "node-forge": "1.6.0",
+    "pdfkit": "0.17.2",
+    "ws": "8.23.1"
   },
   "devDependencies": {
-    "playwright": "1.65.2",
     "electron": "45.7.0",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "playwright": "1.65.2"
   },
   "optionalDependencies": {
     "serialport": "13.0.0"
