@@ -23,10 +23,17 @@ export function rows(r) {
     ['Taxa de serviço repassada', r.servicePaid || 0],
     ['Outras receitas (por competência)', r.otherIncome],
     ['CMV apurado', -r.cmv],
+    ['Lucro das vendas com custo informado', r.salesProfit],
+    ['Fiado: lucro previsto', r.creditProfit?.expected],
+    ['Fiado: lucro já recebido', r.creditProfit?.received],
+    ['Fiado: lucro a receber', r.creditProfit?.pending],
     ['Perdas', -r.waste],
     ['Custos de cancelamentos', -r.cancelledCost],
     ['Despesas operacionais (por competência)', -r.expenses],
-    ['Resultado gerencial parcial', r.operatingResult],
+    [
+      r.missingCost ? 'Resultado sem os custos não informados' : 'Resultado gerencial parcial',
+      r.operatingResult,
+    ],
     ['Recebimentos (todos os meios)', r.cashIn],
     ['Pagamentos de contas', -r.cashOut],
     ['Ticket médio', r.ticket],
@@ -63,14 +70,32 @@ function datasets(r) {
       id: 'summary',
       name: 'Resultado gerencial',
       headers: ['Indicador', 'Valor (R$)'],
-      data: rows(r).map(([k, v]) => [k, v / 100]),
+      data: rows(r).map(([k, v]) => [k, (v || 0) / 100]),
       money: [2],
-      note: 'Itens sem CMV confiável: ' + r.missingCost + '. Resultado parcial, não substitui contabilidade.',
+      note:
+        'Itens sem custo informado: ' +
+        r.missingCost +
+        '. Vendas fora do lucro por falta de custo: ' +
+        (r.salesWithoutCost || 0) +
+        '. Lucro das vendas antes de comissões e despesas. Resultado parcial, não substitui contabilidade.',
     },
     {
       id: 'sales',
       name: 'Vendas',
-      headers: ['Comanda', 'Data', 'Canal', 'Cliente', 'Receita', 'Desconto', 'CMV', 'Serviço', 'Recebido'],
+      headers: [
+        'Comanda',
+        'Data',
+        'Canal',
+        'Cliente',
+        'Receita',
+        'Desconto',
+        'CMV',
+        'Serviço',
+        'Recebido',
+        'Lucro',
+        'Margem (%)',
+        'Lucro a receber (fiado)',
+      ],
       data: r.sales.map((o) => [
         o.number,
         fmt(o.at),
@@ -81,8 +106,12 @@ function datasets(r) {
         o.cost / 100,
         (o.serviceFee || 0) / 100,
         (o.collected ?? o.total) / 100,
+        o.profit == null ? null : o.profit / 100,
+        o.profit == null || !(o.netRevenue > 0) ? null : (100 * o.profit) / o.netRevenue,
+        o.pendingProfit == null ? null : o.pendingProfit / 100,
       ]),
-      money: [5, 6, 7, 8, 9],
+      money: [5, 6, 7, 8, 9, 10, 12],
+      note: 'Lucro vazio: venda com item sem custo informado. Lucro já desconta devoluções e taxas de cartão absorvidas.',
     },
     {
       id: 'products',

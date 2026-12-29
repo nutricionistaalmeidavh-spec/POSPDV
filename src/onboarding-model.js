@@ -166,6 +166,12 @@ export const guides = [
         'Escolha como controlar o estoque',
         'Por quantidade: informe o saldo inicial e depois use Movimentar estoque para entradas, perdas e contagem. Com ficha técnica ou combo, a baixa é feita nos ingredientes ou componentes. Mudar preço ou foto não altera o saldo.',
       ),
+      step(
+        'catalogo.html',
+        '#filter',
+        'Informe quanto o produto custa',
+        'O administrador preenche o Preço de custo da mercadoria pronta, como bebidas, e vê o lucro na hora. Com ficha técnica ou combo, o custo vem de lá. O filtro Sem custo informado mostra o que falta; o custo novo vale para as próximas vendas.',
+      ),
     ],
   },
   {
@@ -178,7 +184,7 @@ export const guides = [
         'catalogo.html',
         '#spreadsheet-open',
         'Planilhas do cardápio',
-        'Abra Planilhas e baixe o modelo Excel ou importe XLSX/CSV. Nome, preço e quantidade são obrigatórios; zero é permitido, saldo negativo não.',
+        'Abra Planilhas e baixe o modelo Excel ou importe XLSX/CSV. Nome, preço e quantidade são obrigatórios; zero é permitido, saldo negativo não. A coluna Preço de custo é opcional e preenche o custo de vários produtos de uma vez.',
       ),
       step(
         'catalogo.html',
@@ -227,7 +233,7 @@ export const guides = [
         'financeiro.html',
         '#shift-actions',
         'Fechamento',
-        'No fim do expediente, confira os valores reais. Se o fechamento cego estiver ativo, informe o dinheiro e cada forma de pagamento antes de visualizar as diferenças.',
+        'No fim do expediente, confira os valores reais. O administrador também vê o lucro das vendas do turno. Se o fechamento cego estiver ativo, informe o dinheiro e cada forma de pagamento antes de visualizar as diferenças.',
       ),
     ],
   },
@@ -544,7 +550,7 @@ export const guides = [
         'financeiro.html',
         '#credit-search',
         'Cobre o fiado do mês',
-        'Em Fiado por cliente, busque o cliente, confira o total e o extrato e defina o dia de vencimento padrão da loja ou de um cliente. Use Receber tudo ou parte para quitar várias vendas de uma vez, somente após o pagamento real.',
+        'Em Fiado por cliente, busque o cliente, confira o total, o lucro previsto e o extrato e defina o dia de vencimento padrão da loja ou de um cliente. Use Receber tudo ou parte para quitar várias vendas de uma vez, somente após o pagamento real.',
       ),
     ],
   },
@@ -592,6 +598,12 @@ export const guides = [
     description: 'Indicadores, períodos e exportações.',
     admin: true,
     steps: [
+      step(
+        'relatorios.html',
+        '#sale-profit',
+        'Veja o lucro de cada venda',
+        'Em Lucro por venda, confira custo, lucro e margem de cada comanda e quanto do lucro do fiado já entrou. Venda com item sem custo informado fica fora da soma e mostra o que falta cadastrar.',
+      ),
       step(
         'relatorios.html',
         '#period',

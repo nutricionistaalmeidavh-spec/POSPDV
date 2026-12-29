@@ -34,6 +34,44 @@ async function refresh() {
   snapshot = await load();
   render();
 }
+// Lucro das vendas pagas no turno. Só o administrador vê custos.
+async function shiftProfitText(id) {
+  const r = await fetch('/api/shift/profit?id=' + encodeURIComponent(id), { cache: 'no-store' });
+  const v = await r.json();
+  if (!r.ok) throw Error(v.error);
+  if (v.sales && v.withoutCost === v.sales) return 'custo não informado';
+  return (
+    money(v.profit) +
+    (v.withoutCost
+      ? ' (sem contar ' + v.withoutCost + (v.withoutCost === 1 ? ' venda' : ' vendas') + ' sem custo)'
+      : '')
+  );
+}
+let profitTurn = 0;
+async function renderShiftProfit(shift) {
+  const el = $('shift-profit');
+  const turn = ++profitTurn;
+  if (!shift || snapshot.actor?.role !== 'admin') {
+    el.hidden = true;
+    return;
+  }
+  try {
+    const text = await shiftProfitText(shift.id);
+    if (turn !== profitTurn) return;
+    el.innerHTML = 'Lucro das vendas do turno <b>' + escape(text) + '</b>';
+    el.hidden = false;
+  } catch {
+    if (turn === profitTurn) el.hidden = true;
+  }
+}
+async function closedMessage(shift) {
+  if (snapshot.actor?.role !== 'admin' || !shift?.id) return 'Caixa fechado.';
+  try {
+    return 'Caixa fechado. Lucro das vendas do turno: ' + (await shiftProfitText(shift.id)) + '.';
+  } catch {
+    return 'Caixa fechado.';
+  }
+}
 function render() {
   if (!snapshot) return;
   const cashier = snapshot.actor?.role !== 'admin';
@@ -81,6 +119,7 @@ function render() {
         money(summary.cashSettled) +
         '</b></div>'
       : '<p class="empty">Abra o turno antes de receber pagamentos.</p>';
+  renderShiftProfit(open);
   const actions = $('shift-actions');
   actions.replaceChildren();
   if (open)
@@ -468,10 +507,10 @@ function closeByDenominations() {
     const denominations = values();
     const counted = sum(denominations);
     if (!confirm('Fechar turno com ' + money(counted) + '?')) return;
-    await act('cash.close', { counted, denominations, reason: reason.value });
+    const closed = await act('cash.close', { counted, denominations, reason: reason.value });
     dialog.close();
     await refresh();
-    feedback('Caixa fechado.');
+    feedback(await closedMessage(closed));
   });
   update();
   dialog.append(form);
@@ -527,13 +566,15 @@ $('cash-form').onsubmit = locked(async (e) => {
   );
   $('cash-dialog').close();
   await refresh();
+  const closed = mode === 'close' ? await closedMessage(result) : '';
   feedback(
     result?.reconciliation
-      ? 'Fechamento confirmado. ' +
+      ? closed.replace('Caixa fechado.', 'Fechamento confirmado.') +
+          ' ' +
           result.reconciliation
             .map((r) => methods[r.method] + ': diferença ' + money(r.difference))
             .join(' · ')
-      : 'Caixa atualizado.',
+      : closed || 'Caixa atualizado.',
   );
 });
 const categories = {

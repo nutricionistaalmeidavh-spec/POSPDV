@@ -39,7 +39,11 @@ import {
   cashierAllowed,
   cashierState,
   approvalNeeded,
+  dropCostInput,
+  hideCosts,
+  hideProductCost,
 } from './auth.js';
+import { creditProfit, saleProfit } from '../src/profit-model.js';
 const root = fileURLToPath(new URL('../src/', import.meta.url)),
   dir = process.env.POSPDV_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url));
 mkdirSync(dir, { recursive: true });
@@ -210,6 +214,7 @@ const cashLanAssets = new Set([
   '/finance-board.js',
   '/finance-advanced-ui.js',
   '/customer-account.js',
+  '/profit-model.js',
   '/customer-account-ui.js',
   '/ofx.js',
   '/recurrence-ui.js',
@@ -647,15 +652,17 @@ function handler(secure = false) {
           .map((v) => v.trim())
           .filter(Boolean);
         return json(res, 200, {
-          products: store.searchProducts({
-            q: url.searchParams.get('q') || '',
-            codes,
-            limit: Number(url.searchParams.get('limit') || 20),
-            active: url.searchParams.get('active') !== '0',
-            browse: url.searchParams.get('browse') === '1',
-            offset: Number(url.searchParams.get('offset') || 0),
-            section: url.searchParams.get('section') || '',
-          }),
+          products: store
+            .searchProducts({
+              q: url.searchParams.get('q') || '',
+              codes,
+              limit: Number(url.searchParams.get('limit') || 20),
+              active: url.searchParams.get('active') !== '0',
+              browse: url.searchParams.get('browse') === '1',
+              offset: Number(url.searchParams.get('offset') || 0),
+              section: url.searchParams.get('section') || '',
+            })
+            .map((p) => (user?.role === 'admin' ? p : hideProductCost(p))),
           ...(url.searchParams.get('sections') === '1' ? { sections: store.productSections() } : {}),
         });
       }
@@ -706,6 +713,7 @@ function handler(secure = false) {
             approvedBy = admin.name;
           }
         }
+        if (user.role !== 'admin') p.data = dropCostInput(p.action, p.data);
         const result = store.command(p.action, p.data, (s, a, d) => {
           const moved = s.productMovements.length;
           const out = withCashTerminal(s, user, () =>
@@ -725,7 +733,7 @@ function handler(secure = false) {
         });
         if (p.action === 'settings.multiCash') lanSessions.clear();
         changed();
-        return json(res, 200, { result });
+        return json(res, 200, { result: user.role === 'admin' ? result : hideCosts(result) });
       }
       // Busca global e paginada de comandas direto no banco (índices), sem baixar o histórico.
       if (path === '/api/admin/audit' && req.method === 'GET' && local && user?.role === 'admin') {
@@ -776,6 +784,32 @@ function handler(secure = false) {
           at: Date.now(),
         });
       }
+      // Lucro do fiado: contas em aberto de todos os clientes e o extrato completo do cliente pedido.
+      if (path === '/api/credit/profit' && req.method === 'GET') {
+        if (!local || user?.role !== 'admin')
+          return json(res, 403, { error: 'Acesso exclusivo do administrador' });
+        const customer = url.searchParams.get('customer');
+        const accounts = {};
+        for (const a of store.read().accounts) {
+          if (a.category !== 'sale_credit' || a.cancelled) continue;
+          const open = a.settlements.reduce((n, x) => n - x.amount, a.amount) > 0;
+          if (!open && a.customerId !== customer) continue;
+          const order = store.getOrder(a.orderId);
+          if (order) accounts[a.id] = creditProfit(order, a);
+        }
+        return json(res, 200, { accounts });
+      }
+      if (path === '/api/shift/profit' && req.method === 'GET') {
+        if (!local || user?.role !== 'admin')
+          return json(res, 403, { error: 'Acesso exclusivo do administrador' });
+        const sales = store.shiftOrders(url.searchParams.get('id') || '').map((o) => saleProfit(o));
+        const known = sales.filter((x) => x.known);
+        return json(res, 200, {
+          sales: sales.length,
+          withoutCost: sales.length - known.length,
+          profit: known.reduce((n, x) => n + x.profit, 0),
+        });
+      }
       if (path === '/api/customer/history' && req.method === 'GET' && local && user?.role === 'admin') {
         const id = url.searchParams.get('id');
         if (!store.read().customers.some((c) => c.id === id))
@@ -804,13 +838,7 @@ function handler(secure = false) {
           shiftId: user?.role !== 'admin' ? (sh?.id ?? '') : null,
         });
         const tables = new Map(s.tables.map((t) => [t.id, t.name]));
-        const strip =
-          user?.role !== 'admin'
-            ? (o) => ({
-                ...o,
-                items: o.items.map(({ cost, costKnown, consumption, recipeKnown, ...i }) => i),
-              })
-            : (o) => o;
+        const strip = user?.role !== 'admin' ? hideCosts : (o) => o;
         return json(res, 200, {
           orders: r.orders.map((o) => ({
             ...strip(o),
@@ -832,7 +860,8 @@ function handler(secure = false) {
           'repasse-' + p.id + '.pdf',
         );
       }
-      if (path === '/api/report' && req.method === 'GET') return json(res, 200, reportFor(store.read(), url));
+      if (path === '/api/report' && req.method === 'GET')
+        return json(res, 200, { ...reportFor(store.read(), url), canEditCosts: user?.role === 'admin' });
       if (path === '/api/report.pdf' && req.method === 'GET')
         return download(
           res,

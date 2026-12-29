@@ -6,6 +6,7 @@ import { addMonths } from './recurrence.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError } from './domain.js';
 import { allocateCredit, openCredits } from '../src/customer-account.js';
+import { creditProfit, returnCost, returnLineCost, saleProfit, sumProfits } from '../src/profit-model.js';
 import { payoutService, serviceBalances, servicePayouts } from './service.js';
 const check = (v, m) => {
   if (!v) throw new RuleError(m);
@@ -370,7 +371,27 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     discounts = sum(paid, (o) => o.discount + (o.promotionDiscount || 0)),
     promotionDiscounts = sum(paid, (o) => o.promotionDiscount || 0),
     delivery = sum(paid, (o) => o.delivery?.fee || 0);
-  const cmv = sum(paid, (o) => sum(o.items, (i) => i.cost || 0)),
+  // Devoluções entram no dia em que foram feitas e abatem produto, canal e ticket, como na receita.
+  const orderOf = (r) => s.orders.find((o) => o.id === r.orderId) || s.orderById?.(r.orderId) || null;
+  const returnRows = saleReturns.map((r) => {
+    const origin = orderOf(r);
+    return { ...r, returnedCost: origin ? returnCost(origin, r) : 0 };
+  });
+  const returnedCost = sum(returnRows, (r) => r.returnedCost);
+  const sold = new Map(paid.map((o) => [o.id, saleProfit(o, [])]));
+  const knownSales = [...sold.values()].filter((x) => x.known);
+  const knownReturns = returnRows.filter((r) => orderOf(r) && saleProfit(orderOf(r), []).known);
+  const profitRevenue = sum(knownSales, (x) => x.revenue) - sum(knownReturns, (r) => r.revenue);
+  const salesProfit = sum(knownSales, (x) => x.profit) - sum(knownReturns, (r) => r.revenue - r.returnedCost);
+  const creditAccounts = new Map(
+    s.accounts.filter((a) => a.category === 'sale_credit' && !a.cancelled).map((a) => [a.id, a]),
+  );
+  const credits = new Map(
+    paid
+      .filter((o) => creditAccounts.has(o.creditAccountId))
+      .map((o) => [o.id, creditProfit(o, creditAccounts.get(o.creditAccountId))]),
+  );
+  const cmv = sum(paid, (o) => sum(o.items, (i) => i.cost || 0)) - returnedCost,
     missingCost = sum(paid, (o) => o.items.filter((i) => i.costKnown !== true).length);
   const accounts = s.accounts.filter(
       (a) => !a.cancelled && a.competence >= startDate && a.competence <= endDate,
@@ -403,8 +424,6 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       settlements.filter((x) => x.kind === 'payable'),
       (x) => x.amount,
     );
-  // Devoluções entram no dia em que foram feitas e abatem produto, canal e ticket, como na receita.
-  const orderOf = (r) => s.orders.find((o) => o.id === r.orderId) || s.orderById?.(r.orderId) || null;
   const map = new Map(),
     channels = {},
     hours = Array(24).fill(0),
@@ -470,6 +489,7 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       x.qty = Math.round((x.qty - l.qty) * 1000) / 1000;
       x.revenue -= gross;
       x.netRevenue -= l.revenue;
+      if (origin) x.cost -= returnLineCost(origin, r, l);
       x.returnedQty = Math.round(((x.returnedQty || 0) + l.qty) * 1000) / 1000;
       x.returnedRevenue = (x.returnedRevenue || 0) + l.revenue;
       map.set(l.code, x);
@@ -512,7 +532,12 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
     revenue: revenue - returnedRevenue,
     grossRevenue: revenue,
     returnedRevenue,
-    saleReturns,
+    saleReturns: returnRows,
+    returnedCost,
+    salesProfit,
+    profitRevenue,
+    salesWithoutCost: paid.length - knownSales.length,
+    creditProfit: sumProfits([...credits.values()]),
     returnedService,
     serviceLoss,
     feeTotal,
@@ -599,6 +624,14 @@ export function report(s, from, to, startDate, endDate, tz = 'America/Sao_Paulo'
       discount: o.discount + (o.promotionDiscount || 0),
       promotionDiscount: o.promotionDiscount || 0,
       cost: sum(o.items, (i) => i.cost || 0),
+      ...(({ profit, revenue, cost, returned }) => ({
+        profit,
+        netRevenue: revenue,
+        netCost: cost,
+        returned,
+        missingItems: o.items.filter((i) => i.costKnown !== true).map((i) => i.name),
+      }))(saleProfit(o)),
+      pendingProfit: credits.get(o.id)?.pending ?? null,
     })),
     accounts: accounts.map((a) => ({ ...a, balance: a.amount - sum(a.settlements, (x) => x.amount) })),
     settlements,

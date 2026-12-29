@@ -62,14 +62,19 @@ export function productStock(s, p, now) {
 export function cancelProductStock(s, o, now) {
   const result = { returned: [], lost: [] };
   for (const item of o.items) {
-    if (!item.stock?.length) continue;
+    if (!item.stock?.length && !item.directCost) continue;
     const started = s.tickets.some(
       (t) =>
         t.orderId === o.id &&
         !['received', 'cancelled'].includes(t.status) &&
         t.items.some((x) => x.itemId === item.id),
     );
-    for (const l of item.stock) {
+    // Mercadoria que nem começou a ser preparada não foi gasta: sai do custo do cancelamento.
+    if (item.sent && !started && item.directCost) {
+      item.cost -= item.directCost;
+      item.directCost = 0;
+    }
+    for (const l of item.stock || []) {
       const product = s.products.find((x) => x.code === l.code);
       if (!product || !tracksOwn(s, product)) continue;
       const extra = { orderId: o.id, itemId: item.id };

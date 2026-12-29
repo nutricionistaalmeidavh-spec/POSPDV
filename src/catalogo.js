@@ -1,6 +1,7 @@
 import { $, load, act, feedback, metric, button, locked, money, escape } from './ui.js';
 import { cents } from './ui-model.js';
 import { toast } from './toast.js';
+import { costGaps, directCost } from './profit-model.js';
 import { installSpreadsheets } from './spreadsheets.js';
 let fotoAtual = '';
 let snapshot,
@@ -37,6 +38,64 @@ function stockFields() {
       : 'Vende sem limite de quantidade. Se cadastrar uma ficha técnica, os ingredientes serão baixados.';
 }
 form.elements.stockMode.onchange = stockFields;
+const isAdmin = () => snapshot?.actor?.role === 'admin';
+const optionalCents = (value) => (value.trim() ? cents(value) : null);
+const componentRows = () =>
+  [...$('components').children].map((c) => ({
+    code: c.querySelector('.comp-code').value,
+    qty: Number(c.querySelector('.comp-qty').value),
+  }));
+// O custo digitado vale para mercadoria pronta. Com ficha técnica ou combo ele vem de lá.
+function costFields() {
+  if (!isAdmin()) return;
+  const info = $('cost-info');
+  const input = form.elements.cost;
+  const components = componentRows().filter((c) => c.code);
+  const recipe = hasRecipe({ code: editing });
+  const derived = recipe || components.length > 0;
+  $('cost-field').hidden = false;
+  input.disabled = derived;
+  info.hidden = false;
+  const price = cents(form.elements.price.value || '0');
+  let cost = optionalCents(input.value);
+  if (recipe) cost = snapshot.costs?.[editing] ?? null;
+  else if (components.length) {
+    const direct = directCost({ code: editing, name: '', components }, [], snapshot);
+    const total = components.reduce((n, c) => n + (snapshot.costs?.[c.code] || 0) * c.qty, 0);
+    cost = direct.known ? total : null;
+    if (!direct.known) {
+      info.textContent =
+        'Falta o custo de: ' + direct.gaps.join(', ') + '. O lucro deste combo não será calculado.';
+      return;
+    }
+  }
+  const origin = recipe
+    ? 'Custo pela ficha técnica: '
+    : components.length
+      ? 'Custo pela soma do combo: '
+      : '';
+  if (cost === null)
+    info.textContent = 'Sem o preço de custo, o lucro das vendas deste produto não é calculado.';
+  else
+    info.textContent =
+      (origin ? origin + money(cost) + '. ' : '') +
+      'Lucro por ' +
+      (form.elements.saleUnit.value === 'kg' ? 'kg' : 'unidade') +
+      ': ' +
+      money(price - cost) +
+      (price ? ' (' + ((100 * (price - cost)) / price).toFixed(1).replace('.', ',') + '%)' : '') +
+      ', antes de taxas e descontos.';
+}
+const refreshCost = () => {
+  try {
+    costFields();
+  } catch {
+    // Valor ainda incompleto durante a digitação.
+    $('cost-info').textContent = 'Confira os valores de preço e custo.';
+  }
+};
+form.addEventListener('input', refreshCost);
+form.addEventListener('change', refreshCost);
 form.addEventListener(
   'invalid',
   (e) => {
@@ -54,7 +113,12 @@ function addOption(parent, a = { id: crypto.randomUUID(), name: '', price: 0 }) 
     escape(a.name) +
     '"></label><label class="field">Adicional (R$)<input class="opt-price" type="number" min="0" max="100000" step=".01" required value="' +
     (a.price / 100).toFixed(2) +
-    '"></label>';
+    '"></label>' +
+    (isAdmin()
+      ? '<label class="field">Custo (R$)<input class="opt-cost" type="number" min="0" max="100000" step=".01" placeholder="0 se não tem" value="' +
+        (a.cost == null ? '' : (a.cost / 100).toFixed(2)) +
+        '"></label>'
+      : '');
   row.append(button('Remover', () => row.remove(), 'danger'));
   parent.append(row);
 }
@@ -108,6 +172,7 @@ function addComponent(c = { code: '', qty: 1 }) {
       () => {
         row.remove();
         stockFields();
+        costFields();
       },
       'danger',
     ),
@@ -123,6 +188,7 @@ function edit(p) {
   for (const k of ['code', 'name', 'station'])
     form.elements[k].value = p?.[k] ?? (k === 'station' ? 'Chapa' : '');
   form.elements.price.value = p ? (p.price / 100).toFixed(2) : '';
+  form.elements.cost.value = p?.cost == null ? '' : (p.cost / 100).toFixed(2);
   form.elements.active.value = String(p?.active ?? true);
   form.elements.saleUnit.value = p?.saleUnit || 'un';
   form.elements.shelfLifeDays.value = p?.shelfLifeDays ?? 0;
@@ -149,6 +215,7 @@ function edit(p) {
   p?.groups.forEach(addGroup);
   p?.components.forEach(addComponent);
   stockFields();
+  costFields();
   $('advanced').open = false;
   $('editor-title').textContent = p ? 'Editar ' + p.name : 'Novo produto';
   render();
@@ -160,7 +227,10 @@ function render() {
     metric('Produtos cadastrados', ps.length) +
     metric('Ativos', ps.filter((p) => p.active).length) +
     metric('Combos', ps.filter((p) => p.components.length).length, true) +
-    metric('Com adicionais', ps.filter((p) => p.groups.length).length);
+    metric('Com adicionais', ps.filter((p) => p.groups.length).length) +
+    (isAdmin()
+      ? metric('Sem custo informado', ps.filter((p) => p.active && costGaps(p, snapshot).length).length)
+      : '');
   const q = $('search').value.toLowerCase(),
     type = $('filter').value;
   const filtered = ps.filter(
@@ -171,6 +241,7 @@ function render() {
       (type === 'all' ||
         (type === 'simple' && !p.components.length) ||
         (type === 'combo' && p.components.length) ||
+        (type === 'nocost' && p.active && costGaps(p, snapshot).length) ||
         (type === 'inactive' && !p.active)),
   );
   $('products').replaceChildren();
@@ -200,6 +271,11 @@ function render() {
       (p.category ? '<br><span class="muted">' + escape(p.category) + '</span>' : '') +
       '</td><td>' +
       money(p.price) +
+      (type === 'nocost'
+        ? '<br><span class="muted">Falta: ' + escape(costGaps(p, snapshot).join(', ')) + '</span>'
+        : p.cost != null && !hasRecipe(p) && !p.components.length && isAdmin()
+          ? '<br><span class="muted">Custo ' + money(p.cost) + '</span>'
+          : '') +
       '</td><td><span class="tag ' +
       (p.active ? 'free' : 'cancelled') +
       '">' +
@@ -223,12 +299,10 @@ form.onsubmit = locked(async (e) => {
       id: a.dataset.id,
       name: a.querySelector('.opt-name').value,
       price: cents(a.querySelector('.opt-price').value),
+      ...(isAdmin() ? { cost: optionalCents(a.querySelector('.opt-cost').value) } : {}),
     })),
   }));
-  const components = [...$('components').children].map((c) => ({
-    code: c.querySelector('.comp-code').value,
-    qty: Number(c.querySelector('.comp-qty').value),
-  }));
+  const components = componentRows();
   const code = v.get('code').trim();
   if (!snapshot) throw Error('Aguarde o carregamento do catálogo');
   if (code && !editing && snapshot.products.some((p) => p.code === code))
@@ -244,6 +318,7 @@ form.onsubmit = locked(async (e) => {
     category: v.get('category'),
     name: v.get('name'),
     price: cents(v.get('price')),
+    ...(isAdmin() && !form.elements.cost.disabled ? { cost: optionalCents(form.elements.cost.value) } : {}),
     station: v.get('station'),
     saleUnit: v.get('saleUnit'),
     variantOf: v.get('variantOf'),
@@ -326,7 +401,11 @@ $('search').oninput = $('filter').onchange = render;
 load()
   .then((s) => {
     snapshot = s;
-    $('spreadsheet-open').hidden = s.actor?.role !== 'admin';
+    $('spreadsheet-open').hidden = !isAdmin();
+    const missing = $('filter').querySelector('[value=nocost]');
+    missing.hidden = missing.disabled = !isAdmin();
+    if (isAdmin() && new URLSearchParams(location.search).get('filtro') === 'sem-custo')
+      $('filter').value = 'nocost';
     edit(null);
   })
   .catch((e) => feedback(e.message, true));

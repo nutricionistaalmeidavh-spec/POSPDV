@@ -1,3 +1,4 @@
+import { directCost } from '../src/profit-model.js';
 import { randomUUID } from 'node:crypto';
 import { RuleError, total } from './domain.js';
 import { stockLogistics } from './stock-logistics.js';
@@ -151,8 +152,9 @@ export function useStock(s, o, now) {
         allocations,
       });
     }
-    i.cost = cost;
-    i.costKnown = !!i.recipeKnown;
+    i.cost = cost + (i.directCost || 0);
+    // Itens lançados antes do preço de custo existir só têm custo pela ficha técnica.
+    i.costKnown = i.costReady ?? !!i.recipeKnown;
   }
 }
 export function estimateCost(s, code) {
@@ -160,7 +162,7 @@ export function estimateCost(s, code) {
   if (!p) return 0;
   return consumption(s, p, 1).reduce(
     (sum, l) => sum + Math.round(((s.ingredients.find((i) => i.code === l.code)?.cost || 0) * l.qty) / 1000),
-    0,
+    directCost(p, [], s).cost,
   );
 }
 export function operation(s, a, p, now) {

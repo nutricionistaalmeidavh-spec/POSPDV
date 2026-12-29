@@ -2,6 +2,7 @@ import { customerBalances, customerStatement, MAX_CREDIT_DAY } from './customer-
 import { $, act, button, escape, feedback, locked, metric, money } from './ui.js';
 import { brDate, cents } from './ui-model.js';
 import { paymentLabels } from './checkout-model.js';
+import { sumProfits } from './profit-model.js';
 
 const VISIBLE = 100;
 const when = (n) => new Date(n).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
@@ -10,16 +11,56 @@ export function installCustomerAccounts({ snapshot, refresh, today }) {
   let selected = null;
   let requestId = null;
   let expected = 0;
+  let profits = {};
+  let profitKey = '';
+  let profitRequest = 0;
+
+  // O lucro vem das vendas, que ficam no banco; busca de novo só quando o fiado ou o cliente muda.
+  async function loadProfits(state) {
+    const key =
+      (selected || '') +
+      '|' +
+      state.accounts
+        .filter((a) => a.category === 'sale_credit')
+        .map((a) => a.id + ':' + a.amount + ':' + a.settlements.length)
+        .join();
+    if (key === profitKey) return;
+    profitKey = key;
+    const request = ++profitRequest;
+    try {
+      const r = await fetch('/api/credit/profit?customer=' + encodeURIComponent(selected || ''), {
+        cache: 'no-store',
+      });
+      const value = await r.json();
+      if (!r.ok) throw Error(value.error);
+      if (request !== profitRequest) return;
+      profits = value.accounts;
+      render();
+    } catch (e) {
+      if (request !== profitRequest) return;
+      profitKey = '';
+      feedback('Não foi possível calcular o lucro do fiado: ' + e.message, true);
+    }
+  }
+  const profitOf = (state, match) =>
+    sumProfits(state.accounts.filter((a) => profits[a.id] && match(a)).map((a) => profits[a.id]));
+  const openCredit = (a) => a.amount > a.settlements.reduce((n, x) => n + x.amount, 0);
+  // Valor parcial nunca aparece sozinho: diz quantas vendas ficaram de fora por falta de custo.
+  const profitText = (t, field) =>
+    (t.unknown && !t.expected ? 'Custo não informado' : money(t[field])) +
+    (t.unknown && t.expected ? ' + ' + t.unknown + ' sem custo' : '');
 
   function render() {
     const state = snapshot();
     if (!state) return;
     const rows = customerBalances(state.accounts, state.customers, today(), $('credit-search').value);
     const all = customerBalances(state.accounts, state.customers, today());
+    loadProfits(state);
     $('credit-metrics').innerHTML =
       metric('Fiado em aberto', money(all.reduce((n, c) => n + c.balance, 0)), true) +
       metric('Vencido', money(all.reduce((n, c) => n + c.overdue, 0))) +
-      metric('Clientes devendo', String(all.length));
+      metric('Clientes devendo', String(all.length)) +
+      metric('Lucro a receber', profitText(profitOf(state, openCredit), 'pending'));
     const day = $('credit-default-form').elements.creditDay;
     if (document.activeElement !== day) day.value = state.settings?.creditDay || '';
     const body = $('credit-customers');
@@ -38,7 +79,16 @@ export function installCustomerAccounts({ snapshot, refresh, today }) {
         money(c.overdue) +
         '</td><td><b>' +
         money(c.balance) +
-        '</b></td>';
+        '</b></td><td>' +
+        escape(
+          c.balance
+            ? profitText(
+                profitOf(state, (a) => a.customerId === c.id && openCredit(a)),
+                'pending',
+              )
+            : '—',
+        ) +
+        '</td>';
       const td = document.createElement('td');
       td.append(
         button('Ver conta', () => {
@@ -70,6 +120,7 @@ export function installCustomerAccounts({ snapshot, refresh, today }) {
     root.dataset.customer = customer?.id || '';
     if (!customer) return;
     const view = customerStatement(state.accounts, customer.id, today());
+    const profit = profitOf(state, (a) => a.customerId === customer.id);
     const title = document.createElement('h3');
     title.textContent = 'Conta de ' + customer.name;
     const metrics = document.createElement('div');
@@ -77,7 +128,10 @@ export function installCustomerAccounts({ snapshot, refresh, today }) {
     metrics.innerHTML =
       metric('Total em aberto', money(view.balance), true) +
       metric('Vencido', money(view.overdue)) +
-      metric('Vendas em aberto', String(view.open));
+      metric('Vendas em aberto', String(view.open)) +
+      metric('Lucro previsto', profitText(profit, 'expected')) +
+      metric('Lucro já recebido', profitText(profit, 'received')) +
+      metric('Lucro a receber', profitText(profit, 'pending'));
 
     const form = document.createElement('form');
     form.className = 'formrow';
@@ -112,7 +166,7 @@ export function installCustomerAccounts({ snapshot, refresh, today }) {
     root.append(
       table(
         'Vendas fiado',
-        ['Data', 'Venda', 'Vencimento', 'Valor', 'Recebido', 'Saldo'],
+        ['Data', 'Venda', 'Vencimento', 'Valor', 'Recebido', 'Saldo', 'Lucro previsto'],
         view.sales.map((v) => [
           when(v.at),
           v.name,
@@ -120,6 +174,11 @@ export function installCustomerAccounts({ snapshot, refresh, today }) {
           money(v.amount),
           money(v.paid),
           money(v.balance),
+          !profits[v.id]
+            ? '…'
+            : profits[v.id].expected === null
+              ? 'Custo não informado'
+              : money(profits[v.id].expected),
         ]),
         'Nenhuma venda fiado.',
       ),

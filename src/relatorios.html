@@ -80,6 +80,25 @@
             <div id="payment-chart"></div>
           </section>
         </div>
+        <section class="panel analytics-block" id="sale-profit">
+          <h2>Lucro por venda</h2>
+          <p class="muted">
+            Lucro = valor da venda, sem taxa de serviço, menos custo dos itens, taxas de cartão da loja e
+            devoluções. Comissões e despesas do mês ficam no Resultado gerencial.
+          </p>
+          <div id="profit-totals"></div>
+          <p id="profit-missing" role="status" hidden></p>
+          <label class="field"
+            >Mostrar<select id="profit-filter">
+              <option value="all">Todas as vendas</option>
+              <option value="credit">Vendas no fiado</option>
+              <option value="missing">Vendas sem custo informado</option>
+              <option value="loss">Vendas com prejuízo</option>
+            </select></label
+          >
+          <div id="profit-sales"></div>
+          <button class="btn" type="button" id="profit-more" hidden>Mostrar mais vendas</button>
+        </section>
         <section class="panel analytics-block">
           <h2>Mapa de calor do movimento</h2>
           <div id="heatmap"></div>
