@@ -41,15 +41,12 @@ async function refresh() {
     metric('Vendas', r.orders) +
     metric('Ticket médio', money(r.ticket)) +
     metric('CMV apurado', money(r.cmv)) +
-    metric('Resultado parcial', money(r.operatingResult)) +
     metric(
-      'Margem bruta',
-      r.missingCost
-        ? 'CMV incompleto'
-        : r.gross
-          ? ((100 * (r.gross - r.cmv)) / r.gross).toFixed(1) + '%'
-          : '—',
-    );
+      r.missingCost ? 'Resultado sem os custos que faltam' : 'Resultado parcial',
+      money(r.operatingResult),
+    ) +
+    metric(r.salesWithoutCost ? 'Lucro das vendas (parcial)' : 'Lucro das vendas', money(r.salesProfit)) +
+    metric('Margem das vendas', r.profitRevenue > 0 ? percent(r.salesProfit, r.profitRevenue) : '—');
   $('dre').innerHTML =
     [
       ['Receita bruta', r.gross],
@@ -64,13 +61,15 @@ async function refresh() {
     ]
       .map(([k, v]) => line(k, money(v)))
       .join('') +
-    '<div class="summary-total">Resultado parcial <strong>' +
+    '<div class="summary-total">' +
+    (r.missingCost ? 'Resultado sem os custos que faltam' : 'Resultado parcial') +
+    ' <strong>' +
     money(r.operatingResult) +
     '</strong></div>';
   $('warning').textContent = r.missingCost
     ? 'Atenção: ' +
       r.missingCost +
-      ' item(ns) sem custo confiável. Resultado parcial, não lucro contábil. Contas a pagar e a receber entram pela data de competência, mesmo em aberto.'
+      ' item(ns) vendido(s) sem custo informado. O resultado real é menor que o mostrado e não é lucro contábil. Contas a pagar e a receber entram pela data de competência, mesmo em aberto.'
     : 'Resultado gerencial, não substitui contabilidade. Contas a pagar e a receber entram pela data de competência, mesmo em aberto.';
   $('flow').innerHTML =
     line('Devoluções de vendas no período', money(r.returnedRevenue || 0)) +
@@ -134,6 +133,8 @@ async function refresh() {
     )
     .join('');
   renderProducts();
+  profitShown = PROFIT_PAGE;
+  renderProfit();
   $('stations').innerHTML =
     r.stations
       .map((x) => line(x.station, x.count + ' pedidos · ' + Math.round(x.averageMs / 1000) + ' s'))
@@ -269,28 +270,97 @@ function bars(el, values) {
   }
   if (!Object.keys(values).length) el.textContent = 'Sem registros no período.';
 }
+const percent = (part, total) => ((100 * part) / total).toFixed(1).replace('.', ',') + '%';
+function salesTable(sales) {
+  if (!sales.length) return '<p class="empty">Sem vendas.</p>';
+  return (
+    '<div class="listbox"><table><thead><tr><th>Comanda</th><th>Data</th><th>Canal</th><th>Total</th><th>Custo</th><th>Lucro</th><th>Margem</th></tr></thead><tbody>' +
+    sales
+      .map((s) => {
+        const known = s.profit !== null;
+        const notes = [
+          s.deferred ? 'Fiado' + (s.customer ? ' · ' + s.customer : '') : '',
+          s.returned ? 'Devolvido ' + money(s.returned) : '',
+        ].filter(Boolean);
+        return (
+          '<tr><td>#' +
+          s.number +
+          '</td><td>' +
+          escape(dateFormat.format(new Date(s.at))) +
+          '</td><td>' +
+          escape(s.channel) +
+          '</td><td>' +
+          money(s.total) +
+          (notes.length ? '<br><small class="muted">' + escape(notes.join(' · ')) + '</small>' : '') +
+          '</td><td>' +
+          (known ? money(s.netCost) : 'Não informado') +
+          '</td><td>' +
+          (known
+            ? '<b>' + money(s.profit) + '</b>'
+            : '<small class="muted">Falta custo: ' +
+              escape([...new Set(s.missingItems)].join(', ')) +
+              '</small>') +
+          (s.pendingProfit
+            ? '<br><small class="muted">A receber: ' + money(s.pendingProfit) + '</small>'
+            : '') +
+          '</td><td>' +
+          (known && s.netRevenue > 0 ? percent(s.profit, s.netRevenue) : '—') +
+          '</td></tr>'
+        );
+      })
+      .join('') +
+    '</tbody></table></div>'
+  );
+}
 function salesDetails(title, sales) {
   $('details-title').textContent = title;
-  $('details-content').innerHTML = sales.length
-    ? '<div class="listbox"><table><thead><tr><th>Comanda</th><th>Data</th><th>Canal</th><th>Total</th></tr></thead><tbody>' +
-      sales
-        .map(
-          (s) =>
-            '<tr><td>#' +
-            s.number +
-            '</td><td>' +
-            escape(dateFormat.format(new Date(s.at))) +
-            '</td><td>' +
-            escape(s.channel) +
-            '</td><td>' +
-            money(s.total) +
-            '</td></tr>',
-        )
-        .join('') +
-      '</tbody></table></div>'
-    : '<p>Sem vendas.</p>';
+  $('details-content').innerHTML = salesTable(sales);
   $('report-details').showModal();
 }
+const PROFIT_PAGE = 50;
+let profitShown = PROFIT_PAGE;
+function renderProfit() {
+  const r = currentReport;
+  if (!r) return;
+  const credit = r.creditProfit;
+  $('profit-totals').innerHTML =
+    line('Lucro das vendas com custo informado', money(r.salesProfit)) +
+    line('Lucro previsto do fiado', money(credit.expected)) +
+    line('Lucro do fiado já recebido', money(credit.received)) +
+    line('Lucro do fiado a receber', money(credit.pending));
+  const missing = $('profit-missing');
+  missing.hidden = !r.salesWithoutCost;
+  missing.textContent =
+    r.salesWithoutCost +
+    (r.salesWithoutCost === 1 ? ' venda ficou fora' : ' vendas ficaram fora') +
+    ' do lucro porque algum item não tinha custo quando foi vendido. ';
+  if (r.salesWithoutCost && r.canEditCosts) {
+    const link = document.createElement('a');
+    link.href = 'catalogo.html?filtro=sem-custo';
+    link.textContent = 'Informar custos dos produtos';
+    missing.append(link);
+  }
+  const filter = $('profit-filter').value;
+  const rows = r.sales
+    .filter(
+      (s) =>
+        filter === 'all' ||
+        (filter === 'credit' && s.deferred) ||
+        (filter === 'missing' && s.profit === null) ||
+        (filter === 'loss' && s.profit !== null && s.profit < 0),
+    )
+    .sort((a, b) => b.at - a.at);
+  $('profit-sales').innerHTML = salesTable(rows.slice(0, profitShown));
+  $('profit-more').hidden = rows.length <= profitShown;
+}
+$('profit-filter').onchange = () => {
+  profitShown = PROFIT_PAGE;
+  renderProfit();
+};
+$('profit-more').onclick = () => {
+  profitShown += PROFIT_PAGE;
+  renderProfit();
+};
 function localParts(at) {
   const format = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',

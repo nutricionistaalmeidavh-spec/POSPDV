@@ -34,6 +34,7 @@ export function commercialBreakdown(report) {
     const key = parts.year + '-' + parts.month + '-' + parts.day;
     const value = daily.get(key) || { date: key, revenue: 0, count: 0, cost: 0 };
     value.revenue -= r.revenue;
+    value.cost -= r.returnedCost || 0;
     daily.set(key, value);
   }
   const sorted = [...(report.products || [])].sort((a, b) => b.revenue - a.revenue);

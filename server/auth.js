@@ -161,14 +161,39 @@ export const cashierAllowed = (a, user) => {
   const group = Object.entries(permissionGroups).find(([, actions]) => actions.includes(a))?.[0];
   return !!group && allowedGroup(user, group);
 };
+// Custos e lucro são do administrador: caixa e garçom recebem produtos e comandas sem esses campos.
+export const hideProductCost = ({ cost, ...p }) => ({
+  ...p,
+  groups: (p.groups || []).map((g) => ({ ...g, options: g.options.map(({ cost, ...a }) => a) })),
+});
+export const hideItemCost = ({ cost, costKnown, costReady, directCost, consumption, recipeKnown, ...i }) => i;
+export const hideCosts = (v) =>
+  Array.isArray(v?.items)
+    ? { ...v, items: v.items.map(hideItemCost) }
+    : v && typeof v === 'object' && Array.isArray(v.groups)
+      ? hideProductCost(v)
+      : v;
+// Quem não vê custo também não altera: o cadastro mantém o valor anterior.
+export function dropCostInput(action, data) {
+  if (action !== 'product.save' || !data || typeof data !== 'object') return data;
+  const { cost, ...rest } = data;
+  if (Array.isArray(rest.groups))
+    rest.groups = rest.groups.map((g) =>
+      Array.isArray(g?.options)
+        ? {
+            ...g,
+            options: g.options.map((a) => (a && typeof a === 'object' ? (({ cost, ...x }) => x)(a) : a)),
+          }
+        : g,
+    );
+  return rest;
+}
 export function cashierState(s, user) {
   const sh = openCashFor(s, terminalFor(s, user));
-  const orders = s.orders
-    .filter((o) => o.status === 'open' || (sh && o.shiftId === sh.id))
-    .map((o) => ({ ...o, items: o.items.map(({ cost, costKnown, consumption, recipeKnown, ...i }) => i) }));
+  const orders = s.orders.filter((o) => o.status === 'open' || (sh && o.shiftId === sh.id)).map(hideCosts);
   const ids = new Set(orders.map((o) => o.id));
   return {
-    products: s.products,
+    products: s.products.map(hideProductCost),
     recipes: allowedGroup(user, 'catalog')
       ? s.recipes.map((r) => ({ code: r.code, items: r.items.map((i) => ({ code: i.code })) }))
       : [],

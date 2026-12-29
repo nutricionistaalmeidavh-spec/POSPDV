@@ -10,6 +10,7 @@ const schemas = {
     ['code', 'Código', ['sku', 'codigo']],
     ['name', 'Nome (obrigatório)', ['produto', 'nome', 'descricao']],
     ['price', 'Preço (R$) (obrigatório)', ['preco', 'valor', 'preco de venda']],
+    ['cost', 'Preço de custo (R$)', ['custo', 'preco de custo', 'custo unitario']],
     ['stockQty', 'Quantidade (obrigatória)', ['quantidade', 'estoque', 'saldo']],
     ['saleUnit', 'Unidade de venda', ['unidade']],
     ['station', 'Estação de preparo', ['estacao', 'setor']],
@@ -213,6 +214,7 @@ function payload(type, row, previous) {
       ...(code || previous ? { code: code || previous.code } : {}),
       name,
       price: number(row.price, 2, 'Preço'),
+      ...(value(row.cost) ? { cost: number(row.cost, 2, 'Preço de custo') } : {}),
       // Produto com ficha técnica ou sem controle continua sem quantidade própria.
       ...(value(row.stockQty)
         ? {
@@ -400,7 +402,10 @@ export async function exportSheet(s, { type, template = false, format = 'xlsx' }
   guide.addRow(['Campos obrigatórios', ...required[type].map((key) => fields.find(([k]) => k === key)[1])]);
   guide.addRow(['Quantidade', 'Saldo absoluto, zero permitido. Não é uma entrada adicional.']);
   guide.addRow(['Atualização', 'Preserve o código original. Campos opcionais vazios mantêm o cadastro.']);
-  guide.addRow(['Preço e custo', 'Valores em reais. Custo existente de ingrediente não é alterado.']);
+  guide.addRow([
+    'Preço e custo',
+    'Valores em reais. Custo de produto vazio mantém o cadastro. Custo existente de ingrediente não é alterado.',
+  ]);
   guide.columns = [{ width: 26 }, { width: 80 }];
   return {
     filename,

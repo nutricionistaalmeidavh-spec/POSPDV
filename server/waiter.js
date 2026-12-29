@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { execute, RuleError, total } from './domain.js';
+import { hideItemCost, hideProductCost } from './auth.js';
 export function parseTokens(raw = '') {
   if (!raw) return [];
   let v;
@@ -33,12 +34,12 @@ export function authenticate(entries, authorization) {
 export function waiterState(s) {
   return {
     tables: s.tables,
-    products: s.products.filter((p) => p.active),
+    products: s.products.filter((p) => p.active).map(hideProductCost),
     orders: s.orders
       .filter((o) => o.status === 'open' && (o.table || o.card))
       .map(({ payments, delivery, ...o }) => ({
         ...o,
-        items: o.items.map(({ cost, consumption, ...i }) => i),
+        items: o.items.map(hideItemCost),
       })),
   };
 }

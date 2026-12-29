@@ -134,6 +134,7 @@ export function createStore(path) {
     metaDel: db.prepare('DELETE FROM meta WHERE key = ?'),
     ordAll: db.prepare('SELECT payload FROM orders ORDER BY number'),
     ordGet: db.prepare('SELECT payload FROM orders WHERE id = ?'),
+    ordShift: db.prepare("SELECT payload FROM orders WHERE shift_id = ? AND status = 'paid'"),
     ordCustomer: db.prepare(
       'SELECT payload FROM orders WHERE customer_id = ? AND number < ? ORDER BY number DESC LIMIT ?',
     ),
@@ -649,6 +650,7 @@ export function createStore(path) {
       const r = q.ordGet.get(String(id));
       return r ? parse(r) : null;
     },
+    shiftOrders: (id) => q.ordShift.all(String(id)).map(parse),
     // Pedidos fechados no intervalo, para relatórios. Inclui 7 dias de margem antes do início para
     // capturar entregas concluídas no período de pedidos pagos antes dele; o relatório filtra exato.
     ordersBetween: (from, to) => q.ordRange.all(from - 7 * 86400000, to).map(parse),

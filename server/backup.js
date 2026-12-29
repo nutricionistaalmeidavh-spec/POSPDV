@@ -227,7 +227,11 @@ export function validateBackup(b) {
   assert(
     s.products.every(
       (p) =>
-        num(p.price) && typeof p.name === 'string' && Array.isArray(p.groups) && Array.isArray(p.components),
+        num(p.price) &&
+        (p.cost === undefined || num(p.cost)) &&
+        typeof p.name === 'string' &&
+        Array.isArray(p.groups) &&
+        Array.isArray(p.components),
     ),
     'Produtos inválidos',
   );

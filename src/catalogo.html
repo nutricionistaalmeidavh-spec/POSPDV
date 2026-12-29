@@ -58,7 +58,8 @@
                 <option value="all">Todos</option>
                 <option value="simple">Produtos</option>
                 <option value="combo">Combos</option>
-                <option value="inactive">Inativos</option></select
+                <option value="inactive">Inativos</option>
+                <option value="nocost" hidden disabled>Sem custo informado</option></select
               ><button class="btn primary" id="new">+ Novo produto</button>
             </div>
             <div class="listbox">
@@ -93,7 +94,17 @@
                     step="0.01"
                     required
                 /></label>
+                <label class="field" id="cost-field" hidden
+                  >Preço de custo (R$)<input
+                    name="cost"
+                    type="number"
+                    min="0"
+                    max="100000"
+                    step="0.01"
+                    placeholder="Quanto você paga"
+                /></label>
               </div>
+              <p id="cost-info" class="muted" role="status" hidden></p>
               <fieldset id="stock-box" class="stock-box">
                 <legend>Estoque</legend>
                 <label class="field"

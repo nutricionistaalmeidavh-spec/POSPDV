@@ -1,6 +1,7 @@
 import { cardSchedule } from './card-forecast.js';
 import { randomUUID } from 'node:crypto';
 import { upgrade, operation, consumption, useStock } from './operations.js';
+import { directCost } from '../src/profit-model.js';
 import { finance, requireShift } from './finance.js';
 import { allocateCommission } from './commissions.js';
 import { allocateService } from './service.js';
@@ -203,6 +204,8 @@ export function execute(s, action, p = {}, now = Date.now()) {
       ok(p.category == null || typeof p.category === 'string', 'Categoria inválida');
       const category = canonicalLabel(categoriesOf(s), p.category ?? previous?.category ?? '');
       ok(category.length <= 40, 'Categoria inválida (até 40 caracteres)');
+      const cost = p.cost === undefined ? (previous?.cost ?? null) : p.cost;
+      ok(cost === null || int(cost, 0, 10000000), 'Informe um preço de custo válido entre R$ 0 e R$ 100.000');
       const groups = p.groups ?? previous?.groups ?? [],
         components = p.components ?? previous?.components ?? [];
       const saleUnit = p.saleUnit || previous?.saleUnit || 'un';
@@ -228,6 +231,13 @@ export function execute(s, action, p = {}, now = Date.now()) {
             'Adicional: informe um nome e preço válido, sem repetir opções',
           );
           keys.add(a.id);
+          // Quem não vê custos (caixa) não envia o campo; o valor cadastrado é mantido.
+          if (a.cost === undefined) {
+            const old = previous?.groups.flatMap((x) => x.options).find((x) => x.id === a.id);
+            if (old?.cost != null) a.cost = old.cost;
+          }
+          if (a.cost === null) delete a.cost;
+          ok(a.cost === undefined || int(a.cost, 0, 10000000), 'Adicional: informe um custo válido');
         }
       }
       const seen = new Set();
@@ -289,6 +299,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
         stockQty: previous?.stockQty ?? null,
         name: p.name.trim(),
         price: p.price,
+        ...(cost === null ? {} : { cost }),
         station,
         category,
         groups,
@@ -406,6 +417,7 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const price = product.price + selected.reduce((v, x) => v + x.price, 0);
       const lineTotal = Math.round(price * p.qty);
       ok(int(lineTotal), 'Valor inválido');
+      const direct = directCost(product, selected, s);
       const components = product.components.map((c) => {
         const x = find(s.products, 'code', c.code);
         ok(x.active && !x.components.length, 'Componente indisponível');
@@ -429,6 +441,8 @@ export function execute(s, action, p = {}, now = Date.now()) {
             : s.recipes.some((r) => r.code === product.code)) &&
           selected.every((a) => s.recipes.some((r) => r.code === product.code + '::' + a.id)),
         consumption: consumption(s, product, p.qty, selected),
+        directCost: Math.round(direct.cost * p.qty),
+        costReady: direct.known,
         station: product.station,
         options: selected.map((x) => x.name),
         notes: typeof p.notes === 'string' ? p.notes.slice(0, 500) : '',
