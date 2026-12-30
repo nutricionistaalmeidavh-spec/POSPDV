@@ -1,7 +1,7 @@
 // Protocols adapted from PDVNexus Windows 10 balanca module and Nexus 2.0 scale-capture.
 import { decodeScaleLabel, validateSerialDevicePath } from './nexus-retail.js';
 import { eanCheck } from '../../src/barcode.js';
-export const protocols = ['toledo', 'filizola', 'request', 'stream', 'ramuza-generic'];
+export const protocols = ['toledo', 'filizola', 'request', 'stream', 'ramuza-generic', 'systel'];
 export function parseScaleFrame(raw, protocol = 'stream', divisor = 1000) {
   if (
     typeof raw !== 'string' ||
@@ -42,6 +42,22 @@ export function parseScaleFrame(raw, protocol = 'stream', divisor = 1000) {
     return { raw, stable: false, status: 'empty', grams: 0 };
   return { raw, stable: true, status: 'ok', grams: Math.round(g) };
 }
+// Separa o próximo quadro completo. Bytes de conferência que algumas balanças mandam depois do quadro
+// ficam antes do STX seguinte e são descartados. Na Systel (STX peso ETX conferência) esse byte pode ter
+// qualquer valor, então só STX e ETX delimitam.
+export function takeFrame(buffer, protocol) {
+  if (protocol === 'systel') {
+    const start = buffer.indexOf('\x02');
+    const end = start < 0 ? -1 : buffer.indexOf('\x03', start);
+    if (end < 0) return null;
+    return { frame: buffer.slice(buffer.lastIndexOf('\x02', end), end + 1), rest: buffer.slice(end + 1) };
+  }
+  const end = buffer.search(/[\r\n\x03]/);
+  if (end < 0) return null;
+  const frame = buffer.slice(0, end + 1);
+  return { frame: frame.slice(Math.max(0, frame.lastIndexOf('\x02'))), rest: buffer.slice(end + 1) };
+}
+export const ACK = 6;
 export function stableCapture(tolerance = 2) {
   let last = null;
   return (frame) => {
@@ -115,6 +131,7 @@ const CANDIDATES = [
   ['stream', 4800],
   ['filizola', 9600],
   ['request', 9600],
+  ['systel', 9600],
 ];
 // Procura a balança nas portas livres. O operador confirma o peso lido antes de salvar.
 export async function detectScale({ ports, skip = [], capture = captureScale }) {
@@ -181,11 +198,12 @@ export async function captureScale(
       port.on('data', (chunk) => {
         buffer += Buffer.from(chunk).toString('latin1');
         if (buffer.length > 4096) return finish(Error('Quadro serial excedeu limite'));
-        let i;
-        while ((i = buffer.search(/[\r\n\x03]/)) >= 0) {
-          const frame = buffer.slice(0, i + 1);
-          buffer = buffer.slice(i + 1);
+        let next;
+        while ((next = takeFrame(buffer, protocol))) {
+          const { frame } = next;
+          buffer = next.rest;
           if (!frame.trim()) continue;
+          if (protocol === 'systel') port.write(Buffer.from([ACK]), () => {});
           try {
             const result = feed(parseScaleFrame(frame, protocol, divisor));
             if (result) return finish(null, { ...result, weight: result.grams / 1000 });

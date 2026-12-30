@@ -1,4 +1,4 @@
-import { parseScaleFrame, stableCapture, protocols } from './scale.js';
+import { ACK, parseScaleFrame, stableCapture, protocols, takeFrame } from './scale.js';
 import { validateSerialDevicePath } from './nexus-retail.js';
 export function createScaleManager({
   loadSerial = async () => (await import('serialport')).SerialPort,
@@ -46,11 +46,12 @@ export function createScaleManager({
       feed(null);
       return;
     }
-    let i;
-    while ((i = buffer.search(/[\r\n\x03]/)) >= 0) {
-      const frame = buffer.slice(0, i + 1);
-      buffer = buffer.slice(i + 1);
+    let next;
+    while ((next = takeFrame(buffer, config.protocol))) {
+      const { frame } = next;
+      buffer = next.rest;
       if (!frame.trim()) continue;
+      if (config.protocol === 'systel') port?.write(Buffer.from([ACK]), () => {});
       let v;
       try {
         v = parseScaleFrame(frame, config.protocol, config.divisor);

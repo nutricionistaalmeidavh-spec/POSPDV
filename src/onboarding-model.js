@@ -588,7 +588,7 @@ export const guides = [
         'equipamentos.html',
         '#detect-scale',
         'Encontre a balança',
-        'Deixe um produto no prato e toque em Encontrar balança. Confira se o peso mostrado é igual ao do visor antes de confirmar.',
+        'Ligue a balança pelo cabo de dados, zere a tara, deixe um produto no prato e toque em Encontrar balança. Funciona com Toledo, Filizola, Systel e compatíveis. Confira se o peso mostrado é igual ao do visor antes de confirmar.',
       ),
       step(
         'equipamentos.html',

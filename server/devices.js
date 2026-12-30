@@ -226,7 +226,7 @@ export function deviceOperation(s, a, p, now) {
   }
   if (a === 'settings.peripherals') {
     check(
-      ['toledo', 'filizola', 'request', 'stream', 'ramuza-generic'].includes(p.protocol) &&
+      ['toledo', 'filizola', 'request', 'stream', 'ramuza-generic', 'systel'].includes(p.protocol) &&
         [1, 10, 100, 1000].includes(p.divisor) &&
         [7, 8].includes(p.dataBits) &&
         [1, 2].includes(p.stopBits) &&
