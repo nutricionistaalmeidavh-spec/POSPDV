@@ -89,5 +89,9 @@
       "server/spreadsheets.js"
     ],
     "reason": "Partida do programa: tela de espera, prazo maior, mensagens de falha e carga sob demanda das bibliotecas de Excel, PDF e certificado. Acontece antes do login, quando o guia ainda não existe; a orientação está no manual de instalação em PDF. Nenhum passo de uso muda."
+  },
+  {
+    "files": ["src/login.html", "src/login.js"],
+    "reason": "A conexão do segundo computador acontece antes do login, quando o guia ainda não abre. O passo a passo está no guia de Configurações, no computador principal, e no manual de instalação em PDF."
   }
 ]

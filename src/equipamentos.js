@@ -59,6 +59,17 @@ function fillScale() {
   form.elements.drawerCashier.checked = !!s.drawerCashier;
   form.elements.drawerAuto.checked = !!s.drawerAuto;
   form.elements.reprintCashier.checked = !!s.reprintCashier;
+  $('terminal-scale').hidden = s.terminal !== true;
+  for (const k of [
+    'labelMode',
+    'drawerPin',
+    'drawerOn',
+    'drawerOff',
+    'drawerCashier',
+    'drawerAuto',
+    'reprintCashier',
+  ])
+    form.elements[k].disabled = s.terminal === true;
 }
 function updateTransport() {
   const f = $('printer-form'),
@@ -324,6 +335,18 @@ $('detect-scale').onclick = locked(async () => {
 $('scale-form').onsubmit = locked(async (e) => {
   const f = e.target,
     v = Object.fromEntries(new FormData(f));
+  if (config.terminal) {
+    const r = await fetch('/api/terminal/scale', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(v),
+    });
+    const saved = await r.json();
+    if (!r.ok) throw Error(saved.error);
+    await refresh();
+    feedback(v.path ? 'Balança deste computador salva.' : 'Usando a balança do computador principal.');
+    return;
+  }
   await act('settings.save', {
     printerIp: config.printerIp || '',
     printerPort: config.printerPort || 9100,

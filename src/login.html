@@ -28,6 +28,16 @@
       h1 {
         color: #b7470a;
       }
+      input {
+        box-sizing: border-box;
+      }
+      .btn + .btn {
+        margin-top: 8px;
+      }
+      .terminal-code {
+        text-transform: uppercase;
+        text-align: center;
+      }
       #message {
         color: #9f2222;
       }
@@ -57,6 +67,28 @@
           >Código de ativação<input name="code" inputmode="numeric" pattern="[0-9]{6}" required
         /></label>
         <button class="btn primary">Ativar POSPDV</button>
+      </form>
+      <button id="second-open" class="btn" type="button" hidden>Este é o segundo computador</button>
+      <form id="second" hidden>
+        <label class="field"
+          >Código do computador principal<input
+            name="code"
+            required
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            maxlength="8"
+            class="terminal-code"
+        /></label>
+        <label class="field" id="second-address" hidden
+          >Endereço do computador principal (opcional)<input
+            name="address"
+            inputmode="decimal"
+            placeholder="192.168.0.10"
+            maxlength="15"
+        /></label>
+        <button class="btn primary">Conectar</button>
+        <button id="second-back" class="btn" type="button">Voltar</button>
       </form>
       <button id="forgot" class="btn" type="button" hidden>Esqueci minha senha</button>
       <form id="recovery" hidden>

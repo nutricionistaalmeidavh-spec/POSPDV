@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 export const CENTRAL = 'https://pdv-artisys.sistema-artisys.workers.dev';
 const PRODUCT = 'POSPDV';
+const TERMINALS = '/v1/pospdv/terminals';
 const emailOf = (v) =>
   String(v || '')
     .trim()
@@ -22,7 +23,16 @@ function atomic(path, value) {
   }
 }
 export function createCommercial({ dir, key, required = false, send = fetch, now = Date.now }) {
-  if (!required) return { status: () => ({ required: false, active: true }), revalidate: async () => {} };
+  if (!required)
+    return {
+      status: () => ({ required: false, active: true }),
+      revalidate: async () => {},
+      seats: async () => ({ maxDevices: Infinity, used: 0 }),
+      claimSeat: async () => null,
+      releaseSeat: async () => {},
+      seatValid: () => true,
+      seatRevoked: async () => false,
+    };
   const publicKey = createPublicKey({ key, format: 'jwk' });
   if (publicKey.asymmetricKeyType !== 'ec' || key.crv !== 'P-256') throw Error('Chave comercial inválida');
   const idPath = join(dir, 'commercial-installation.json');
@@ -40,13 +50,13 @@ export function createCommercial({ dir, key, required = false, send = fetch, now
   let entitlement = null;
   let revoked = false;
   let busy = false;
-  function valid(value) {
+  function valid(value, id = installationId) {
     const p = value?.payload;
     if (
       !p ||
       p.product !== PRODUCT ||
       p.kind !== 'COMMERCIAL' ||
-      p.installationId !== installationId ||
+      p.installationId !== id ||
       typeof p.licenseId !== 'string' ||
       !p.licenseId ||
       !emailValid(emailOf(p.email)) ||
@@ -96,8 +106,12 @@ export function createCommercial({ dir, key, required = false, send = fetch, now
     }
     if (!response.ok)
       throw error(
-        response.status >= 500 ? 'Central temporariamente indisponível.' : 'Código ou licença inválidos.',
-        response.status >= 500 ? 503 : 400,
+        response.status >= 500
+          ? 'Central temporariamente indisponível.'
+          : route === TERMINALS && response.status === 409
+            ? 'Sua licença já está em uso em todos os computadores liberados. Para usar em mais um, fale com a ArtiSys.'
+            : 'Código ou licença inválidos.',
+        response.status >= 500 ? 503 : route === TERMINALS && response.status === 409 ? 409 : 400,
       );
     return response.json();
   }
@@ -172,5 +186,52 @@ export function createCommercial({ dir, key, required = false, send = fetch, now
     if (result.verified !== true || result.accountEmail !== email || result.installationId !== installationId)
       throw error('Recuperação não confirmada.', 403);
   }
-  return { status, activate, revalidate, requestRecovery, verifyRecovery };
+  // Vagas da licença para computadores adicionais. Só o principal, já ativado, fala com a Central.
+  function seat(action, terminalId) {
+    if (!status().active) throw error('Ative a licença deste computador primeiro.', 403);
+    return remote(TERMINALS, {
+      installationId,
+      licenseId: entitlement.payload.licenseId,
+      action,
+      ...(terminalId ? { terminalId } : {}),
+    });
+  }
+  const seatValid = (value, id) =>
+    status().active && valid(value, id) && value.payload.licenseId === entitlement.payload.licenseId;
+  async function seats() {
+    const r = await seat('check');
+    if (!Number.isInteger(r.maxDevices) || !Number.isInteger(r.used))
+      throw error('Resposta inesperada da Central.', 502);
+    return { maxDevices: r.maxDevices, used: r.used };
+  }
+  async function claimSeat(id) {
+    const r = await seat('claim', id);
+    if (!seatValid(r.entitlement, id)) throw error('Licença assinada incompatível.', 502);
+    return r.entitlement;
+  }
+  async function releaseSeat(id) {
+    await seat('release', id);
+  }
+  async function seatRevoked(id) {
+    try {
+      const result = await remote(
+        '/v1/license/status?' + new URLSearchParams({ product: PRODUCT, installationId: id }),
+      );
+      return result.product === PRODUCT && result.active === false && result.expiresAt === null;
+    } catch {
+      return false; // Sem internet, o computador já liberado continua funcionando.
+    }
+  }
+  return {
+    status,
+    activate,
+    revalidate,
+    requestRecovery,
+    verifyRecovery,
+    seats,
+    claimSeat,
+    releaseSeat,
+    seatValid,
+    seatRevoked,
+  };
 }

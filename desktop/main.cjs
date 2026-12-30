@@ -1,7 +1,7 @@
 const { app, BrowserWindow, dialog, Menu, shell, session, ipcMain, clipboard } = require('electron');
 const { spawn } = require('node:child_process');
 const { join } = require('node:path');
-const { existsSync, mkdirSync, readFileSync } = require('node:fs');
+const { existsSync, mkdirSync, readFileSync, renameSync } = require('node:fs');
 const { once } = require('node:events');
 const { rm } = require('node:fs/promises');
 const { validExternalLink, localAddresses, preferences } = require('./integration.cjs');
@@ -98,6 +98,9 @@ const smoke = process.argv.includes('--smoke-test');
 let splash,
   lastEntry = '';
 const dataFolder = () => process.env.POSPDV_DATA_DIR || join(app.getPath('userData'), 'data');
+// Segundo computador: mostra o sistema do principal em vez de abrir um banco próprio.
+const terminalFile = () => join(dataFolder(), 'terminal.json');
+let terminalMode = false;
 const manualFile = () =>
   app.isPackaged
     ? join(process.resourcesPath, 'Manual-Instalacao-POSPDV.pdf')
@@ -161,10 +164,11 @@ function spawnServer() {
   } catch {
     lanAtStart = {};
   }
+  terminalMode = existsSync(terminalFile());
   if (app.isPackaged && !existsSync(runtime)) throw Error('Runtime local ausente');
   const attempt = startServer({
     command: runtime,
-    args: [join(root, 'server', 'index.js')],
+    args: [join(root, 'server', terminalMode ? 'terminal.js' : 'index.js')],
     options: {
       cwd: root,
       env: {
@@ -285,6 +289,24 @@ function allowed(url) {
     return false;
   }
 }
+function restart() {
+  app.relaunch();
+  app.quit();
+}
+async function leaveMain() {
+  const { response } = await ask({
+    type: 'question',
+    message: 'Desconectar do computador principal?',
+    detail:
+      'Este computador volta à tela inicial. As vendas ficam no principal; lá, remova este computador em Configurações para liberar a vaga da licença.',
+    buttons: ['Cancelar', 'Desconectar'],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  if (response !== 1) return;
+  renameSync(terminalFile(), join(dataFolder(), 'terminal-anterior.json'));
+  restart();
+}
 async function launch() {
   session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
@@ -299,6 +321,10 @@ async function launch() {
     if (!trusted(event) || typeof value !== 'string' || value.length > 2000000)
       throw Error('Cópia não autorizada ou texto muito longo');
     clipboard.writeText(value);
+  });
+  ipcMain.handle('pospdv:restart', (event) => {
+    if (!trusted(event)) throw Error('Reinício não autorizado');
+    restart();
   });
   ipcMain.handle('pospdv:open-external', async (event, url) => {
     if (
@@ -378,6 +404,9 @@ async function launch() {
             label: 'Abrir pasta de dados',
             click: () => shell.openPath(dataFolder()),
           },
+          ...(terminalMode
+            ? [{ label: 'Desconectar do computador principal', click: () => leaveMain() }]
+            : []),
           { label: 'Manual de instalação', click: () => shell.openPath(manualFile()) },
           { label: 'Salvar diagnóstico para o suporte', click: () => exportDiagnostics() },
           { type: 'separator' },

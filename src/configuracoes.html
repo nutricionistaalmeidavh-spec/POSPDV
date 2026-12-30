@@ -349,6 +349,32 @@
               </div>
             </form>
           </section>
+          <section class="panel" data-tab="Rede e aparelhos" id="second-computer">
+            <h2>Segundo computador</h2>
+            <div id="second-main">
+              <p>
+                Use o POSPDV em outro computador da loja, com as mesmas vendas e o mesmo estoque. Instale o
+                programa nele, escolha <b>Este é o segundo computador</b> e digite o código gerado aqui.
+              </p>
+              <button type="button" class="btn primary" id="terminal-code">Gerar código</button>
+              <div id="terminal-code-box" class="group" role="status" hidden>
+                <p>Digite no outro computador:</p>
+                <output id="terminal-code-value" class="terminal-code"></output>
+                <p id="terminal-code-time" class="muted"></p>
+                <p>
+                  Se o Windows deste computador perguntar sobre o acesso à rede, clique em <b>Permitir</b>.
+                </p>
+              </div>
+              <div id="terminal-list" style="margin-top: 12px"></div>
+              <p>
+                Cada computador usa uma vaga da licença. Este precisa ficar ligado, com o POSPDV aberto,
+                enquanto o outro estiver em uso.
+              </p>
+            </div>
+            <p id="second-remote" hidden>
+              Este é o segundo computador. Para conectar ou remover computadores, use o principal.
+            </p>
+          </section>
           <section class="panel" data-tab="Rede e aparelhos">
             <h2>Usuários e terminais LAN</h2>
             <form id="device-form">

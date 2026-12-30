@@ -4,10 +4,19 @@ let setup = false;
 const activation = document.getElementById('activation');
 const recovery = document.getElementById('recovery');
 const forgot = document.getElementById('forgot');
+const secondOpen = document.getElementById('second-open');
+const second = document.getElementById('second');
 async function init() {
   const license = await (await fetch('/api/commercial/status')).json();
+  if (!license.active && license.terminal) {
+    form.hidden = true;
+    document.getElementById('title').textContent = 'Licença do principal inativa';
+    document.getElementById('intro').textContent = 'Ative a licença no computador principal para continuar.';
+    return;
+  }
   if (!license.active) {
     form.hidden = true;
+    secondOpen.hidden = false;
     activation.hidden = false;
     document.getElementById('title').textContent = 'Liberar POSPDV';
     document.getElementById('intro').textContent =
@@ -16,7 +25,10 @@ async function init() {
   }
   const s = await (await fetch('/api/auth/status')).json();
   forgot.hidden = !license.required || s.setup;
-  document.getElementById('offline-forgot').hidden = s.setup || s.remote === true;
+  document.getElementById('offline-forgot').hidden = s.setup || s.remote === true || s.terminal === true;
+  if (s.terminal)
+    document.getElementById('intro').textContent =
+      'Segundo computador. Entre com o mesmo usuário e senha do computador principal.';
   if (s.remote)
     document.getElementById('intro').textContent =
       'Terminal de caixa na rede local. Use uma conta de caixa autorizada.';
@@ -26,6 +38,7 @@ async function init() {
   }
   setup = s.setup;
   if (setup) {
+    secondOpen.hidden = false;
     document.getElementById('title').textContent = 'Primeiro acesso';
     document.getElementById('intro').textContent =
       'Crie o administrador local. Senha de pelo menos 10 caracteres.';
@@ -100,6 +113,36 @@ recovery.onsubmit = (e) => {
   void submitCommercial(recovery.querySelector('button[type="submit"], button.primary'), async () => {
     await commercialPost('recovery/verify', Object.fromEntries(new FormData(recovery)));
     location.reload();
+  });
+};
+
+secondOpen.onclick = () => {
+  for (const x of [form, activation, forgot, secondOpen]) x.hidden = true;
+  document.getElementById('title').textContent = 'Segundo computador';
+  document.getElementById('intro').textContent =
+    'No computador principal, abra Configurações, Rede e aparelhos, e clique em Gerar código.';
+  message.textContent = '';
+  second.hidden = false;
+  second.elements.code.focus();
+};
+document.getElementById('second-back').onclick = () => location.reload();
+second.onsubmit = (e) => {
+  e.preventDefault();
+  void submitCommercial(second.querySelector('button'), async () => {
+    message.textContent = 'Procurando o computador principal na rede…';
+    const r = await fetch('/api/terminal/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(new FormData(second))),
+    });
+    const data = await r.json();
+    if (!r.ok) {
+      if (data.code === 'NOT_FOUND') document.getElementById('second-address').hidden = false;
+      throw Error(data.error);
+    }
+    message.textContent = 'Conectado. Reabrindo o POSPDV…';
+    if (globalThis.pospdvDesktop?.restart) await globalThis.pospdvDesktop.restart();
+    else message.textContent = 'Conectado. Feche e abra o POSPDV.';
   });
 };
 

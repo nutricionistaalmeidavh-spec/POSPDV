@@ -157,5 +157,5 @@ export function createScaleManager({
       }
     });
   }
-  return { connect, disconnect, capture, status: describe };
+  return { connect, disconnect, capture, validate, status: describe };
 }

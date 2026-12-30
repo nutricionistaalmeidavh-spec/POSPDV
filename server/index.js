@@ -11,6 +11,8 @@ import { allowedGroup } from '../src/permissions.js';
 import { customerHistory } from './customers.js';
 import { createStore } from './store.js';
 import { createCommercial, CENTRAL } from './commercial.js';
+import { createTerminals, TERMINAL_PORT } from './terminals.js';
+import { connectTerminal } from './terminal-link.js';
 import announcementsModule from './announcements-service.cjs';
 import { createPairings } from './pairing.js';
 import { automaticBackup, backupStatus, BACKUP_LIMIT } from './auto-backup.js';
@@ -88,6 +90,9 @@ if (authOffRequested && !testMode)
   );
 const sessions = createSessions(store);
 const lanSessions = createSessions(store, { secure: true });
+// O segundo computador entrega estas sessões à própria tela em http://127.0.0.1; na rede vão por TLS.
+const terminalSessions = createSessions(store);
+const terminals = createTerminals({ dir, commercial });
 const cashLanEnabled = () =>
   localAuth &&
   commercial.status().active &&
@@ -317,21 +322,52 @@ function reportFor(s, url) {
   );
 }
 const isJson = (req) => /^application\/json\s*(;|$)/i.test(req.headers['content-type'] || '');
-function handler(secure = false) {
+// Computador adicional pareado: usa o sistema como no principal, menos licença, rede e restauração.
+const terminalBlocked = (path) =>
+  path.startsWith('/api/commercial/') ||
+  path.startsWith('/api/terminals') ||
+  path.startsWith('/api/announcements') ||
+  ['/api/auth/setup', '/api/auth/recovery-local', '/api/restore'].includes(path);
+function handler(secure = false, terminal = false) {
+  const auth = terminal ? terminalSessions : sessions;
   return async (req, res) => {
     try {
       if (secure && !privateAddress(req.socket.remoteAddress))
         return json(res, 403, { error: 'Acesso permitido somente na rede privada' });
       const url = new URL(req.url, 'http://localhost'),
         path = url.pathname,
-        local = !secure && loopback(req.socket.remoteAddress) && localHost(req.headers.host),
+        local = terminal || (!secure && loopback(req.socket.remoteAddress) && localHost(req.headers.host)),
         origin = (secure ? 'https://' : 'http://') + req.headers.host;
       if (req.method === 'POST') {
         // Com Origin: precisa bater. Sem Origin: só JSON, que navegador não envia entre sites sem CORS.
         if (req.headers.origin ? req.headers.origin !== origin : !isJson(req))
           return json(res, 403, { error: 'Origem inválida' });
       }
-      const cashLan = secure && cashLanEnabled();
+      if (terminal) {
+        if (path === '/terminal/hello' && req.method === 'GET') return json(res, 200, terminals.hello());
+        if (path === '/terminal/pair' && req.method === 'POST') {
+          const result = await terminals.pair(await body(req, 4096));
+          changed();
+          return json(res, 200, result);
+        }
+        if (commercial.status().active && !terminals.authenticate(req))
+          return json(res, 403, {
+            error: 'Este computador não está mais ligado ao principal.',
+            code: 'TERMINAL_REVOKED',
+          });
+        if (path === '/api/commercial/status' && req.method === 'GET')
+          return json(res, 200, { active: commercial.status().active, required: false, terminal: true });
+        if (terminalBlocked(path) || (path === '/api/lan' && req.method !== 'GET'))
+          return json(res, 403, { error: 'Disponível apenas no computador principal' });
+      }
+      // Instalação nova: em vez de ativar, este computador pode virar o segundo de um principal.
+      if (local && !terminal && path === '/api/terminal/connect' && req.method === 'POST') {
+        if (commercial.status().active && store.read().users.length)
+          return json(res, 409, { error: 'Este computador já é um caixa principal' });
+        const p = await body(req, 4096);
+        return json(res, 200, await connectTerminal({ dir, code: p.code, address: p.address }));
+      }
+      const cashLan = secure && !terminal && cashLanEnabled();
       if (cashLan && path === '/api/commercial/status' && req.method === 'GET')
         return json(res, 200, { active: true, required: false });
       if (local && path === '/api/commercial/status' && req.method === 'GET')
@@ -367,6 +403,7 @@ function handler(secure = false) {
         store.command('user.password', { id: u.id, password: p.password });
         sessions.clear();
         lanSessions.clear();
+        terminalSessions.clear();
         changed();
         return json(res, 200, { recovered: true });
       }
@@ -440,10 +477,11 @@ function handler(secure = false) {
       }
       if (local && path.startsWith('/api/auth/')) {
         if (path === '/api/auth/status' && req.method === 'GET') {
-          const u = localAuth ? sessions.get(req) : { name: 'Administrador local', role: 'admin' };
+          const u = localAuth ? auth.get(req) : { name: 'Administrador local', role: 'admin' };
           return json(res, 200, {
             required: localAuth,
             setup: localAuth && !store.read().users.length,
+            ...(terminal ? { terminal: true } : {}),
             user: u
               ? { id: u.id, name: u.name, role: u.role, catalogAllowed: u.catalogAllowed === true }
               : null,
@@ -452,7 +490,7 @@ function handler(secure = false) {
         }
         if (!localAuth) return json(res, 403, { error: 'Autenticação local desativada nesta execução' });
         if (path === '/api/auth/logout' && req.method === 'POST') {
-          sessions.logout(req, res);
+          auth.logout(req, res);
           return json(res, 200, { ok: true });
         }
         if (path === '/api/auth/login' && req.method === 'POST') {
@@ -462,7 +500,7 @@ function handler(secure = false) {
           const p = await body(req),
             u = verifyPassword(store.read(), p.username, p.password);
           if (!u) return json(res, 401, { error: 'Login ou senha inválidos' });
-          sessions.issue(res, u);
+          auth.issue(res, u);
           return json(res, 200, { role: u.role });
         }
         if (path === '/api/auth/recovery-local' && req.method === 'POST') {
@@ -475,6 +513,7 @@ function handler(secure = false) {
           const result = store.command('user.recoverLocal', p, (s, _a, d) => recoverLocal(s, d, Date.now()));
           sessions.clear();
           lanSessions.clear();
+          terminalSessions.clear();
           changed();
           return json(res, 200, result);
         }
@@ -505,7 +544,7 @@ function handler(secure = false) {
         return json(res, 403, { error: 'Área administrativa disponível apenas no caixa local' });
       const user = local
         ? localAuth
-          ? sessions.get(req)
+          ? auth.get(req)
           : { name: 'Administrador local', role: 'admin' }
         : cashLan
           ? lanCashier(req)
@@ -932,6 +971,7 @@ function handler(secure = false) {
         pairings.clear();
         sessions.clear();
         lanSessions.clear();
+        terminalSessions.clear();
         changed();
         return json(res, 200, { restored: true, recovery: result.recovery });
       }
@@ -943,8 +983,25 @@ function handler(secure = false) {
         pairings.clear();
         sessions.clear();
         lanSessions.clear();
+        terminalSessions.clear();
         changed();
         return json(res, 200, { restored: true, recovery: result.recovery });
+      }
+      if (path.startsWith('/api/terminals')) {
+        if (user?.role !== 'admin') return json(res, 403, { error: 'Acesso exclusivo do administrador' });
+        if (path === '/api/terminals' && req.method === 'GET')
+          return json(res, 200, { terminals: terminals.list(), pending: terminals.pending() });
+        if (path === '/api/terminals/code' && req.method === 'POST') {
+          await body(req);
+          await listenTerminals();
+          return json(res, 200, await terminals.issue());
+        }
+        if (path === '/api/terminals/remove' && req.method === 'POST') {
+          await terminals.remove((await body(req)).id);
+          changed();
+          return json(res, 200, { terminals: terminals.list() });
+        }
+        return json(res, 404, { error: 'Não encontrado' });
       }
       if (path === '/api/lan' && req.method === 'GET')
         return json(res, 200, { ...publicLan(dir), running: !!remote?.listening });
@@ -1151,6 +1208,7 @@ function handler(secure = false) {
               : 500,
           {
             error: e instanceof RuleError || e.status ? e.message : sqliteErrorMessage(e) || 'Falha interna',
+            ...(e.status && typeof e.code === 'string' ? { code: e.code } : {}),
           },
         );
       else res.end();
@@ -1161,9 +1219,11 @@ function handler(secure = false) {
 if (commercialRequired) {
   const refresh = async () => {
     await commercial.revalidate();
+    await terminals.revalidate();
     if (!commercial.status().active) {
       sessions.clear();
       lanSessions.clear();
+      terminalSessions.clear();
       pairings.clear();
     }
     changed();
@@ -1207,6 +1267,46 @@ if (cfg.enabled && cfg.cert && cfg.key) {
   remote.on('error', (e) => console.error('LAN TLS:', e.message));
   remote.listen(cfg.port, '0.0.0.0');
 }
+// Porta própria para os computadores adicionais; abre ao gerar o primeiro código ou se já houver algum.
+let terminalServer = null;
+function listenTerminals() {
+  if (terminalServer) return terminalServer;
+  const port = Number((testMode && process.env.POSPDV_TERMINAL_PORT) || TERMINAL_PORT);
+  const current = new Promise((resolve, reject) => {
+    const server = createHttps({ ...terminals.credentials(), minVersion: 'TLSv1.2' }, handler(true, true));
+    server.once('error', (e) => {
+      if (terminalServer === current) terminalServer = null;
+      reject(
+        Object.assign(
+          Error(
+            e.code === 'EADDRINUSE'
+              ? 'Outro programa está usando a porta ' + port + ' deste computador. Feche-o e tente de novo.'
+              : 'Não foi possível abrir a rede: ' + e.message,
+          ),
+          { status: 422 },
+        ),
+      );
+    });
+    server.listen(port, '0.0.0.0', () => {
+      hubs.push(
+        createRealtime(server, {
+          secure: true,
+          terminal: true,
+          verifyDevice,
+          lan: true,
+          authorizeAdmin: (req) =>
+            commercial.status().active && !!terminals.authenticate(req) && !!terminalSessions.get(req),
+          allowAddress: privateAddress,
+          initialRevision: store.revision(),
+        }),
+      );
+      resolve(server);
+    });
+  });
+  terminalServer = current;
+  return current;
+}
+if (terminals.configured()) listenTerminals().catch((e) => console.error('Segundo computador:', e.message));
 worker = queueWorker(store, notify, { canSend: () => commercial.status().active });
 async function autoConfigurePrinter() {
   if (process.platform !== 'win32' || store.read().printers.some((p) => p.active && p.purpose === 'receipt'))
@@ -1242,6 +1342,7 @@ function shutdown() {
   scaleManager.disconnect().catch(() => {});
   hubs.forEach((h) => h.close());
   remote?.close();
+  terminalServer?.then((s) => (s.close(), s.closeAllConnections())).catch(() => {});
   server.close(() => {
     store.close();
     process.exit(0);
