@@ -8,6 +8,7 @@ if (process.isMainFrame) {
   };
   contextBridge.exposeInMainWorld('pospdvDesktop', {
     copyText: (value) => ipcRenderer.invoke('pospdv:copy-text', value),
+    restart: () => ipcRenderer.invoke('pospdv:restart'),
     openExternal: (url) => ipcRenderer.invoke('pospdv:open-external', url),
     preferences: {
       getItem: (key) => preference('get', key),

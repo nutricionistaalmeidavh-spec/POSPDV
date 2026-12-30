@@ -87,6 +87,77 @@ $('hide-token').onclick = () => {
   $('pair-result').hidden = true;
   $('pair-result').replaceChildren();
 };
+// Segundo computador: enquanto há código na tela, acompanha até o outro conectar ou o prazo vencer.
+let terminalTimer = null;
+function renderTerminals(v) {
+  clearTimeout(terminalTimer);
+  $('terminal-code-box').hidden = !v.pending;
+  if (v.pending) {
+    $('terminal-code-value').textContent = v.pending.code.slice(0, 3) + ' ' + v.pending.code.slice(3);
+    const minutes = Math.max(1, Math.ceil((v.pending.expires - Date.now()) / 60000));
+    $('terminal-code-time').textContent =
+      'Vale por mais ' + minutes + (minutes === 1 ? ' minuto' : ' minutos') + ' e só pode ser usado uma vez.';
+    const known = v.terminals.length;
+    terminalTimer = setTimeout(async () => {
+      try {
+        const next = await secondComputer();
+        if (next.terminals.length > known) feedback('Computador conectado.');
+      } catch (e) {
+        feedback(e.message, true);
+      }
+    }, 3000);
+  }
+  $('terminal-list').replaceChildren(
+    ...v.terminals.map((x) => {
+      const row = document.createElement('div');
+      row.className = 'detail-line';
+      const label = document.createElement('span');
+      label.textContent =
+        x.name +
+        ' · ' +
+        (x.lastSeen && Date.now() - x.lastSeen < 60000
+          ? 'Em uso'
+          : x.lastSeen
+            ? 'Visto às ' +
+              new Date(x.lastSeen).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+            : 'Conectado em ' + new Date(x.createdAt).toLocaleDateString('pt-BR'));
+      row.append(
+        label,
+        button(
+          'Remover',
+          locked(async () => {
+            const sure = await confirmDialog(
+              x.name + ' deixa de acessar o sistema e a vaga fica livre para outro computador.',
+              { title: 'Remover computador?', ok: 'Remover', cancel: 'Cancelar' },
+            );
+            if (!sure) return;
+            await json('/api/terminals/remove', { id: x.id });
+            await secondComputer();
+            feedback('Computador removido.');
+          }),
+          'danger',
+        ),
+      );
+      return row;
+    }),
+  );
+}
+async function secondComputer() {
+  const v = await json('/api/terminals');
+  renderTerminals(v);
+  return v;
+}
+$('terminal-code').onclick = locked(async () => {
+  await json('/api/terminals/code', {});
+  await secondComputer();
+});
+json('/api/auth/status')
+  .then((s) => {
+    $('second-main').hidden = s.terminal === true;
+    $('second-remote').hidden = s.terminal !== true;
+    return s.terminal ? null : secondComputer();
+  })
+  .catch((e) => feedback(e.message, true));
 async function lan() {
   const c = await json('/api/lan'),
     f = $('lan-form');

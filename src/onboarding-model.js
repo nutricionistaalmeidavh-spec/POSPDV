@@ -111,6 +111,12 @@ export const guides = [
       ),
       step(
         'configuracoes.html',
+        '#second-computer',
+        'Use em um segundo computador',
+        'Instale o POSPDV no outro computador da mesma rede, escolha Este é o segundo computador e digite o código gerado aqui. Os dois usam as mesmas vendas e o mesmo estoque; deixe este ligado. Cada computador ocupa uma vaga da licença.',
+      ),
+      step(
+        'configuracoes.html',
         '#blind-cash-form',
         'Fechamento cego',
         'Ative para exigir conferência por forma de pagamento nos próximos turnos. O caixa não verá o valor esperado antes de fechar.',
@@ -583,6 +589,12 @@ export const guides = [
         '#detect-scale',
         'Encontre a balança',
         'Deixe um produto no prato e toque em Encontrar balança. Confira se o peso mostrado é igual ao do visor antes de confirmar.',
+      ),
+      step(
+        'equipamentos.html',
+        '#scale-form',
+        'Balança no segundo computador',
+        'A balança ligada no segundo computador é configurada na tela dele e vale só para ele. Sem uma própria, ele usa a balança do computador principal.',
       ),
       step(
         'equipamentos.html',

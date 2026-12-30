@@ -597,3 +597,12 @@ dialog h2 {
 .detail-line > .grow {
   flex: 1;
 }
+.terminal-code {
+  display: block;
+  margin: 8px 0;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}

@@ -9,6 +9,7 @@ export function createRealtime(
     initialRevision = 0,
     lan = false,
     secure = false,
+    terminal = false,
     verifyDevice = null,
     authorizeAdmin = () => true,
     authorizeCashier = () => false,
@@ -55,7 +56,7 @@ export function createRealtime(
       return reject(socket);
     const local = localAddress(req.socket.remoteAddress) && localHost(req.headers.host);
     if (
-      (path === '/ws/admin' && (!local || secure || !authorizeAdmin(req))) ||
+      (path === '/ws/admin' && (!(terminal || (local && !secure)) || !authorizeAdmin(req))) ||
       (path === '/ws/cashier' && (!secure || !lan || !authorizeCashier(req))) ||
       (path !== '/ws/admin' && path !== '/ws/cashier' && !lan && !local)
     )
