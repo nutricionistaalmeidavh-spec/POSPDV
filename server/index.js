@@ -47,7 +47,13 @@ import { creditProfit, saleProfit } from '../src/profit-model.js';
 const root = fileURLToPath(new URL('../src/', import.meta.url)),
   dir = process.env.POSPDV_DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url));
 mkdirSync(dir, { recursive: true });
+// O programa desktop acompanha a etapa para explicar uma partida demorada.
+const startupStage = (name) => {
+  if (process.env.POSPDV_STARTUP_LOG === '1') console.log('POSPDV etapa: ' + name);
+};
+startupStage('abrindo os dados');
 const store = createStore(resolve(dir, 'pos.sqlite'));
+startupStage('ligando o servidor interno');
 function recoveryBackup() {
   const folder = join(dir, 'recovery-backups');
   try {

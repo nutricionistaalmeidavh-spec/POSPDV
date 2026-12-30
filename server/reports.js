@@ -1,5 +1,4 @@
-import ExcelJS from 'exceljs';
-import PDFDocument from 'pdfkit';
+import { excel, pdfDocument } from './lazy.js';
 import { RuleError } from './domain.js';
 import { commercialBreakdown, menuEngineering, paymentLabel } from '../src/analytics-model.js';
 const brl = (n) => (n / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -271,7 +270,7 @@ function datasets(r) {
   ];
 }
 export async function spreadsheet(r, sections = REPORT_SECTIONS) {
-  const w = new ExcelJS.Workbook();
+  const w = new (excel().Workbook)();
   w.creator = 'POSPDV';
   const selected = datasets(r).filter((d) => sections.includes(d.id));
   for (const d of selected) {
@@ -291,7 +290,7 @@ export async function spreadsheet(r, sections = REPORT_SECTIONS) {
 }
 export function pdf(r, sections = REPORT_SECTIONS) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 45, bufferPages: true });
+    const doc = new (pdfDocument())({ size: 'A4', margin: 45, bufferPages: true });
     const chunks = [];
     doc.on('data', (c) => chunks.push(c));
     doc.on('error', reject);
@@ -333,7 +332,7 @@ export function pdf(r, sections = REPORT_SECTIONS) {
 
 export function serviceReceipt(p, business = {}) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 45 });
+    const doc = new (pdfDocument())({ size: 'A4', margin: 45 });
     const chunks = [];
     doc.on('data', (c) => chunks.push(c));
     doc.on('error', reject);

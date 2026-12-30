@@ -6,6 +6,15 @@ const { once } = require('node:events');
 const { rm } = require('node:fs/promises');
 const { validExternalLink, localAddresses, preferences } = require('./integration.cjs');
 const { assetsFor, downloadVerified, verifyFile } = require('./update.cjs');
+const {
+  SLOW_MS,
+  classify,
+  startServer,
+  readyWithin,
+  describe,
+  record,
+  saveDiagnostics,
+} = require('./startup.cjs');
 let updating = false;
 let dataDir, lanAtStart;
 let child,
@@ -85,12 +94,65 @@ async function update(manual = false) {
     updating = false;
   }
 }
-async function startServer() {
+const smoke = process.argv.includes('--smoke-test');
+let splash,
+  lastEntry = '';
+const dataFolder = () => process.env.POSPDV_DATA_DIR || join(app.getPath('userData'), 'data');
+const manualFile = () =>
+  app.isPackaged
+    ? join(process.resourcesPath, 'Manual-Instalacao-POSPDV.pdf')
+    : join(app.getAppPath(), 'docs', 'manual', 'Manual-Instalacao-POSPDV.pdf');
+const alive = (w) => w && !w.isDestroyed();
+const ask = (options) => {
+  const parent = alive(win) ? win : alive(splash) ? splash : null;
+  const full = { title: 'POSPDV', noLink: true, ...options };
+  return parent ? dialog.showMessageBox(parent, full) : dialog.showMessageBox(full);
+};
+function openSplash() {
+  splash = new BrowserWindow({
+    width: 460,
+    height: 280,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    title: 'POSPDV',
+    backgroundColor: '#252525',
+    autoHideMenuBar: true,
+    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
+  });
+  splash.removeMenu();
+  splash.loadFile(join(__dirname, 'splash.html')).catch(() => {});
+}
+function log(attempt, result) {
+  lastEntry = describe({ version: app.getVersion(), result, ...attempt.info() });
+  record(dataFolder(), lastEntry);
+}
+async function exportDiagnostics() {
+  try {
+    const file = saveDiagnostics(
+      dataFolder(),
+      [app.getPath('desktop'), app.getPath('documents'), dataFolder(), app.getPath('temp')],
+      lastEntry,
+    );
+    shell.showItemInFolder(file);
+    await ask({
+      type: 'info',
+      message: 'Diagnóstico salvo',
+      detail:
+        'Envie este arquivo ao suporte:\n' +
+        file +
+        '\n\nEle não contém senhas, vendas nem dados de clientes.',
+    });
+  } catch (e) {
+    await ask({ type: 'warning', message: 'Não foi possível salvar o diagnóstico', detail: e.message });
+  }
+}
+function spawnServer() {
   const root = app.getAppPath(),
     runtime = app.isPackaged
       ? join(process.resourcesPath, 'runtime', 'node.exe')
       : process.env.POSPDV_NODE || 'node';
-  const data = process.env.POSPDV_DATA_DIR || join(app.getPath('userData'), 'data');
+  const data = dataFolder();
   mkdirSync(data, { recursive: true });
   dataDir = data;
   try {
@@ -100,44 +162,121 @@ async function startServer() {
     lanAtStart = {};
   }
   if (app.isPackaged && !existsSync(runtime)) throw Error('Runtime local ausente');
-  child = spawn(runtime, [join(root, 'server', 'index.js')], {
-    cwd: root,
-    env: {
-      ...process.env,
-      PORT: '0',
-      POSPDV_DATA_DIR: data,
-      POSPDV_LAN: '0',
-      POSPDV_LOCAL_AUTH: '1',
-      POSPDV_COMMERCIAL_REQUIRED: app.isPackaged ? '1' : '0',
-      NODE_ENV: app.isPackaged ? 'production' : process.env.NODE_ENV || 'development',
+  const attempt = startServer({
+    command: runtime,
+    args: [join(root, 'server', 'index.js')],
+    options: {
+      cwd: root,
+      env: {
+        ...process.env,
+        PORT: '0',
+        POSPDV_DATA_DIR: data,
+        POSPDV_LAN: '0',
+        POSPDV_LOCAL_AUTH: '1',
+        POSPDV_STARTUP_LOG: '1',
+        POSPDV_COMMERCIAL_REQUIRED: app.isPackaged ? '1' : '0',
+        NODE_ENV: app.isPackaged ? 'production' : process.env.NODE_ENV || 'development',
+      },
     },
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    onExit: () => stoppedInUse(attempt),
   });
-  return new Promise((resolve, reject) => {
-    let log = '',
-      err = '';
-    const timer = setTimeout(() => reject(Error('Servidor local não iniciou: ' + err.slice(-500))), 20000);
-    child.stdout.on('data', (b) => {
-      log += b;
-      const m = log.match(/http:\/\/127\.0\.0\.1:\d+/);
-      if (m) {
-        clearTimeout(timer);
-        resolve(m[0]);
+  child = attempt.child;
+  return attempt;
+}
+async function stoppedInUse(attempt) {
+  if (quitting) return;
+  log(attempt, 'Servidor interno parou durante o uso');
+  if (smoke) return app.exit(1);
+  for (;;) {
+    const { response } = await ask({
+      type: 'error',
+      message: 'O POSPDV parou de responder',
+      detail: 'As vendas já confirmadas estão salvas. Reinicie o programa para continuar.',
+      buttons: ['Reiniciar o POSPDV', 'Salvar diagnóstico', 'Fechar'],
+      defaultId: 0,
+      cancelId: 2,
+    });
+    if (response === 1) {
+      await exportDiagnostics();
+      continue;
+    }
+    if (response === 0) app.relaunch();
+    return app.exit(0);
+  }
+}
+// Demorar não é falha: o servidor continua trabalhando enquanto a pessoa decide.
+async function waitUntilReady(attempt) {
+  const slow = (!app.isPackaged && Number(process.env.POSPDV_STARTUP_SLOW_MS)) || SLOW_MS;
+  while (!(await readyWithin(attempt.ready, slow))) {
+    log(attempt, 'Partida demorada, ainda aguardando');
+    if (smoke) throw Error('Servidor local não iniciou no prazo');
+    const done = new AbortController();
+    const settle = () => done.abort();
+    attempt.ready.then(settle, settle);
+    const { response } = await ask({
+      type: 'info',
+      message: 'O POSPDV está demorando para abrir',
+      detail:
+        'Este computador está lento agora, ou o antivírus está examinando os arquivos. Continue aguardando; se não abrir em alguns minutos, reinicie o computador.',
+      buttons: ['Continuar aguardando', 'Tentar de novo', 'Salvar diagnóstico', 'Fechar'],
+      defaultId: 0,
+      cancelId: 0,
+      signal: done.signal,
+    });
+    if (response === 1) return false;
+    if (response === 2) await exportDiagnostics();
+    if (response === 3) return null;
+  }
+  return true;
+}
+async function boot() {
+  openSplash();
+  let automatic = true;
+  for (;;) {
+    let attempt;
+    try {
+      attempt = spawnServer();
+      const state = await waitUntilReady(attempt);
+      if (state) {
+        base = await attempt.ready;
+        log(attempt, 'Aberto');
+        break;
       }
+      await attempt.stop();
+      if (state === null) return app.quit();
+      continue;
+    } catch (e) {
+      if (quitting) return;
+      const problem = e.problem || classify((e.code || '') + ' ' + e.message);
+      log(
+        attempt || { info: () => ({ elapsed: 0, stage: 'antes de iniciar', error: e.message }) },
+        'Falhou: ' + problem.kind,
+      );
+      await attempt?.stop();
+      if (automatic && problem.retry) {
+        automatic = false;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        continue;
+      }
+      if (smoke) return app.exit(1);
+      if (!(await askRetry(problem))) return app.exit(1);
+    }
+  }
+  await launch();
+}
+async function askRetry(problem) {
+  for (;;) {
+    const { response } = await ask({
+      type: 'error',
+      message: problem.message,
+      detail: problem.detail,
+      buttons: ['Tentar de novo', 'Salvar diagnóstico', 'Fechar'],
+      defaultId: 0,
+      cancelId: 2,
     });
-    child.stderr.on('data', (b) => (err += b));
-    child.once('error', (e) => {
-      clearTimeout(timer);
-      reject(e);
-    });
-    child.once('exit', () => {
-      clearTimeout(timer);
-      reject(Error('Servidor local encerrou: ' + err.slice(-500)));
-      if (win && !quitting && !win.isDestroyed())
-        dialog.showErrorBox('POSPDV', 'Servidor local encerrado. Reinicie o programa.');
-    });
-  });
+    if (response === 1) await exportDiagnostics();
+    else return response === 0;
+  }
 }
 function allowed(url) {
   try {
@@ -147,7 +286,6 @@ function allowed(url) {
   }
 }
 async function launch() {
-  base = await startServer();
   session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
   session.defaultSession.setPermissionCheckHandler(() => false);
   const trusted = (event) =>
@@ -225,7 +363,10 @@ async function launch() {
     popup.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     popup.webContents.on('will-navigate', (event) => event.preventDefault());
   });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    win.show();
+    if (alive(splash)) splash.destroy();
+  });
   await win.loadURL(base + '/index.html');
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
@@ -235,8 +376,10 @@ async function launch() {
           { label: 'Verificar atualizações', click: () => update(true) },
           {
             label: 'Abrir pasta de dados',
-            click: () => shell.openPath(process.env.POSPDV_DATA_DIR || join(app.getPath('userData'), 'data')),
+            click: () => shell.openPath(dataFolder()),
           },
+          { label: 'Manual de instalação', click: () => shell.openPath(manualFile()) },
+          { label: 'Salvar diagnóstico para o suporte', click: () => exportDiagnostics() },
           { type: 'separator' },
           { role: 'quit' },
         ],
@@ -244,11 +387,12 @@ async function launch() {
       { label: 'Visualização', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }] },
     ]),
   );
-  if (process.argv.includes('--smoke-test')) {
+  if (smoke) {
     const r = await fetch(base + '/api/commercial/status');
     if (!r.ok) throw Error('API falhou');
     const data = await r.json();
     if (!data.required || data.active) throw Error('Ativação comercial não obrigatória');
+    quitting = true;
     child?.kill();
     app.exit(0);
     return;
@@ -258,16 +402,22 @@ async function launch() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => {
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
+    // Clicar de novo no atalho durante a abertura traz a tela de espera para a frente.
+    const current = alive(win) && win.isVisible() ? win : splash;
+    if (alive(current)) {
+      if (current.isMinimized()) current.restore();
+      current.focus();
     }
   });
   app
     .whenReady()
-    .then(launch)
+    .then(boot)
     .catch((e) => {
-      dialog.showErrorBox('Falha ao iniciar POSPDV', e.message);
+      if (!smoke && !quitting)
+        dialog.showErrorBox(
+          'O POSPDV não conseguiu abrir',
+          'Reinicie o computador e tente de novo.\n\n' + e.message,
+        );
       app.exit(1);
     });
 }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import ExcelJS from 'exceljs';
+import { excel } from './lazy.js';
 import { execute, initial, RuleError } from './domain.js';
 
 const MAX_ROWS = 10000;
@@ -149,7 +149,7 @@ export async function readSheet({ format, content, sheetName } = {}) {
   if (format === 'csv') return { ...matrixData(csvMatrix(buffer.toString('utf8'))), sheets: [] };
   if (format !== 'xlsx') fail('Use CSV ou XLSX');
   guardZip(buffer);
-  const workbook = new ExcelJS.Workbook();
+  const workbook = new (excel().Workbook)();
   try {
     await workbook.xlsx.load(buffer);
   } catch {
@@ -388,7 +388,7 @@ export async function exportSheet(s, { type, template = false, format = 'xlsx' }
       ),
     };
   if (format !== 'xlsx') fail('Formato inválido');
-  const workbook = new ExcelJS.Workbook();
+  const workbook = new (excel().Workbook)();
   const sheet = workbook.addWorksheet('Dados', { views: [{ state: 'frozen', ySplit: 1 }] });
   sheet.addRow(headers);
   sheet.addRows(rows);

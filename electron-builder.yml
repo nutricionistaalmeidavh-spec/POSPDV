@@ -12,6 +12,8 @@ files:
 extraResources:
   - from: build-runtime/node.exe
     to: runtime/node.exe
+  - from: docs/manual/Manual-Instalacao-POSPDV.pdf
+    to: Manual-Instalacao-POSPDV.pdf
 win:
   target:
     - target: nsis

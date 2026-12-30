@@ -13,7 +13,13 @@ try {
     env: { ...process.env, POSPDV_NODE: process.execPath, POSPDV_DATA_DIR: dir },
     timeout: 45000,
   });
-  const page = await app.firstWindow();
+  // A primeira janela é a tela de espera; a principal abre depois.
+  let page;
+  for (let i = 0; i < 300 && !page; i++) {
+    page = app.windows().find((w) => /login\.html/.test(w.url()));
+    if (!page) await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.ok(page, 'A tela de acesso não abriu');
   page.setDefaultTimeout(20000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
