@@ -120,7 +120,13 @@ try {
     env: { ...process.env, POSPDV_NODE: process.execPath, POSPDV_DATA_DIR: join(dir, 'dados') },
     timeout: 60000,
   });
-  const page = await app.firstWindow();
+  // A primeira janela é a tela de espera; a principal abre depois.
+  let page;
+  for (let i = 0; i < 300 && !page; i++) {
+    page = app.windows().find((w) => /^http:/.test(w.url()));
+    if (!page) await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.ok(page, 'A tela principal não abriu');
   page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
