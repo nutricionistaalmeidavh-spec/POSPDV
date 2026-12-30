@@ -7,13 +7,22 @@ import { createStore } from '../server/store.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'pospdv-customer-electron-'));
 let app;
+// A primeira janela é a tela de espera; a principal abre depois.
+async function mainWindow(target) {
+  for (let i = 0; i < 300; i++) {
+    const found = target.windows().find((w) => /^http:/.test(w.url()));
+    if (found) return found;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw Error('A tela principal não abriu');
+}
 try {
   app = await electron.launch({
     args: ['.', '--no-update-check'],
     env: { ...process.env, POSPDV_NODE: process.execPath, POSPDV_DATA_DIR: dir },
     timeout: 45000,
   });
-  const page = await app.firstWindow();
+  const page = await mainWindow(app);
   page.setDefaultTimeout(20000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -188,7 +197,7 @@ try {
     env: { ...process.env, POSPDV_NODE: process.execPath, POSPDV_DATA_DIR: dir },
     timeout: 45000,
   });
-  const reopened = await app.firstWindow();
+  const reopened = await mainWindow(app);
   await reopened.waitForURL(/login\.html/);
   assert.equal(
     await reopened.evaluate(async () => {

@@ -4,7 +4,7 @@ import { networkInterfaces } from 'node:os';
 import { isIP } from 'node:net';
 import { createSecureContext } from 'node:tls';
 import { X509Certificate } from 'node:crypto';
-import forge from 'node-forge';
+import { forgeLib } from './lazy.js';
 export function privateAddress(ip) {
   const v = String(ip || '').replace(/^::ffff:/, '');
   if (v === '::1') return true;
@@ -60,6 +60,7 @@ export function saveLan(dir, p) {
     key = previous.key,
     ca = previous.ca || previous.cert;
   if (p.generate) {
+    const forge = forgeLib();
     const serial = () => '01' + forge.util.bytesToHex(forge.random.getBytesSync(16));
     const dates = (c) => {
       c.validity.notBefore = new Date(Date.now() - 86400000);

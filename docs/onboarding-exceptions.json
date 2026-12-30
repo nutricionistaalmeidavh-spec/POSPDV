@@ -76,5 +76,18 @@
   {
     "files": ["server/hardware.js"],
     "reason": "Correção do texto enviado à impressora térmica: ª, º, aspas e traços deixam de sair como interrogação no cupom. Nenhuma tela, permissão ou passo de uso muda."
+  },
+  {
+    "files": [
+      "desktop/main.cjs",
+      "desktop/startup.cjs",
+      "desktop/splash.html",
+      "server/index.js",
+      "server/lan.js",
+      "server/lazy.js",
+      "server/reports.js",
+      "server/spreadsheets.js"
+    ],
+    "reason": "Partida do programa: tela de espera, prazo maior, mensagens de falha e carga sob demanda das bibliotecas de Excel, PDF e certificado. Acontece antes do login, quando o guia ainda não existe; a orientação está no manual de instalação em PDF. Nenhum passo de uso muda."
   }
 ]
