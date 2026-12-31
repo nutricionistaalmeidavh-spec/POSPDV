@@ -172,7 +172,7 @@ try {
 
   // Balança que não avisa o zero: a tela libera pelo botão, uma vez por prato.
   put('---');
-  await scale.waitForSelector('#release:not([hidden])');
+  await scale.waitForSelector('#release', { timeout: 10000 });
   await scale.screenshot({ path: join(shots, 'balanca-7-liberar.png') });
   await scale.click('#release');
   await scale.waitForSelector('#release', { state: 'hidden' });

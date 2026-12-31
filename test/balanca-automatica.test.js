@@ -147,6 +147,8 @@ test('leitura contínua mostra balança vazia e negativa, com o quadro da Systel
   assert.deepEqual(await m.sample(c), { status: 'empty', grams: 0 });
   answer = '-0.714';
   assert.equal((await m.sample(c)).status, 'negative');
+  answer = '-----';
+  assert.equal((await m.sample(c)).status, 'unstable');
   answer = '0.802';
   assert.deepEqual(await m.sample(c), { status: 'ok', grams: 802 });
   answer = '';
