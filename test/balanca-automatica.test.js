@@ -48,8 +48,8 @@ test('um prato gera uma comanda só, mesmo parado na balança ou recarregando a 
   assert.equal(states.at(-1), 'retire');
   assert.equal(feed({ status: 'unstable', grams: 0 })[0], 'retire');
   assert.equal(feed({ status: 'silent', grams: 0 })[0], 'retire');
-  assert.equal(w.push({ status: 'silent', grams: 0 }, at).silent, true);
-  assert.equal(w.push(ok(802), at).silent, undefined);
+  assert.equal(w.push({ status: 'silent', grams: 0 }, at).manual, true);
+  assert.equal(w.push(ok(802), at).manual, false);
   assert.ok(!feed(ok(650), 20).includes('pronto'), 'trocar sem esvaziar não lança');
   assert.deepEqual(feed({ status: 'negative', grams: 0 }), ['vazia']);
   assert.ok(feed(ok(650), 10).includes('pronto'));
@@ -59,6 +59,30 @@ test('um prato gera uma comanda só, mesmo parado na balança ou recarregando a 
   feed(ok(400), 10);
   w.release();
   assert.ok(feed(ok(500), 10).includes('pronto'));
+});
+
+test('balança que não avisa quando está vazia: o botão aparece e nunca com o prato em cima', () => {
+  for (const status of ['silent', 'unknown', 'unstable']) {
+    const w = createWeigher({ min: 50 });
+    let at = 0;
+    const until = (sample, check) => {
+      for (let i = 0; i < 40; i++) {
+        const step = w.push(sample, (at += 250));
+        if (check(step)) return step;
+      }
+      assert.fail('não chegou ao estado esperado com ' + status);
+    };
+    const none = { status, grams: 0 };
+    until(none, (s) => s.manual); // ao abrir a tela
+    w.release();
+    for (let plate = 0; plate < 2; plate++) {
+      assert.equal(until(ok(700), (s) => s.state === 'pronto').grams, 700);
+      for (let i = 0; i < 20; i++) assert.equal(w.push(ok(700), (at += 250)).manual, false);
+      assert.equal(until(none, (s) => s.manual).state, 'retire');
+      w.release();
+      assert.equal(!!w.push(none, (at += 250)).manual, false, 'depois de liberar o botão some');
+    }
+  }
 });
 
 test('pesagem abre a comanda com o peso; repetir a mesma chave não cobra de novo; cupons se juntam', () => {

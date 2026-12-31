@@ -70,8 +70,8 @@ async function loop() {
     try {
       const step = weigher.push(await api('/live', {}), performance.now());
       if (!running) break;
-      // Só quando a balança para de responder: com o prato em cima, liberar cobraria duas vezes.
-      $('release').hidden = !step.silent;
+      // Só sem peso na leitura: com o prato em cima, liberar cobraria duas vezes.
+      $('release').hidden = !step.manual;
       if (step.state === 'pronto') {
         const p = product();
         show('vazia', 'Lançando…', { grams: step.grams });

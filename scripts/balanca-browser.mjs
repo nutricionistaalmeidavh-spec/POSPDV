@@ -170,6 +170,15 @@ try {
   await message('Coloque o prato');
   await plate('0.500', 2);
 
+  // Balança que não avisa o zero: a tela libera pelo botão, uma vez por prato.
+  put('---');
+  await scale.waitForSelector('#release:not([hidden])');
+  await scale.screenshot({ path: join(shots, 'balanca-7-liberar.png') });
+  await scale.click('#release');
+  await scale.waitForSelector('#release', { state: 'hidden' });
+  put('0.000');
+  await message('Coloque o prato');
+
   // Caixa, no principal: o leitor digita o código e dá Enter.
   const cash = await open(main.base, cookie, '/index.html');
   await cash.evaluate(() => document.querySelector('dialog[open]')?.close());
