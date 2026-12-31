@@ -25,7 +25,12 @@ export function parseScaleFrame(raw, protocol = 'stream', divisor = 1000) {
     return {
       raw,
       stable: false,
-      status: /^(N|NEG|-)/.test(bad) ? 'negative' : /^(S|OL|OVERLOAD)/.test(bad) ? 'overload' : 'unstable',
+      // Traços sem número são a balança em movimento, não um peso negativo.
+      status: /^(N|NEG|-.*\d)/.test(bad)
+        ? 'negative'
+        : /^(S|OL|OVERLOAD)/.test(bad)
+          ? 'overload'
+          : 'unstable',
       grams: 0,
     };
   payload = payload.replace(/^ST[,:]\s*(?:GS[,:]\s*)?/i, '');

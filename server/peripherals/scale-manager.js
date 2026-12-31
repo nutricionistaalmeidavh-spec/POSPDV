@@ -158,5 +158,15 @@ export function createScaleManager({
       }
     });
   }
-  return { connect, disconnect, capture, validate, status: describe };
+  // Uma leitura na hora, sem esperar estabilizar: mostra também balança vazia, negativa ou em movimento.
+  async function sample(c) {
+    await connect(c);
+    const from = sequence;
+    if (!pending) request();
+    for (let i = 0; i < 30 && sequence === from && port?.isOpen; i++)
+      await new Promise((r) => setTimeout(r, 20));
+    if (sequence === from || !last) return { status: 'silent', grams: 0 };
+    return { status: last.status, grams: last.grams };
+  }
+  return { connect, disconnect, capture, sample, validate, status: describe };
 }

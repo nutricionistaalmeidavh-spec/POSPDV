@@ -598,6 +598,24 @@ export const guides = [
       ),
       step(
         'equipamentos.html',
+        '#auto-scale',
+        'Self-service por quilo',
+        'Com a balança já lendo o peso, abra a Balança automática para o prato virar comanda sem ninguém clicar.',
+      ),
+      step(
+        'balanca.html',
+        '#start',
+        'Balança automática',
+        'Para self-service por quilo: escolha o produto e a impressora deste computador, salve e clique em Iniciar balança. Cada prato abre uma comanda e imprime o cupom; tire o prato antes do próximo.',
+      ),
+      step(
+        'index.html',
+        '#barcode',
+        'Receba pelo cupom',
+        'No caixa, passe o leitor no código de barras do cupom para abrir a conta. Com outra conta na tela, escolha juntar as duas ou abrir separada.',
+      ),
+      step(
+        'equipamentos.html',
         '#jobs',
         'Cupons que não saíram',
         'Não enviado significa que nada chegou à impressora: o sistema tenta de novo sozinho e você pode reenviar. Conferir papel pede uma olhada na impressora antes de repetir.',
