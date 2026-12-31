@@ -13,6 +13,7 @@ import { createStore } from './store.js';
 import { createCommercial, CENTRAL } from './commercial.js';
 import { createTerminals, TERMINAL_PORT } from './terminals.js';
 import { connectTerminal } from './terminal-link.js';
+import { createStation } from './station.js';
 import announcementsModule from './announcements-service.cjs';
 import { createPairings } from './pairing.js';
 import { automaticBackup, backupStatus, BACKUP_LIMIT } from './auto-backup.js';
@@ -209,6 +210,7 @@ const cashLanAssets = new Set([
   '/cashier-quick.css',
   '/finance-board.css',
   '/app.js',
+  '/comanda-code.js',
   '/api.js',
   '/ui.js',
   '/ui-model.js',
@@ -279,12 +281,32 @@ const cashierPages = new Set([
   '/kds.html',
   '/delivery.html',
   '/equipamentos.html',
+  '/balanca.html',
   '/financeiro.html',
   '/login.html',
 ]);
 const hubs = [];
 let worker;
 const scaleManager = createScaleManager();
+// Comanda e dados da loja para o cupom da balança, com as mesmas permissões de quem está na tela.
+function stationTicket(user, id) {
+  const s = store.read();
+  const order =
+    user?.role === 'admin' ? store.getOrder(id) : cashierState(s, user).orders.find((o) => o.id === id);
+  if (!order?.scaleKey) throw Object.assign(Error('Comanda não encontrada'), { status: 404 });
+  const { number, createdAt, total, items } = hideCosts(order);
+  return {
+    order: { number, createdAt, total, items },
+    business: { name: store.read().settings?.business?.name || '' },
+  };
+}
+const station = createStation({
+  dir,
+  scale: scaleManager,
+  scaleConfig: () => scaleConfig(),
+  ticket: async (req, id) => stationTicket(req.pospdvUser, id),
+  defaultPrinter: () => store.read().printers.find((p) => p.active && p.purpose === 'receipt') || null,
+});
 const notify = () => hubs.forEach((h) => h.changed());
 const changed = () => {
   notify();
@@ -566,6 +588,17 @@ function handler(secure = false, terminal = false) {
       if (notice) {
         if (!local) return json(res, 403, { error: 'Avisos disponíveis apenas no caixa local' });
         return await announcementsApi(req, res, notice[1], user);
+      }
+      if (path.startsWith('/api/station')) {
+        if (!local) return json(res, 403, { error: 'Disponível no computador da balança' });
+        if (path === '/api/station/ticket' && req.method === 'GET')
+          return json(res, 200, stationTicket(user, url.searchParams.get('id') || ''));
+        req.pospdvUser = user;
+        return await station(req, path, {
+          admin: user?.role === 'admin',
+          read: body,
+          reply: (status, value) => json(res, status, value),
+        });
       }
       if ((local || cashLan) && ['cashier', 'manager'].includes(user?.role)) {
         if (

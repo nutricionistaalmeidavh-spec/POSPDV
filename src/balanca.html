@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>POSPDV — Balança automática</title>
+    <link rel="stylesheet" href="nexus.css" />
+    <link rel="stylesheet" href="operacao.css" />
+    <link rel="stylesheet" href="shell.css" />
+    <link rel="stylesheet" href="modern-ui.css" />
+    <style>
+      #station {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: 16px;
+        padding: clamp(16px, 3vw, 40px);
+        box-sizing: border-box;
+        background: #262626;
+        color: #fff;
+        text-align: center;
+      }
+      #station[hidden] {
+        display: none;
+      }
+      #station header,
+      #station footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 18px;
+      }
+      #station-body {
+        display: grid;
+        place-content: center;
+        gap: 12px;
+        min-width: 0;
+      }
+      #station-message {
+        margin: 0;
+        font-size: clamp(28px, 5vw, 60px);
+        font-weight: 700;
+        line-height: 1.15;
+      }
+      #station-weight {
+        font-size: clamp(56px, 13vw, 170px);
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      #station-total {
+        min-height: 1.2em;
+        font-size: clamp(28px, 5vw, 60px);
+        font-variant-numeric: tabular-nums;
+      }
+      #station[data-state='retire'] {
+        background: #14532d;
+      }
+      #station[data-state='erro'] {
+        background: #7f1d1d;
+      }
+      #station .btn {
+        min-height: 48px;
+      }
+    </style>
+  </head>
+  <body class="light">
+    <div class="shell">
+      <div class="brand">
+        <svg
+          width="34"
+          height="29"
+          viewBox="0 0 24 20"
+          fill="none"
+          stroke="#F26B1D"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M2 9a10 7 0 0 1 20 0z M2 12h20 M3 16h18a2 2 0 0 1-2 3H5a2 2 0 0 1-2-3z" /></svg
+        ><span>POSPDV <em>Pro</em></span>
+      </div>
+      <header class="topbar">
+        <b>POSPDV | Balança automática</b>
+        <div class="grow"></div>
+        <span id="connection" class="pill" role="status">Conectando…</span>
+      </header>
+      <nav class="side">
+        <a href="index.html">Caixa</a><a href="catalogo.html">Produtos e combos</a
+        ><a href="mesas.html">Mesas</a><a href="comandas.html">Comandas</a><a href="kds.html">Cozinha (KDS)</a
+        ><a href="estoque.html">Estoque</a><a href="fichas.html">Fichas técnicas</a
+        ><a href="delivery.html">Delivery</a><a href="garcom.html">Garçons</a
+        ><a href="financeiro.html">Financeiro</a><a href="relatorios.html">Relatórios e BI</a
+        ><a href="equipamentos.html">Equipamentos</a
+        ><a href="balanca.html" class="on" aria-current="page">Balança automática</a
+        ><a href="configuracoes.html">Configurações</a>
+      </nav>
+      <main class="main">
+        <header class="page-head">
+          <div>
+            <h1>Balança automática</h1>
+            <p>O cliente põe o prato, a comanda é aberta com o peso e o cupom sai na hora.</p>
+          </div>
+        </header>
+        <p id="feedback" role="status" hidden></p>
+        <section class="panel">
+          <p id="scale-missing" hidden>
+            A balança ainda não está configurada neste computador.
+            <a href="equipamentos.html">Abrir Equipamentos</a>
+          </p>
+          <button id="start" class="btn primary" type="button" disabled>Iniciar balança</button>
+          <p>No caixa, passe o leitor no código de barras do cupom para abrir a conta.</p>
+        </section>
+        <section class="panel" id="setup" hidden>
+          <h2>Configuração deste computador</h2>
+          <form id="form">
+            <div class="formrow">
+              <label class="field">Produto vendido por quilo<select name="code" required></select></label>
+              <label class="field"
+                >Peso mínimo (g)<input name="min" type="number" min="10" max="5000" step="1" required
+              /></label>
+            </div>
+            <div class="formrow">
+              <label class="field">Impressora do cupom<select name="queue"></select></label>
+              <label class="field"
+                >Papel<select name="paper">
+                  <option value="80mm">80 mm</option>
+                  <option value="58mm">58 mm</option>
+                </select></label
+              >
+            </div>
+            <label class="field"
+              >Itens para anotar à caneta no cupom (um por linha, opcional)<textarea
+                name="lines"
+                rows="6"
+                placeholder="Refri lata&#10;Refri 600 ml&#10;Água mineral"
+              ></textarea>
+            </label>
+            <div class="actions" style="margin-top: 12px">
+              <button class="btn primary">Salvar</button>
+              <button id="test" class="btn" type="button">Imprimir teste</button>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+    <section id="station" data-state="retire" aria-label="Balança em uso" hidden>
+      <header>
+        <span id="station-product"></span>
+        <span id="station-last" role="status"></span>
+      </header>
+      <div id="station-body">
+        <p id="station-message" role="status" aria-live="polite"></p>
+        <div id="station-weight"></div>
+        <div id="station-total"></div>
+      </div>
+      <footer>
+        <button id="release" class="btn" type="button" hidden>Balança já está vazia</button>
+        <button id="again" class="btn" type="button" hidden>Imprimir cupom de novo</button>
+        <button id="stop" class="btn" type="button">Encerrar</button>
+      </footer>
+    </section>
+    <script type="module" src="balanca.js"></script>
+    <script type="module" src="modern-ui.js"></script>
+  </body>
+</html>

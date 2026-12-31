@@ -14,6 +14,7 @@ const routes = {
     'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-4',
   'financeiro.html': 'M3 5h18v15H3z M3 10h18 M15 15h3',
   'relatorios.html': 'M4 3v18h17 M8 16v-5 M13 16V7 M18 16V4',
+  'balanca.html': 'M4 6h16 M6 6l1 4h10l1-4 M5 10h14v11H5z M12 13v3 M9 18h6',
   'equipamentos.html': 'M6 8V3h12v5 M6 17H3V8h18v9h-3 M6 13h12v8H6z',
   'configuracoes.html':
     'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',
@@ -126,6 +127,7 @@ function sidebar() {
         'kds.html',
         'delivery.html',
         'equipamentos.html',
+        'balanca.html',
         'financeiro.html',
       ]);
       for (const a of parent.querySelectorAll('.side a, #menu a, .pdv-sidebar a'))

@@ -8,6 +8,7 @@ import { confirmDialog, promptDialog } from './dialogs.js';
 import { askWeight, chooseMethod, chooseOptions, pickProduct } from './cashier-dialogs.js';
 import { installGrid } from './cashier-grid.js';
 import { toast } from './toast.js';
+import { readComandaCode } from './comanda-code.js';
 import { afterSale, hardware, openDrawer, printReceipt } from './receipt-actions.js';
 const $ = (id) => document.getElementById(id);
 let caixaAberto = false,
@@ -426,6 +427,8 @@ $('barcode').addEventListener('keydown', async (e) => {
     e.target.value = '';
     clearTimeout(productSearchTimer);
     showProductResults([]);
+    const number = readComandaCode(c);
+    if (number) return run(() => openTicket(number));
     try {
       const products = await findProducts(c, 10);
       const exact = products.find((p) => p.code.toLowerCase() === c.trim().toLowerCase());
@@ -466,6 +469,30 @@ document.addEventListener('keydown', (e) => {
 document
   .querySelectorAll('.keys button')
   .forEach((b) => (b.onclick = () => run(actions[b.dataset.k] || (() => {}))));
+const ticketStatus = { paid: 'já foi paga', cancelled: 'foi cancelada', merged: 'já entrou em outra conta' };
+// Cupom da balança passado no leitor: abre a conta ou, com outra em andamento, junta para pagar de uma vez.
+async function openTicket(number) {
+  const { orders } = await searchOrders({ q: '#' + number, limit: 20 });
+  const found = orders.find((o) => o.number === number);
+  if (!found) throw Error('Comanda ' + number + ' não encontrada');
+  if (found.status !== 'open') throw Error('A comanda ' + number + ' ' + ticketStatus[found.status] + '.');
+  if (order?.id === found.id) return toast('A comanda ' + number + ' já está na tela.');
+  const current = order?.status === 'open' && order.items.length && !order.payments.length ? order : null;
+  if (
+    current &&
+    (await confirmDialog(
+      'Já existe a comanda ' + current.number + ' na tela, de ' + money(current.total) + '.',
+      { title: 'Juntar a comanda ' + number + '?', ok: 'Juntar', cancel: 'Abrir separada' },
+    ))
+  ) {
+    order = await command('order.join', { from: found.id, to: current.id });
+    toast('Comanda ' + number + ' juntada.');
+    return;
+  }
+  sessionStorage.setItem('pospdv-order', found.id);
+  selected = null;
+  last = null;
+}
 // Busca global de comandas abertas no caixa (F3): número do pedido, nº do cartão, cliente ou mesa.
 // Se o cartão digitado não estiver aberto, oferece abrir uma comanda nova com esse número.
 function pickOrder() {
@@ -524,7 +551,11 @@ function pickOrder() {
     f.q.onkeydown = (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        if (found.length === 1) {
+        const number = readComandaCode(f.q.value);
+        if (number) {
+          d.returnValue = 'ticket:' + number;
+          d.close();
+        } else if (found.length === 1) {
           d.returnValue = 'pick:0';
           d.close();
         } else if (!newBtn.hidden) {
@@ -544,6 +575,7 @@ function pickOrder() {
       const c = card();
       d.remove();
       if (v.startsWith('pick:')) resolve({ order: found[Number(v.slice(5))] });
+      else if (v.startsWith('ticket:')) resolve({ ticket: Number(v.slice(7)) });
       else if (v === 'new') resolve({ card: c });
       else resolve(null);
     });
@@ -554,6 +586,7 @@ function pickOrder() {
 actions.F3 = async () => {
   const r = await pickOrder();
   if (!r) return;
+  if (r.ticket) return openTicket(r.ticket);
   const o = r.order || (await command('order.open', { card: r.card }));
   sessionStorage.setItem('pospdv-order', o.id);
   selected = null;

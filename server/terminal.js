@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createScaleManager } from './peripherals/scale-manager.js';
 import { detectScale, listPorts } from './peripherals/scale.js';
+import { createStation } from './station.js';
 import { locate, readLink, removeLink, saveLink } from './terminal-link.js';
 
 const dir = process.env.POSPDV_DATA_DIR || resolve(fileURLToPath(new URL('../data', import.meta.url)));
@@ -174,7 +175,40 @@ async function readJson(req) {
   }
   return JSON.parse(Buffer.concat(chunks).toString() || '{}');
 }
+const station = createStation({
+  dir,
+  scale: scaleManager,
+  scaleConfig: () => scale,
+  ticket: async (req, id) => {
+    const r = await ask(req, '/api/station/ticket?' + new URLSearchParams({ id }));
+    if (r.status !== 200)
+      throw Object.assign(Error(r.data.error || 'Cupom indisponível'), { status: r.status });
+    return r.data;
+  },
+});
+// A leitura contínua roda várias vezes por segundo; a sessão é conferida no principal só de tempos em tempos.
+let seen = { cookie: '', user: null, at: 0 };
+async function sessionUser(req) {
+  const cookie = req.headers.cookie || '';
+  if (cookie && seen.cookie === cookie && Date.now() - seen.at < 15000) return seen.user;
+  const r = await ask(req, '/api/auth/status');
+  if (r.status !== 200) throw Object.assign(Error(r.data.error), { status: r.status });
+  seen = { cookie, user: r.data.user || null, at: Date.now() };
+  return seen.user;
+}
 async function hardware(req, res, path) {
+  if (path.startsWith('/api/station')) {
+    const user = await sessionUser(req);
+    if (!user) {
+      json(res, 401, { error: 'Entre no POSPDV' });
+      return true;
+    }
+    return station(req, path, {
+      admin: user.role === 'admin',
+      read: readJson,
+      reply: (status, value) => json(res, status, value),
+    });
+  }
   const local = {
     '/api/hardware': 'GET',
     '/api/hardware/ports': 'GET',

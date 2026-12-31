@@ -140,6 +140,8 @@ const cashierActions = new Set([
   'order.pay',
   'order.cancel',
   'order.requestClose',
+  'order.join',
+  'scale.order',
   'table.reserve',
   'table.transfer',
   'table.merge',

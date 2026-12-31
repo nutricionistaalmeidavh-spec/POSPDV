@@ -159,6 +159,46 @@ export function board(s, now = Date.now(), limit = 360000) {
     })
     .sort((a, b) => Number(b.priority) - Number(a.priority) || a.createdAt - b.createdAt);
 }
+function mergeOrders(s, a, b) {
+  ok(!a.payments.length && !b.payments.length, 'Comanda com pagamento parcial');
+  ok(int(a.subtotal + b.subtotal), 'Valor fora do limite');
+  ok(
+    !a.waiter || !b.waiter || (a.waiter === b.waiter && a.waiterId === b.waiterId),
+    'Transfira o responsável para o mesmo garçom antes de unir mesas',
+  );
+  if (!b.waiter && a.waiter) {
+    b.waiter = a.waiter;
+    b.waiterId = a.waiterId;
+    b.serviceBps = a.serviceBps;
+    b.serviceEnabled = a.serviceEnabled;
+    b.serviceMode = a.serviceMode;
+  } else if (a.waiter && b.waiter) {
+    ok(
+      a.serviceBps === b.serviceBps &&
+        a.serviceEnabled === b.serviceEnabled &&
+        (a.serviceMode || 'individual') === (b.serviceMode || 'individual'),
+      'Iguale as opções de taxa de serviço antes de unir mesas',
+    );
+  }
+  if (a.items.length && b.items.length)
+    ok(
+      JSON.stringify(a.promotionRules || []) === JSON.stringify(b.promotionRules || []),
+      'Comandas com tabelas promocionais diferentes',
+    );
+  if (!b.items.length) b.promotionRules = a.promotionRules || [];
+  clearUndo(s, a);
+  clearUndo(s, b);
+  b.items.push(...a.items);
+  b.discount += a.discount;
+  total(b);
+  for (const t of s.tickets.filter((t) => t.orderId === a.id)) {
+    t.orderId = b.id;
+    t.number = b.number;
+  }
+  a.status = 'merged';
+  a.mergedInto = b.id;
+  return b;
+}
 export function execute(s, action, p = {}, now = Date.now()) {
   upgrade(s);
   let out;
@@ -861,44 +901,27 @@ export function execute(s, action, p = {}, now = Date.now()) {
       const a = active(s, p.from),
         b = active(s, p.to);
       ok(a && b && a !== b, 'União inválida');
-      ok(!a.payments.length && !b.payments.length, 'Comanda com pagamento parcial');
-      ok(int(a.subtotal + b.subtotal), 'Valor fora do limite');
-      ok(
-        !a.waiter || !b.waiter || (a.waiter === b.waiter && a.waiterId === b.waiterId),
-        'Transfira o responsável para o mesmo garçom antes de unir mesas',
-      );
-      if (!b.waiter && a.waiter) {
-        b.waiter = a.waiter;
-        b.waiterId = a.waiterId;
-        b.serviceBps = a.serviceBps;
-        b.serviceEnabled = a.serviceEnabled;
-        b.serviceMode = a.serviceMode;
-      } else if (a.waiter && b.waiter) {
-        ok(
-          a.serviceBps === b.serviceBps &&
-            a.serviceEnabled === b.serviceEnabled &&
-            (a.serviceMode || 'individual') === (b.serviceMode || 'individual'),
-          'Iguale as opções de taxa de serviço antes de unir mesas',
-        );
-      }
-      if (a.items.length && b.items.length)
-        ok(
-          JSON.stringify(a.promotionRules || []) === JSON.stringify(b.promotionRules || []),
-          'Comandas com tabelas promocionais diferentes',
-        );
-      if (!b.items.length) b.promotionRules = a.promotionRules || [];
-      clearUndo(s, a);
-      clearUndo(s, b);
-      b.items.push(...a.items);
-      b.discount += a.discount;
-      total(b);
-      for (const t of s.tickets.filter((t) => t.orderId === a.id)) {
-        t.orderId = b.id;
-        t.number = b.number;
-      }
-      a.status = 'merged';
-      a.mergedInto = b.id;
-      out = b;
+      out = mergeOrders(s, a, b);
+      break;
+    }
+    // Cupons da balança pagos juntos (família, mesa): o segundo entra na conta aberta no caixa.
+    case 'order.join': {
+      const a = open(s, p.from),
+        b = open(s, p.to);
+      ok(a !== b && a.scaleKey && !a.table && !a.delivery, 'União inválida');
+      out = mergeOrders(s, a, b);
+      break;
+    }
+    // Prato na balança: abre a comanda já com o peso. A chave evita lançar duas vezes se a rede cair no meio.
+    case 'scale.order': {
+      ok(typeof p.key === 'string' && /^[0-9a-f-]{36}$/.test(p.key), 'Pesagem inválida');
+      out = s.orders.findLast((o) => o.scaleKey === p.key);
+      if (out) break;
+      const product = find(s.products, 'code', p.code);
+      ok(product.saleUnit === 'kg', 'Escolha um produto vendido por quilo');
+      const o = execute(s, 'order.open', { channel: 'Balcão' }, now);
+      out = execute(s, 'order.add', { id: o.id, code: product.code, qty: p.qty }, now);
+      out.scaleKey = p.key;
       break;
     }
     case 'kds.advance': {

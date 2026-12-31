@@ -597,6 +597,18 @@ export const guides = [
         'A balança ligada no segundo computador é configurada na tela dele e vale só para ele. Sem uma própria, ele usa a balança do computador principal.',
       ),
       step(
+        'balanca.html',
+        '#start',
+        'Balança automática',
+        'Para self-service por quilo: escolha o produto e a impressora deste computador, salve e clique em Iniciar balança. Cada prato abre uma comanda e imprime o cupom; tire o prato antes do próximo.',
+      ),
+      step(
+        'index.html',
+        '#barcode',
+        'Receba pelo cupom',
+        'No caixa, passe o leitor no código de barras do cupom para abrir a conta. Com outra conta na tela, escolha juntar as duas ou abrir separada.',
+      ),
+      step(
         'equipamentos.html',
         '#jobs',
         'Cupons que não saíram',

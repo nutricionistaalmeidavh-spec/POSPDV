@@ -87,9 +87,9 @@ export function receipt(o, { business = {}, table = '', cols = 42, copy = false 
     '',
   ].join('\n');
 }
-export function escpos(text) {
-  // A térmica só recebe ASCII: acento sai sem o sinal, ª/º viram a/o e aspas ou traços viram os simples.
-  const clean = String(text)
+// A térmica só recebe ASCII: acento sai sem o sinal, ª/º viram a/o e aspas ou traços viram os simples.
+export const thermalText = (text) =>
+  String(text)
     .replace(/[“”„]/g, '"')
     .replace(/[‘’]/g, "'")
     .replace(/[–—−]/g, '-')
@@ -98,9 +98,10 @@ export function escpos(text) {
     .replace(/\u2044/g, '/')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\x20-\x7e\n]/g, '?');
+export function escpos(text) {
   return Buffer.concat([
     Buffer.from([27, 64]),
-    Buffer.from(clean + '\n\n\n', 'ascii'),
+    Buffer.from(thermalText(text) + '\n\n\n', 'ascii'),
     Buffer.from([29, 86, 0]),
   ]);
 }
