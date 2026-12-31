@@ -597,6 +597,12 @@ export const guides = [
         'A balança ligada no segundo computador é configurada na tela dele e vale só para ele. Sem uma própria, ele usa a balança do computador principal.',
       ),
       step(
+        'equipamentos.html',
+        '#auto-scale',
+        'Self-service por quilo',
+        'Com a balança já lendo o peso, abra a Balança automática para o prato virar comanda sem ninguém clicar.',
+      ),
+      step(
         'balanca.html',
         '#start',
         'Balança automática',
